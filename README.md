@@ -1,6 +1,6 @@
 # Going Concern
 
-You inherit a failing hot dog cart and the debts that come with it. Set prices, hire, borrow, dodge the tax office and outsmart a rival, one month at a time, until the city is yours.
+You inherit a failing hot dog cart and the debts that come with it. Set prices, hire, borrow, dodge the tax office and outsmart a rival, one month at a time, until the city is yours. Then buy a ticket: across the water is Costa Plenty, where summers are huge, winters are dead, and somebody still owns your uncle's pier.
 
 It runs in any browser. On a phone it fills the screen. On a computer it opens inside a phone.
 
