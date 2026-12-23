@@ -1,19 +1,19 @@
 import { remember } from '../wire';
 import { CAST } from '../../content/cast';
 import type { Card, Mogul, PokerScene, State } from '../types';
-import { post } from '../books';
+import { earn, post } from '../books';
 import { chance, pick, sample } from '../rng';
 
 export const HANDS = 5;
 export const CHIPS = 12;
 const ANTES = [1, 1, 2, 2, 3];
 
-/** How each mogul plays, and what gives them away. A tell is only right most of the time. */
-export const MOGULS: Record<Mogul, { bluffs: number; calls: number; honest: number; strong: string; weak: string; still: string; hello: string }> = {
-  chip: { bluffs: 0.5, calls: 0.5, honest: 0.9, strong: 'Chip goes *quiet*. He forgets to smile.', weak: 'Chip laughs too loudly and straightens his cuffs.', still: 'Chip checks his reflection in a spoon.', hello: '"House rules: I\'m usually the house."' },
-  lorraine: { bluffs: 0.2, calls: 0.6, honest: 0.85, strong: 'Lorraine stacks her chips into a neat little building.', weak: 'Lorraine offers you a mint. She *never* offers.', still: 'Lorraine is reading something under the table. Possibly your lease.', hello: '"Sit, sweetheart. The chair is included. For now."' },
-  zane: { bluffs: 0.42, calls: 0.36, honest: 0.9, strong: 'Zane puts his phone *down*.', weak: 'Zane says the word "conviction" twice.', still: 'Zane is explaining chairs to the chair.', hello: '"I don\'t play cards, I play *probability*. Which one is the ace?"' },
-  delphine: { bluffs: 0.34, calls: 0.48, honest: 0.72, strong: 'Delphine leans back. One eyebrow does something.', weak: 'Delphine holds your gaze a beat too long.', still: 'Delphine waits. She is extremely good at it.', hello: '"I\'ve read your accounts. Let\'s see if I can read you."' },
+/** How each mogul plays, and what gives them away. A tell is only right most of the time. Beat one and they repay you with a favour: that is why you're at the table. */
+export const MOGULS: Record<Mogul, { bluffs: number; calls: number; honest: number; strong: string; weak: string; still: string; hello: string; favour: string; repay: (s: State) => void }> = {
+  chip: { bluffs: 0.5, calls: 0.5, honest: 0.9, strong: 'Chip goes *quiet*. He forgets to smile.', weak: 'Chip laughs too loudly and straightens his cuffs.', still: 'Chip checks his reflection in a spoon.', hello: '"House rules: I\'m usually the house."', favour: 'He\'ll put his prices **up 25 cents** and leave you some customers.', repay: (s) => { s.rival.price = Math.min(8, s.rival.price + 0.25); } },
+  lorraine: { bluffs: 0.2, calls: 0.6, honest: 0.85, strong: 'Lorraine stacks her chips into a neat little building.', weak: 'Lorraine offers you a mint. She *never* offers.', still: 'Lorraine is reading something under the table. Possibly your lease.', hello: '"Sit, sweetheart. The chair is included. For now."', favour: 'She\'ll knock **a tenth off** this month\'s rent, at every shop.', repay: (s) => earn(s, "Lorraine's favor", Math.round(s.shops.reduce((a, x) => a + x.rent, 0) * 0.1), 'You beat your landlord at cards. She took a tenth off the rent, and kept the mint.') },
+  zane: { bluffs: 0.42, calls: 0.36, honest: 0.9, strong: 'Zane puts his phone *down*.', weak: 'Zane says the word "conviction" twice.', still: 'Zane is explaining chairs to the chair.', hello: '"I don\'t play cards, I play *probability*. Which one is the ace?"', favour: 'He\'ll post about you, and **more people** will come by this month.', repay: (s) => { for (const x of s.shops) x.buzz = Math.min(2.2, x.buzz + 0.2); } },
+  delphine: { bluffs: 0.34, calls: 0.48, honest: 0.72, strong: 'Delphine leans back. One eyebrow does something.', weak: 'Delphine holds your gaze a beat too long.', still: 'Delphine waits. She is extremely good at it.', hello: '"I\'ve read your accounts. Let\'s see if I can read you."', favour: 'She\'ll put in a word at the bank. Your **credit score** goes up 5.', repay: (s) => { s.credit = Math.min(100, s.credit + 5); } },
 };
 
 export const canPlayPoker = (s: State): boolean => s.memories['poker'] !== s.month && s.cash >= SMALLEST;
@@ -110,6 +110,6 @@ export const winnings = (p: PokerScene): number => Math.round((p.you - CHIPS) * 
 function cashOut(s: State, p: PokerScene): void {
   const net = winnings(p);
   s.traits.gambler += 1;
-  if (net > 0) remember(s, 'poker-win', CAST[p.who].name.toUpperCase());
+  if (net > 0) { remember(s, 'poker-win', CAST[p.who].name.toUpperCase()); MOGULS[p.who].repay(s); }
   if (net !== 0) post(s, { label: net > 0 ? 'Won at poker' : 'Lost at poker', cash: net, profit: net, group: 'other', why: net > 0 ? 'Money that came from someone else at the table. Fun, but not a business: nobody bought a hot dog.' : 'The most you could lose was what you sat down with. That limit was the best decision of the night.' });
 }

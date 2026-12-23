@@ -33,8 +33,8 @@ export const BRIEF: [string, string][] = [
 
 /** Marge walks you through your first real month. Skipping jumps to the last step. */
 export const TOUR: Step[] = [
-  { say: "I'm *Marge*. I did Morty's books for 31 years. He left you a cart and a debt. Let's make the first one pay for the second.", next: "Let's go", ready: map },
-  { say: "That's the family business. *Tap your cart*.", target: '.pin.mine', ready: map, done: (v) => v.menu === 'shop' },
+  { say: "I'm *Marge*. I did your uncle Morty's books for 31 years, and I'm keeping his letters for you. First, this cart has to pay its way.", next: "Let's go", ready: map },
+  { say: "That's it, down there. *Tap your cart*.", target: '.pin.mine', ready: map, done: (v) => v.menu === 'shop' },
   { say: 'At $3 you sell out by noon. **Every day.** People would pay more. Tap *plus* a few times.', target: '.dial', ready: (v) => v.menu === 'shop', done: (v) => shopAt(v.s, 'corner').price >= 4 },
   { say: 'Red pays for the food. **Green is yours**, and it still has to cover the rent.', target: '.split', next: 'Got it', ready: (v) => v.menu === 'shop' },
   { say: "That'll do. *Close up*, and let's see if they buy.", target: '.x', ready: (v) => v.menu === 'shop', done: (v) => !v.menu },
@@ -68,7 +68,7 @@ export const TIPS: Tip[] = [
 ];
 
 export const HELP: Record<Menu, string> = {
-  shop: 'Set your **price** with plus and minus. The bar shows what is left after ingredients. More options appear here as you level up. Each one costs one of your three monthly **moves**.',
+  shop: 'Set your **price** with plus and minus. The bar shows what is left after ingredients. More options appear here as you level up. Tap one to weigh it up, then **lock it in**. That uses one of your three monthly **moves**.',
   lease: 'A new shop earns more, but its **rent is due every month**, busy or not. The price to open covers equipment you will own.',
   rival: 'Chip watches what works for you, then copies it. He takes the most customers when he beats you on **both** price and quality.',
   paper: 'At most two of these small stories hint at what happens **this month**. The rest is nonsense. Spend a move to check one, or learn which reporters to trust.',

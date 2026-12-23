@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+<!-- Going Concern app icon. The hot dog stays inside the middle 80% so Android's round mask never cuts it. -->
+<defs>
+<radialGradient id="bg" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="724"><stop offset="0" stop-color="#f0452e"/><stop offset=".5" stop-color="#d6331c"/><stop offset="1" stop-color="#b3200f"/></radialGradient>
+<radialGradient id="ray" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="724"><stop offset="0" stop-color="#ffc54a"/><stop offset=".55" stop-color="#f8633c"/><stop offset="1" stop-color="#da3b25"/></radialGradient>
+<radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="500"><stop offset="0" stop-color="#fff0a8"/><stop offset=".58" stop-color="#ffc531" stop-opacity=".97"/><stop offset=".8" stop-color="#ffa02e" stop-opacity=".5"/><stop offset="1" stop-color="#ff7a2e" stop-opacity="0"/></radialGradient>
+<linearGradient id="coin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".5" stop-color="#ffc531"/><stop offset="1" stop-color="#f0a21a"/></linearGradient>
+<linearGradient id="coinin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcb45"/><stop offset="1" stop-color="#ffe48c"/></linearGradient>
+<linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf85"/><stop offset=".18" stop-color="#f0a550"/><stop offset=".6" stop-color="#c46d24"/></linearGradient>
+<linearGradient id="crumb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e8"/><stop offset=".35" stop-color="#fbe2b0"/><stop offset=".6" stop-color="#c98a45"/></linearGradient>
+<linearGradient id="front" gradientUnits="userSpaceOnUse" x1="0" y1="-40" x2="0" y2="226"><stop offset="0" stop-color="#ffd793"/><stop offset=".34" stop-color="#f9bf68"/><stop offset=".64" stop-color="#e8963f"/><stop offset="1" stop-color="#bd641d"/></linearGradient>
+<linearGradient id="must" gradientUnits="userSpaceOnUse" x1="0" y1="-190" x2="0" y2="10"><stop offset="0" stop-color="#ffe15c"/><stop offset=".6" stop-color="#ffcb2e"/><stop offset="1" stop-color="#ffb51c"/></linearGradient>
+<filter id="b3" filterUnits="userSpaceOnUse" x="-700" y="-700" width="1400" height="1400"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="b6" filterUnits="userSpaceOnUse" x="-700" y="-700" width="1400" height="1400"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="b14" filterUnits="userSpaceOnUse" x="-700" y="-700" width="1400" height="1400"><feGaussianBlur stdDeviation="14"/></filter>
+<filter id="b26" filterUnits="userSpaceOnUse" x="-700" y="-700" width="2000" height="2000"><feGaussianBlur stdDeviation="26"/></filter>
+<path id="s" d="M-284 -96Q0 4 284 -96" fill="none" stroke-linecap="round"/>
+<path id="m" d="M-252 -66.6C-219.5 -89.2 -209.2 -141.9 -150 -141.9C-90.8 -141.9 -107.2 -17.4 -48 -17.4C11.2 -17.4 -5.2 -129.8 54 -129.8C113.2 -129.8 96.8 -31.1 156 -31.1C215.2 -31.1 225.5 -120 258 -158.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="kb" d="M-322 -60C-326 -164 -276 -232 -184 -246C-66 -262 66 -262 184 -246C276 -232 326 -164 322 -60C300 40 -300 40 -322 -60Z"/><path id="kc" d="M-288 -70C-294 -146 -254 -194 -172 -206C-62 -220 62 -220 172 -206C254 -194 294 -146 288 -70C270 40 -270 40 -288 -70Z"/><path id="kf" d="M-350 38C-354 -26 -316 -50 -270 -32C-150 26 150 26 270 -32C316 -50 354 -26 350 38C344 126 284 186 196 206C78 230 -78 230 -196 206C-284 186 -344 126 -350 38Z"/>
+<mask id="inS" maskUnits="userSpaceOnUse" x="-600" y="-600" width="1200" height="1200"><use xlink:href="#s" stroke="#fff" stroke-width="218"/></mask>
+<clipPath id="inF"><use xlink:href="#kf"/></clipPath><clipPath id="inC"><use xlink:href="#kc"/></clipPath>
+<g id="dogshape"><use xlink:href="#kb"/><use xlink:href="#kf"/><use xlink:href="#s" stroke-width="218"/></g>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<path d="M512 512L1305.2 616.4L1251.1 818.1zM512 512L1146.7 999L999 1146.7zM512 512L818.1 1251.1L616.4 1305.2zM512 512L407.6 1305.2L205.9 1251.1zM512 512L25 1146.7L-122.7 999zM512 512L-227.1 818.1L-281.2 616.4zM512 512L-281.2 407.6L-227.1 205.9zM512 512L-122.7 25L25 -122.7zM512 512L205.9 -227.1L407.6 -281.2zM512 512L616.4 -281.2L818.1 -227.1zM512 512L999 -122.7L1146.7 25zM512 512L1251.1 205.9L1305.2 407.6z" fill="url(#ray)"/>
+<circle cx="512" cy="512" r="500" fill="url(#glow)"/>
+<g filter="url(#b26)" opacity=".6"><g transform="translate(542 600) rotate(-31) scale(1.02)" fill="#6b1204" stroke="#6b1204"><use xlink:href="#dogshape"/></g></g>
+<g transform="translate(542 543) rotate(-31) scale(1.02)">
+<g fill="#5e1505" stroke="#5e1505" stroke-linejoin="round" stroke-width="36"><use xlink:href="#kb"/><use xlink:href="#kf"/><use xlink:href="#s" stroke-width="254"/></g>
+<use xlink:href="#kb" fill="url(#back)"/>
+<path d="M-268 -176C-246 -210 -214 -224 -176 -230C-64 -245 64 -245 190 -226" fill="none" stroke="#fff4dc" stroke-width="13" stroke-linecap="round" opacity=".85" filter="url(#b6)"/>
+<use xlink:href="#kc" fill="url(#crumb)"/>
+<g clip-path="url(#inC)"><use xlink:href="#s" stroke="#7a2a0a" stroke-width="226" opacity=".6" filter="url(#b14)" transform="translate(0 -6)"/></g>
+<use xlink:href="#s" stroke="#dd3820" stroke-width="218"/>
+<g mask="url(#inS)">
+<use xlink:href="#s" stroke="#8f1808" stroke-width="120" transform="translate(0 104)" filter="url(#b26)"/>
+<use xlink:href="#s" stroke="#ff5b3d" stroke-width="100" transform="translate(0 -44)" filter="url(#b14)"/>
+<use xlink:href="#s" stroke="#ffa686" stroke-width="22" transform="translate(0 -82)" filter="url(#b6)"/>
+<use xlink:href="#m" stroke="#6d0f03" stroke-width="80" transform="translate(-6 22)" opacity=".6" filter="url(#b6)"/>
+</g>
+<use xlink:href="#m" stroke="#c4700a" stroke-width="76" transform="translate(-3 8)"/>
+<use xlink:href="#m" stroke="url(#must)" stroke-width="72"/>
+<use xlink:href="#m" stroke="#fffbe0" stroke-width="14" stroke-dasharray="84 251.9 84 235.2 54 2000" stroke-dashoffset="-74" transform="translate(-5 -13)"/>
+<path d="M-368 -118C-366 -148 -350 -168 -326 -178" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" opacity=".95"/>
+<path d="M336 -166C350 -158 360 -146 364 -132" fill="none" stroke="#ffc9b3" stroke-width="13" stroke-linecap="round" opacity=".8"/>
+<use xlink:href="#kf" fill="url(#front)"/>
+<g clip-path="url(#inF)">
+<path d="M-360 120C-300 220 -200 250 0 250C200 250 300 220 360 120L400 340L-400 340Z" fill="#8a3d0c" opacity=".6" filter="url(#b26)"/>
+<path d="M-318 116C-286 166 -240 188 -190 198C-78 221 78 221 190 198C240 188 286 166 318 116" fill="none" stroke="#ffb35c" stroke-width="9" stroke-linecap="round" filter="url(#b3)" opacity=".85"/>
+<path d="M-334 8C-330 -22 -302 -30 -270 -16C-150 44 150 44 270 -16C302 -30 330 -22 334 8" fill="none" stroke="#fff4dc" stroke-width="18" stroke-linecap="round" filter="url(#b6)" opacity=".95"/>
+<path d="M-270 66C-190 100 -20 108 90 100" fill="none" stroke="#fff4dc" stroke-width="40" stroke-linecap="round" filter="url(#b14)" opacity=".8"/>
+</g>
+<path d="M-282 58C-240 80 -184 92 -128 97" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" opacity=".92"/><circle cx="-82" cy="101" r="11" fill="#fff" opacity=".92"/>
+</g>
+</svg>

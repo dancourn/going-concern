@@ -123,15 +123,14 @@ export class StageSet {
     setRims(mood.left, mood.right, 1);
     this.air = { light: key, beam: new THREE.Color(mood.beam).multiplyScalar(1.5), shade: new THREE.Color(mood.shade), density: mood.air * 0.42, height: 4, patch: 1.1, reach: 0.3, strength: 1.1 };
     s.environmentIntensity = env0; s.background = new THREE.Color(0x06080a); this.exposure = expo * 1.05;
-    this.person = who === 'morty' ? null : figure(who); if (this.person) { this.person.root.rotation.y = id === 'penthouse' ? 0.5 : 0.22; s.add(this.person.root); this.person.root.updateMatrixWorld(true); this.neck = this.person.head.position.y; this.eyes = new THREE.Vector3().setFromMatrixPosition(this.person.head.matrixWorld).y + 0.13; this.tall = 0.62; }
+    this.person = who === 'morty' ? null : figure(who); if (this.person) { this.person.root.rotation.y = id === 'penthouse' ? 0.5 : 0.22; this.person.root.updateMatrixWorld(true); this.neck = this.person.head.position.y; this.eyes = new THREE.Vector3().setFromMatrixPosition(this.person.head.matrixWorld).y + 0.13; this.tall = 0.62; }
     const dust = new Float32Array(270); for (let i = 0; i < 90; i++) dust.set([(rnd() - 0.5) * 4, rnd() * 3, (rnd() - 0.5) * 3.4], i * 3); const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dust, 3)); this.motes = new THREE.Points(dg, new THREE.PointsMaterial({ map: glowMap, color: 0xffe0b0, size: 0.028, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); s.add(this.motes);
   }
 
-  /** Lets the walls and lamps of this room light whoever stands in it. */
+  /** Lets the walls and lamps of the empty room light whoever walks into it. */
   photograph(renderer: THREE.WebGLRenderer): void {
-    if (this.person) this.person.root.visible = false;
     this.bounced = roomLight(renderer, this.scene, 1.4);
-    if (this.person) this.person.root.visible = true;
+    if (this.person) this.scene.add(this.person.root);
     this.scene.environment = this.bounced.texture; this.scene.environmentIntensity = 1.5;
   }
 

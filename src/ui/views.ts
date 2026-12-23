@@ -13,6 +13,8 @@ import { buyBackPrice, soldShare } from '../sim/partners';
 import { canPitch } from '../sim/scenes/pitch';
 import { canPlayPoker } from '../sim/scenes/poker';
 import { TAX_RATE } from '../sim/scenes/tax';
+import { flows, type FlowId } from '../sim/flows';
+import { FLOWS } from '../content/flows';
 import { onTheWire } from '../sim/wire';
 import { OUTFITS } from '../content/outfits';
 import { CHAPTERS, chapterAt } from '../content/chapters';
@@ -20,13 +22,15 @@ import { WAGE, breakEven, crewCapacity, unitCost } from '../sim/market';
 import { brief, explain, fullMonth, money, monthName, rich, signed, tone, yearOf } from './format';
 import { ICON, glyph } from './icons';
 import { COIN } from './curtain';
+import { framed } from './phone';
 import { pic } from './pictures';
 
-export const VERSION = '0.4.3';
+export const VERSION = '0.5.0';
 
-export interface Draft { borrow: number; helping: boolean; hint: boolean }
+/** What the player is weighing up and hasn't done yet. `pick` is a choice that will cost a move once it's locked in; `flow` is the payment they asked about on the money map. */
+export interface Draft { borrow: number; helping: boolean; hint: boolean; pick: string | null; flow: FlowId | null }
 const face = (id: CharacterId): string => pic(id, 'face');
-const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">?</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
+const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
 const head = (title: string, sub: string): string => `<header><h2>${title}</h2><p>${rich(sub)}</p></header>`;
 const help = (menu: Menu, d: Draft): string => (d.helping ? `<div class="help">${face('marge')}<p>${rich(HELP[menu])}</p></div>` : '');
 /** Every menu is an object: a lid that stays put, and an inside that scrolls. */
@@ -35,13 +39,25 @@ const part = (title: string, inner: string, aside = '', id = ''): string => `<se
 const count = (n: number, plus = false): string => `<span class="num ${tone(n)}" data-count="${n}" ${plus ? 'data-plus' : ''}>${plus ? signed(n) : money(n)}</span>`;
 const stat = (label: string, value: string, cls = ''): string => `<div><small>${label}</small><span class="num ${cls}">${value}</span></div>`;
 interface Choice { act: string; title: string; note: string; price?: string; on?: boolean; off?: boolean; pic?: string }
+/** Choices that cost a move. Tapping one only picks it up, so they can be compared; locking it in is what uses the move. */
+class Offers {
+  private readonly all: (Choice & { change: string })[] = [];
+  constructor(private readonly s: State, private readonly d: Draft) {}
+  /** `change` says what will be different afterwards. */
+  add(o: Choice, change = o.note): Choice { this.all.push({ ...o, change }); return { ...o, act: `pick:${o.act}`, on: this.d.pick === o.act }; }
+  /** The strip along the bottom while something is picked up. */
+  get foot(): string {
+    const o = this.all.find((x) => x.act === this.d.pick && !x.off);
+    return o ? `<div class="lock" data-key="lock"><p><strong>${o.title}${o.price ? ` <span>${o.price}</span>` : ''}</strong><small>${rich(o.change)}</small></p><button class="go" data-do="lock" ${this.s.moves < 1 ? 'disabled' : ''}>${this.s.moves < 1 ? 'No moves left this month' : 'Lock it in · 1 move'}</button></div>` : '';
+  }
+}
 export const row = (o: Choice): string => `<button class="opt ${o.on ? 'on' : ''} ${o.pic ? 'pictured' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}>${o.pic ?? ''}<span><strong>${o.title}</strong><small>${rich(o.note)}</small></span>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
-const card = (o: Choice & { pic: string }): string => `<button class="card" data-do="${o.act}" ${o.off ? 'disabled' : ''}><span class="art">${o.pic}</span><strong>${o.title}</strong><small>${rich(o.note)}</small>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
+const card = (o: Choice): string => `<button class="card ${o.on ? 'on' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}><span class="art">${o.pic ?? ''}</span><strong>${o.title}</strong><small>${rich(o.note)}</small>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
 const quote = (who: CharacterId, line: string, note: string): string => `<div class="quote">${face(who)}<p><strong>${line}</strong><small>${note}</small></p></div>`;
 
 export function hud(s: State, cash: number): string {
   const bank = isOpen(s, 'bank');
-  return `<div class="hud col"><div class="date"><small>Year ${yearOf(s.month)}</small><span class="num">${monthName(s.month)}</span></div>
+  return `<div class="hud"><div class="date"><small>Year ${yearOf(s.month)}</small><span class="num">${monthName(s.month)}</span></div>
 <div class="cash"><span><small>Cash</small><span class="num" id="cash">${brief(cash)}</span></span></div>
 ${bank ? `<div class="worth" data-key="worth"><span><small>Net worth</small><span class="num ${tone(netWorth(s))}">${brief(netWorth(s))}</span></span></div>` : ''}<button class="gear" data-key="gear" data-do="settings" aria-label="Settings">${ICON.gear}</button></div>`;
 }
@@ -52,23 +68,28 @@ export function ticker(s: State): string {
   const lines = onTheWire(s);
   if (s.phase !== 'plan' || lines.length === 0) return '';
   const tape = lines.map((x) => `<span>${x}</span>`).join('');
-  return `<div class="wire col" data-key="wire-${s.wire[0]!.text.length}-${s.month}" role="status"><b>Live</b><div style="--long:${Math.round(lines.join('').length * 0.11 + 5)}s"><i>${tape}</i></div></div>`;
+  return `<div class="wire" data-key="wire-${s.wire[0]!.text.length}-${s.month}" role="status"><b>Live</b><div style="--long:${Math.round(lines.join('').length * 0.12 + 6)}s"><i>${tape}</i></div></div>`;
 }
 
 /** The one thing to aim for, and what it opens. */
 export function goal(s: State, hint: boolean): string {
   const g = goalOf(s), now = g.now(s), next = nextUnlock(s), done = now >= g.need;
-  return `<button class="goal col ${done ? 'done' : ''}" data-do="hint" aria-expanded="${hint}"><span class="lvl"><small>Level</small><b>${s.level}</b></span><span class="aim"><b>${g.text}</b><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? 'Goal met' : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span>${next ? `<span class="prize">${pic('lock')}<small>Opens<br><b>${next.name}</b></small></span>` : ''}${hint ? `<span class="hint">${rich(g.hint)}</span>` : ''}</button>`;
+  return `<button class="goal ${done ? 'done' : ''}" data-key="goal" data-do="hint" aria-expanded="${hint}" aria-label="Level ${s.level}. ${g.text}"><span class="lvl">${s.level}</span><span class="aim"><b>${g.text}</b><span><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? 'Goal met' : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span></span>${next ? `<span class="prize">${pic(next.pic)}</span>` : ''}${hint ? `<span class="hint">${rich(`${g.hint}${next ? ` It opens **${next.name}**.` : ''}`)}</span>` : ''}</button>`;
 }
 
 export function rail(s: State, vision: boolean, strayed: boolean): string {
-  return `<div class="rail">${isOpen(s, 'vision') ? `<button class="eye ${vision ? 'on' : ''}" data-key="eye" data-do="vision" aria-label="Money Vision" aria-pressed="${vision}">${pic('eye')}</button>` : ''}${strayed ? `<button data-key="home" data-do="recenter" aria-label="Back to your cart">${ICON.home}</button>` : ''}</div>
-${vision ? '<div class="vision-note"><b>Money Vision</b>Green comes in. Red goes out.</div>' : ''}`;
+  return `<div class="rail" data-key="rail">${isOpen(s, 'vision') ? `<button class="eye ${vision ? 'on' : ''}" data-key="eye" data-do="vision" aria-label="Money Vision" aria-pressed="${vision}">${pic('eye')}</button>` : ''}${strayed ? `<button data-key="home" data-do="recenter" aria-label="Back to your cart">${ICON.home}</button>` : ''}</div>`;
+}
+/** What the money map is showing, or the one payment the player tapped. */
+export function mapNote(s: State, id: FlowId | null): string {
+  if (!id) return `<div class="tip map" data-key="map">${pic('eye')}<p><strong>Follow the money</strong>Green comes in. Red goes out. <strong>Tap a face</strong> to see who gets paid, and why.</p></div>`;
+  const x = FLOWS[id];
+  return `<div class="tip map" data-key="map-${id}">${pic(x.pic(s), 'face')}<p><strong>${x.who(s)}</strong><span class="num ${id === 'customers' || (id === 'kept' && flows(s).kept > 0) ? 'up' : 'down'}">${money(flows(s)[id])} a month.</span> ${rich(x.why)}</p></div>`;
 }
 
-export function deck(s: State, tip: Tip | null, paperRead: boolean): string {
+export function deck(s: State, tip: Tip | null, paperRead: boolean, map: string): string {
   const nav = (what: string, art: string, name: string, dot = false): string => `<button class="nav" data-key="${what}" data-do="open:${what}">${pic(art)}${name}${dot ? '<i></i>' : ''}</button>`;
-  return `<div class="deck col">${tip ? `<div class="tip" data-key="${tip.id}" data-leave="fade">${face('marge')}<p><strong>${tip.title}</strong>${rich(tip.text)}</p><button class="round" data-do="heard:${tip.id}" aria-label="Got it">${ICON.close}</button></div>` : ''}
+  return `<div class="deck col">${map}${tip ? `<div class="tip" data-key="${tip.id}" data-leave="fade">${face('marge')}<p><strong>${tip.title}</strong>${rich(tip.text)}</p><button class="round" data-do="heard:${tip.id}" aria-label="Got it">${ICON.close}</button></div>` : ''}
 <nav class="bar">${isOpen(s, 'paper') ? nav('paper', 'paper', 'Paper', !paperRead) : ''}${isOpen(s, 'bank') ? nav('money', 'cash', 'Money') : ''}${isOpen(s, 'visitors') ? nav('office', s.outfit, 'Office') : ''}
 <button class="go" data-key="end" data-do="end" ${s.phase === 'plan' ? '' : 'disabled'}><span>End ${fullMonth(s.month)}</span>${isOpen(s, 'crew') ? pips(s) : ''}</button></nav></div>`;
 }
@@ -82,6 +103,7 @@ export function siteSheet(s: State, site: SiteId, d: Draft): string {
   const shop = shopAt(s, site), cost = unitCost(s, shop), keep = shop.price - cost, m = shop.last, idle = s.moves < 1;
   const even = breakEven(s, shop), here = s.ownerAt === site;
   const managed = shop.manager ? MANAGERS[shop.manager] : null;
+  const offers = new Offers(s, d), pick = (o: Choice, change?: string): Choice => offers.add(o, change);
   const last = m
     ? `<div class="stats">${stat('Sold', m.sold.toLocaleString())}${stat('Left hungry', m.turnedAway.toLocaleString(), m.turnedAway > m.sold * 0.15 ? 'down' : '')}${stat('Shop profit', money(m.profit), tone(m.profit))}</div>`
     : `<div class="stats">${stat('You can serve', crewCapacity(s, shop).toLocaleString())}${stat('Reputation', `${Math.round(shop.reputation)}`)}${stat('Rent', money(shop.rent))}</div>`;
@@ -90,19 +112,20 @@ export function siteSheet(s: State, site: SiteId, d: Draft): string {
     : `<div class="dial"><div class="price"><button class="round big" data-do="price:-0.25" aria-label="Lower price">${ICON.minus}</button><span class="num big">$${shop.price.toFixed(2)}</span><button class="round big" data-do="price:0.25" aria-label="Raise price">${ICON.plus}</button></div>
 <div class="split"><div><b class="down">$${cost.toFixed(2)} food</b><b class="up">${keep > 0 ? `$${keep.toFixed(2)} yours` : 'Nothing yours'}</b></div><i><span class="cost" style="flex-grow:${Math.min(cost, shop.price)}"></span><span class="keep" style="flex-grow:${Math.max(0, keep)}"></span></i></div>
 <p>${even === null ? "Every sale loses money at this price. Selling more won't help." : `The first <b>${even.toLocaleString()}</b> sales pay the rent${shop.staff ? ' and wages' : ''}. You can make <b>${crewCapacity(s, shop).toLocaleString()}</b> a month.`}</p></div>`;
-  const crew = managed || !isOpen(s, 'crew') ? '' : part('Crew', `<div class="cards">${card({ act: 'hire', pic: pic('hire'), title: 'Hire', note: 'One more pair of hands', price: `${money(WAGE)}/mo`, off: idle })}${card({ act: 'letgo', pic: pic('letgo'), title: 'Let go', note: 'Severance, paid now', price: money(SEVERANCE), off: idle || shop.staff < 1 || s.cash < SEVERANCE })}</div>
-<p class="note">${here ? "You're working here too." : "You're not here, so an unsupervised crew works at 75%."}</p>${here ? '' : `<div class="opts">${row({ act: 'workhere', pic: pic('you'), title: 'Work here yourself', note: 'You leave your current shop', off: idle })}</div>`}`, `${shop.staff} hired`, 'crew');
+  const crew = managed || !isOpen(s, 'crew') ? '' : part('Crew', `<div class="cards">${card(pick({ act: 'hire', pic: pic('hire'), title: 'Hire', note: 'One more pair of hands', price: `${money(WAGE)}/mo` }, `You can serve ${crewCapacity(s, shop).toLocaleString()} a month now, and ${crewCapacity(s, { ...shop, staff: shop.staff + 1 }).toLocaleString()} with one more.`))}${card(pick({ act: 'letgo', pic: pic('letgo'), title: 'Let go', note: 'Severance, paid now', price: money(SEVERANCE), off: shop.staff < 1 || s.cash < SEVERANCE }, `Saves ${money(WAGE)} a month. You could serve ${crewCapacity(s, { ...shop, staff: Math.max(0, shop.staff - 1) }).toLocaleString()}, down from ${crewCapacity(s, shop).toLocaleString()}.`))}</div>
+<p class="note">${here ? "You're working here too." : "You're not here, so an unsupervised crew works at 75%."}</p>${here ? '' : `<div class="opts">${row(pick({ act: 'workhere', pic: pic('you'), title: 'Work here yourself', note: 'You leave your current shop' }))}</div>`}`, `${shop.staff} hired`, 'crew');
   const managers = managed
-    ? `<div class="opts">${row({ act: 'dismiss', pic: pic('letgo'), title: `Part ways with ${managed.name}`, note: 'Half a month of salary', price: money(managed.salary / 2), off: idle || s.cash < managed.salary / 2 })}</div>`
-    : `<p class="note">Runs the shop for you, and keeps earning while the game is closed.</p><div class="cards">${(Object.keys(MANAGERS) as ManagerId[]).filter((id) => !isHired(s, id)).map((id) => { const x = MANAGERS[id]; return card({ act: `manager:${id}`, pic: face(id), title: x.name, note: x.effect, price: `${money(x.salary)}/mo`, off: idle }); }).join('')}</div>`;
-  const buy = (act: string, art: string, title: string, note: string, price: number): string => card({ act, pic: pic(art), title, note, price: money(price), off: idle || s.cash < price });
-  const suppliers = isOpen(s, 'suppliers') ? part('Supplier', `<div class="opts">${(Object.keys(SUPPLIERS) as SupplierId[]).map((id) => { const x = SUPPLIERS[id]; return row({ act: `supplier:${id}`, pic: pic(id), title: x.name, note: `${x.blurb} Quality ${x.quality}.`, price: `$${(x.cost * s.ingredientDeal).toFixed(2)}`, on: shop.supplier === id, off: idle || shop.supplier === id }); }).join('')}</div>`, '', 'suppliers') : '';
+    ? `<div class="opts">${row(pick({ act: 'dismiss', pic: pic('letgo'), title: `Part ways with ${managed.name}`, note: 'Half a month of salary', price: money(managed.salary / 2), off: s.cash < managed.salary / 2 }, 'You run this shop yourself again, or hire someone else.'))}</div>`
+    : `<p class="note">Runs the shop for you, and keeps earning while the game is closed.</p><div class="cards">${(Object.keys(MANAGERS) as ManagerId[]).filter((id) => !isHired(s, id)).map((id) => { const x = MANAGERS[id]; return card(pick({ act: `manager:${id}`, pic: face(id), title: x.name, note: x.effect, price: `${money(x.salary)}/mo` })); }).join('')}</div>`;
+  const buy = (act: string, art: string, title: string, note: string, price: number): string => card(pick({ act, pic: pic(art), title, note, price: money(price), off: s.cash < price }));
+  const now = SUPPLIERS[shop.supplier], each = (cost: number): string => `$${(cost * s.ingredientDeal).toFixed(2)}`;
+  const suppliers = isOpen(s, 'suppliers') ? part('Supplier', `<div class="opts">${(Object.keys(SUPPLIERS) as SupplierId[]).map((id) => { const x = SUPPLIERS[id], o = { act: `supplier:${id}`, pic: pic(id), title: x.name, note: `${x.blurb} Quality ${x.quality}.`, price: each(x.cost) }; return row(id === shop.supplier ? { ...o, act: 'unpick', note: `${o.note} <em>Yours now.</em>`, on: !d.pick?.startsWith('supplier:') } : pick(o, `${each(x.cost)} a hot dog, was ${each(now.cost)}. Quality ${x.quality}, was ${now.quality}.`)); }).join('')}</div>`, '', 'suppliers') : '';
   const ads = isOpen(s, 'ads') ? `${buy('advert:flyers', 'flyers', ADVERTS.flyers.name, 'A small crowd that fades', ADVERTS.flyers.cost)}${buy('advert:billboard', 'billboard', ADVERTS.billboard.name, 'A big crowd that fades', ADVERTS.billboard.cost)}` : '';
   const upgrades = isOpen(s, 'upgrades') ? part('Upgrades', `<div class="cards">${buy('upgrade:kitchen', 'grill', `Grill, level ${shop.kitchen + 1}`, 'Everyone serves more. **Lasts.**', kitchenCost(shop))}${buy('upgrade:looks', 'sign', `Sign, level ${shop.looks + 1}`, '10% more passers-by. **Lasts.**', looksCost(shop))}${ads}</div>`, '', 'upgrades') : '';
   const boss = isOpen(s, 'managers') ? part(managed ? 'Manager' : 'Hire a manager', managers, '', 'managers') : '';
   const moves = isOpen(s, 'crew') ? `<div class="moves ${idle ? 'none' : ''}"><span>${idle ? 'No moves left. End the month to get three more.' : `${s.moves} ${s.moves === 1 ? 'move' : 'moves'} left this month`}</span>${pips(s)}</div>` : '';
   return object('shop', awning(def.name), `${help('shop', d)}${dial}${last}${moves}${crew}${upgrades}${suppliers}${boss}
-${site === 'corner' ? '' : part('Give up the lease', `<div class="opts">${row({ act: 'closeshop', pic: pic('lock'), title: `Close ${def.name}`, note: 'Sell the equipment for half its value', price: `+${money(resale(shop))}`, off: idle })}</div>`)}`);
+${site === 'corner' ? '' : part('Give up the lease', `<div class="opts">${row(pick({ act: 'closeshop', pic: pic('lock'), title: `Close ${def.name}`, note: 'Sell the equipment for half its value', price: `+${money(resale(shop))}` }, 'You stop paying rent here. The shop and its reputation are gone.'))}</div>`)}`, offers.foot);
 }
 
 function leaseSheet(s: State, site: SiteId, d: Draft): string {
@@ -135,6 +158,7 @@ function vault(s: State): string {
 
 const PART = ['#22b07d', '#3f8cff', '#ffc531', '#a58be8', '#f0452e'];
 export function moneySheet(s: State, d: Draft): string {
+  const offers = new Offers(s, d), pick = (o: Choice, change?: string): Choice => offers.add(o, change);
   const offer = bankOffer(s), own: [string, number][] = [['Cash', s.cash], ['Owed to you', owedToYou(s)], ['Equipment', equipment(s)], ['Other assets', holdings(s)]], owe: [string, number][] = [['Debt', debt(s)], ['Your partners', investorsPart(s)]];
   const total = Math.max(own.reduce((a, x) => a + x[1], 0), owe.reduce((a, x) => a + x[1], 0), 1), left = netWorth(s);
   const strip = (xs: [string, number, string][]) => `<div>${xs.filter((x) => x[1] > 0).map(([n, v, c]) => `<span style="width:${(v / total) * 100}%;background:${c}">${v / total > 0.23 ? n : ''}</span>`).join('')}</div>`;
@@ -147,10 +171,10 @@ export function moneySheet(s: State, d: Draft): string {
 <section><div class="scale">${strip(colors)}${strip(oweC)}</div><div class="keys">${[...owned, ...owed.map(([n, v, c]) => [n, -v, c] as const)].map(([n, v, c]) => `<div class="key"><span><i style="background:${c}"></i>${n}</span><b>${money(v)}</b></div>`).join('')}</div></section>
 ${s.receivables.length ? part('Waiting to be paid', `<div class="keys">${s.receivables.map((x) => `<div class="key"><span>${x.from}, due ${fullMonth(x.due)}</span><b>${money(x.amount)}</b></div>`).join('')}</div>`) : ''}
 ${s.history.length > 1 ? part('Net worth over time', spark(s)) : ''}
-${part('What you owe', s.loans.length ? `<div class="opts">${s.loans.map((l) => { const pay = Math.min(l.balance, Math.max(500, Math.floor((s.cash * 0.25) / 100) * 100)); return row({ act: `repay:${l.id}:${pay}`, pic: pic('handshake'), title: l.label, note: `${money(l.balance)} left at ${(l.rate * 100).toFixed(1)}% a year. Takes ${money(l.payment)} a month.`, price: `Pay ${money(pay)}`, off: s.moves < 1 || s.cash < pay }); }).join('')}</div>` : '<p class="note">Nothing. Marge has poured herself a small sherry.</p>')}
-${s.partners.length || (isOpen(s, 'pitch') && canPitch(s)) ? part('Who owns it', `<div class="opts">${s.partners.map((p) => { const price = buyBackPrice(s, p.who), pct = Math.round(p.share * 100); return row({ act: `buyback:${p.who}`, pic: face(p.who), title: `${CAST[p.who].name}, ${pct}%`, note: `Gets ${pct / 2}% of every month's profit. Tap to buy them out.`, price: money(price), off: s.moves < 1 || s.cash < price }); }).join('')}${isOpen(s, 'pitch') && canPitch(s) ? row({ act: 'play:pitch', pic: pic('mic'), title: 'Go on The Deep End', note: 'Sell a share for cash, on live TV. Once a year.' }) : ''}</div>`, `You own ${Math.round((1 - soldShare(s)) * 100)}%`) : ''}
+${part('What you owe', s.loans.length ? `<div class="opts">${s.loans.map((l) => { const pay = Math.min(l.balance, Math.max(500, Math.floor((s.cash * 0.25) / 100) * 100)); return row(pick({ act: `repay:${l.id}:${pay}`, pic: pic('handshake'), title: l.label, note: `${money(l.balance)} left at ${(l.rate * 100).toFixed(1)}% a year. Takes ${money(l.payment)} a month.`, price: `Pay ${money(pay)}`, off: s.cash < pay }, `Leaves ${money(l.balance - pay)} owing, and ${money(s.cash - pay)} in the bank.`)); }).join('')}</div>` : '<p class="note">Nothing. Marge has poured herself a small sherry.</p>')}
+${s.partners.length || (isOpen(s, 'pitch') && canPitch(s)) ? part('Who owns it', `<div class="opts">${s.partners.map((p) => { const price = buyBackPrice(s, p.who), pct = Math.round(p.share * 100); return row(pick({ act: `buyback:${p.who}`, pic: face(p.who), title: `${CAST[p.who].name}, ${pct}%`, note: `Gets ${pct / 2}% of every month's profit. Tap to buy them out.`, price: money(price), off: s.cash < price }, `You keep the whole ${pct}% again. ${money(s.cash - price)} left in the bank.`)); }).join('')}${isOpen(s, 'pitch') && canPitch(s) ? row({ act: 'play:pitch', pic: pic('mic'), title: 'Go on The Deep End', note: 'Sell a share for cash, on live TV. Once a year.' }) : ''}</div>`, `You own ${Math.round((1 - soldShare(s)) * 100)}%`) : ''}
 ${isOpen(s, 'tax') && s.taxable > 0 ? part('Tax building up', `<p class="note">A fifth of ${money(s.taxable)} in profit since Walter's last visit. He comes back in April.</p>`, money(s.taxable * TAX_RATE)) : ''}
-${part('First Reluctant Bank', `${quote('penelope', offer.reason, `Your credit score: ${Math.round(s.credit)} of 100`)}${bank}`)}`);
+${part('First Reluctant Bank', `${quote('penelope', offer.reason, `Your credit score: ${Math.round(s.credit)} of 100`)}${bank}`)}`, offers.foot);
 }
 
 export function loanTerms(s: State, amount: number): string {
@@ -178,10 +202,10 @@ export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
   const have = FIRSTS.filter((f) => s.firsts[f.id] !== undefined);
   const wear = OUTFITS.findIndex((o) => o.id === s.outfit), better = OUTFITS[wear + 1];
   return object('desk', `<div class="wallpaper lid">${pic(s.outfit)}<h2>The office</h2>${tools()}</div>`, `${help('office', d)}
-${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'Poker night', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Five hands against a mogul. Free to turn up.', off: !canPlayPoker(s) })}</div>`) : ''}
+${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
 ${part('Wall of Firsts', `<div class="shelf">${FIRSTS.map((f) => (s.firsts[f.id] !== undefined ? `<button class="medal" data-do="first:${f.id}" aria-label="${f.title}">${glyph(f.glyph)}</button>` : '<div class="medal none">?</div>')).join('')}</div>`, `${have.length} of ${FIRSTS.length}`)}
-${part("Morty's letters", `<div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(c.letter)}</p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} of ${CHAPTERS.length}`)}
+${part("Morty's letters", `<p class="note">Your uncle owned five shops in this city and lost four. Marge gives you his next letter as you win them back. You have <b>${s.shops.length} of the 5</b>.</p><div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(c.letter)}</p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} of ${CHAPTERS.length}`)}
 ${part('What the city says you are', `<div><p class="title-is">${title}</p><p class="note">${s.traits[one] === 0 ? 'Give it time.' : TRAITS[one].note}</p></div><div class="bars">${ORDER.map((t) => `<div><span>${TRAITS[t].name}</span><i><b style="width:${(s.traits[t] / top) * 100}%;background:${TRAITS[t].color}"></b></i><em>${s.traits[t]}</em></div>`).join('')}</div>`)}
 ${part("Marge's notebook", notebook.length ? `<div class="notes">${notebook.map((t) => `<details><summary>${t.title}</summary><p>${rich(t.text)}</p></details>`).join('')}</div>` : '<p class="note">Empty for now. Every tip I give you ends up here.</p>')}`);
 }
@@ -218,7 +242,7 @@ export function reportSheet(s: State, d: Draft): string {
   const line = (e: Entry, v: number): string => `<details><summary><span>${e.label}</span><b class="${tone(v)}">${signed(v)}</b></summary><p>${explain(e.why)}</p></details>`;
   const block = (title: string, xs: Entry[], v: (e: Entry) => number): string => (xs.length ? `<section class="lines"><h3>${title}<span>${signed(xs.reduce((a, e) => a + v(e), 0))}</span></h3>${xs.map((e) => line(e, v(e))).join('')}</section>` : '');
   const by = (g: Entry['group']): Entry[] => r.entries.filter((e) => e.group === g && e.profit !== 0), profit = (e: Entry): number => e.profit;
-  return object('receipt', `<div class="slot lid"><h2><small>Year ${yearOf(r.month)}</small>${fullMonth(r.month)}</h2><button class="round" data-do="help" aria-label="What is this?">?</button></div>`, `${help('report', d)}${goal(s, false)}${r.shocks.length ? `<p class="shock">${r.shocks.join('<br>')}</p>` : ''}
+  return object('receipt', `<div class="slot lid"><h2><small>Year ${yearOf(r.month)}</small>${fullMonth(r.month)}</h2><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button></div>`, `${help('report', d)}${goal(s, false)}${r.shocks.length ? `<p class="shock">${r.shocks.join('<br>')}</p>` : ''}
 <div class="totals"><div><small>Profit</small>${count(r.profit, true)}</div><div><small>Cash change</small>${count(cash, true)}</div><b class="stamp ${r.profit >= 0 ? 'good' : 'poor'}">${r.profit >= 0 ? 'Profit' : 'Loss'}</b></div>
 <div class="quote">${face('marge')}<p>${r.marge}</p></div><p class="note">Tap any line to see why.</p>
 ${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), profit)}${block('Everything else', by('other'), profit)}${block('Tax', by('tax'), profit)}${block('Cost of money', by('finance'), profit)}${block('Bought and sold', by('investing'), profit)}${block('Cash vs profit', r.entries.filter((e) => e.cash !== e.profit), (e) => e.cash - e.profit)}`, `<div class="foot"><button class="go" data-do="next">${s.cash < 0 ? 'Go outside. Quickly' : `${goalOf(s).now(s) >= goalOf(s).need ? 'Collect and go on to' : 'On to'} ${fullMonth(r.month + 1)}`}</button></div>`);
@@ -228,7 +252,7 @@ ${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), prof
 /** A letter from Morty, and the start of the next part of the story. */
 export function chapterCard(n: number): string {
   const c = CHAPTERS[n]!;
-  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="letter"><i>${COIN}</i><p>${rich(c.letter)}</p><b>Uncle Morty</b></div><button class="go" data-do="continue">${n === 0 ? 'Start' : 'Fold it away'}</button></div></div>`;
+  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="letter"><i>${COIN}</i><small>Letter ${n + 1} of ${CHAPTERS.length}, from your uncle</small><p>${rich(c.letter)}</p><b>Morty</b></div><button class="go" data-do="continue">${n === 0 ? 'Start' : 'Fold it away'}</button></div></div>`;
 }
 export function outfitCard(s: State): string {
   const o = OUTFITS.find((x) => x.id === s.outfit)!;
@@ -249,13 +273,18 @@ const panel = (id: string, title: string, inner: string): string => `<div class=
 const slide = (id: 'music' | 'effects', name: string): string => `<label class="set"><span>${name}</span><input type="range" data-set="${id}" min="0" max="1" step="0.05" value="${settings[id]}"></label>`;
 const flip = (id: 'calm' | 'saver' | 'buzz', name: string, note: string): string => `<button class="set" role="switch" aria-checked="${settings[id]}" data-do="toggle:${id}"><span>${name}<small>${note}</small></span><i></i></button>`;
 
-export function settingsPanel(playing: boolean): string {
-  return panel('settings', 'Settings', `<section>${slide('music', 'Music')}${slide('effects', 'Sound effects')}</section><section>${'vibrate' in navigator ? flip('buzz', 'Vibration', 'A small tap when something lands') : ''}${flip('calm', 'Less motion', 'Shorter, gentler animations')}${flip('saver', 'Save battery', 'Simpler graphics, cooler phone')}</section>
-<section><div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="credits">Credits</button></div>${playing ? `<div class="two"><button class="go alt" data-do="replay">Replay the tour</button><button class="go alt" data-do="totitle">Quit to title</button></div>` : ''}</section><p class="note">Your game saves by itself, on this device.</p>`);
+/** How the picture is being made. If the browser isn't using the graphics card, that is the first thing to fix. */
+export interface Running { speed: number; card: string; unaided: boolean }
+const HELPLESS = 'This browser is drawing the city **without your graphics card**, which is slow on any computer. Turn on graphics acceleration in the browser\'s settings, then restart it.';
+export const slowNote = (): string => `<div class="toast col">${pic('eye')}<p><b>Running without your graphics card</b><small>Settings says how to fix it</small></p></div>`;
+
+export function settingsPanel(playing: boolean, how: Running): string {
+  return panel('settings', 'Settings', `<section>${slide('music', 'Music')}${slide('effects', 'Sound effects')}</section><section>${'vibrate' in navigator && !framed ? flip('buzz', 'Vibration', 'A small tap when something lands') : ''}${flip('calm', 'Less motion', 'Shorter, gentler animations')}${flip('saver', 'Simple graphics', 'Smoother, and easier on the battery')}</section>
+<section><div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="credits">Credits</button></div>${playing ? `<div class="two"><button class="go alt" data-do="replay">Replay the tour</button><button class="go alt" data-do="totitle">Quit to title</button></div>` : ''}</section>${how.unaided ? `<p class="shock">${rich(HELPLESS)}</p>` : ''}<p class="note">Your game saves by itself, on this device. ${how.speed} pictures a second, drawn by ${how.unaided ? 'the processor' : how.card}.</p>`);
 }
 
 export function infoPanel(): string {
-  return panel('info', 'How to play', `<ul class="brief">${BRIEF.map(([id, line]) => `<li>${pic(id)}<span>${rich(line)}</span></li>`).join('')}</ul>${part('Good to know', `<div class="notes"><details><summary>What are moves?</summary><p>From level 2, you get three moves a month. Hiring, buying and switching suppliers each use one. Changing prices is always free.</p></details><details><summary>What if I run out of cash?</summary><p>A tow truck sets off. You get five tries to raise the money before it reaches the cart. If it does, you keep the corner, lose everything else, and start climbing again.</p></details><details><summary>Why did I make a profit but lose cash?</summary><p>Paying back a loan or buying equipment uses cash, but neither is a loss. The bottom of the receipt shows the difference.</p></details><details><summary>Does it ever end?</summary><p>No. After the last unlock, each goal is worth twice the one before.</p></details></div>`)}<p class="note">Stuck in a menu? Tap the <b>?</b> in its corner.</p>`);
+  return panel('info', 'How to play', `<ul class="brief">${BRIEF.map(([id, line]) => `<li>${pic(id)}<span>${rich(line)}</span></li>`).join('')}</ul>${part('Good to know', `<div class="notes"><details><summary>What are moves?</summary><p>From level 2, you get three moves a month. Hiring, buying and switching suppliers each use one. Tap a choice to weigh it up, and <b>lock it in</b> when you mean it. Looking is free, and so is changing a price.</p></details><details><summary>What if I run out of cash?</summary><p>A tow truck sets off. You get five tries to raise the money before it reaches the cart. If it does, you keep the corner, lose everything else, and start climbing again.</p></details><details><summary>Why did I make a profit but lose cash?</summary><p>Paying back a loan or buying equipment uses cash, but neither is a loss. The bottom of the receipt shows the difference.</p></details><details><summary>Does it ever end?</summary><p>No. After the last unlock, each goal is worth twice the one before.</p></details></div>`)}<p class="note">Stuck in a menu? Tap the <b>?</b> in its corner.</p>`);
 }
 
 export function creditsPanel(): string {
@@ -263,5 +292,5 @@ export function creditsPanel(): string {
 }
 
 export function confirmPanel(): string {
-  return `<div class="scrim" data-leave="fade" data-do="shut"></div>${bubble('<h2>Start over?</h2><p class="speech">This replaces your current game. That can&#39;t be undone.</p><div class="two"><button class="go alt" data-do="shut">Keep playing</button><button class="go" data-do="reallynew">Start over</button></div>', 'ask')}`;
+  return `<div class="scrim" data-leave="fade" data-do="shut"></div>${bubble('<h2>Start over?</h2><p class="speech">This replaces your current game. That can&#39;t be undone.</p><div class="two"><button class="go alt" data-do="reallynew">Start over</button><button class="go" data-do="shut">Keep playing</button></div>', 'sure')}`;
 }

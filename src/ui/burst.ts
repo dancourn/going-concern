@@ -21,6 +21,12 @@ export class Bursts {
     const f = FORCE[pop]; this.wake();
     for (let i = 0; i < f.n; i++) { const a = pop === 'dust' ? Math.random() * 7 : -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = f.speed * (0.35 + Math.random() * 0.65); this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, spin: (Math.random() - 0.5) * 16, turn: Math.random() * 7, life: f.life * (0.7 + Math.random() * 0.3), size: pop === 'dust' ? 14 + Math.random() * 22 : 7 + Math.random() * 6, color: COLORS[pop][i % COLORS[pop].length]!, pop }); }
   }
+  /** Coins falling from above, all over the screen. */
+  rain(n: number): void {
+    if (settings.calm || n === 0) return;
+    this.wake();
+    for (let i = 0; i < n; i++) this.bits.push({ x: Math.random() * screenW(), y: -20 - Math.random() * screenH() * 0.9, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 200, spin: 6 + Math.random() * 10, turn: Math.random() * 7, life: 2.2, size: 7 + Math.random() * 7, color: COLORS.coins[i % 3]!, pop: 'coins' });
+  }
   /** Coins that fly from one place to another, and say when they land. */
   fly(from: { x: number; y: number }, to: { x: number; y: number }, n: number, land: () => void): void {
     if (settings.calm) return;

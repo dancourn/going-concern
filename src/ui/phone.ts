@@ -68,12 +68,13 @@ export class Phone {
     app.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
     this.hush();
     phone.classList.add('open');
-    app.animate([{ transform: 'scale(.15)', opacity: 0, borderRadius: '90px' }, { opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1, borderRadius: '55px' }], { duration: 480, easing: 'cubic-bezier(.3,.9,.3,1)' });
+    app.animate([{ transform: 'scale(.15)', opacity: 0, borderRadius: '90px' }, { opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1, borderRadius: '55px' }], { duration: 480, easing: 'cubic-bezier(.3,.9,.3,1)' }).addEventListener('finish', () => { if (this.open) this.home.style.visibility = 'hidden'; }); // nothing keeps moving behind the game
     this.onReturn();
   }
   private leave(): void {
     if (!this.open) return;
     this.onLeave();
+    this.home.style.visibility = '';
     const app = document.getElementById('app')!;
     app.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: 'scale(.15)', opacity: 0 }], { duration: 360, easing: 'cubic-bezier(.4,0,.6,1)' }).addEventListener('finish', () => phone.classList.remove('open'));
   }

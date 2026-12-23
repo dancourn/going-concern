@@ -26,6 +26,8 @@ import type { Menu } from './content/guide';
 import { buzz, saveSettings, settings } from './settings';
 import { store } from './store';
 import { brief, money, signed } from './ui/format';
+import type { FlowId } from './sim/flows';
+import { payday, type Payday } from './sim/payday';
 
 const SAVE = 'going-concern-save-3';
 type Sheet = { kind: 'site'; site: SiteId } | { kind: 'paper' | 'money' | 'office' | 'rival' };
@@ -36,6 +38,13 @@ const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const ui = $('ui'), overlay = $('overlay'), panels = $('panel');
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const FLIP: Keyframe[] = [{ transform: 'none' }, { transform: 'perspective(700px) rotateY(180deg) scale(1.1)' }, { transform: 'perspective(700px) rotateY(360deg)' }];
+/** How the city pays you, from a quiet clink to the whole till. `coins` fly per sale, and `rain` falls at the end. */
+const PAYOFF: Record<Payday, { say: string; cue: Parameters<Sound['play']>[0]; secs: number; coins: number; rain: number; buzz: number }> = {
+  loss: { say: 'In the red', cue: 'bad', secs: 1.3, coins: 1, rain: 0, buzz: 60 },
+  small: { say: 'A little extra', cue: 'coin', secs: 1.1, coins: 1, rain: 0, buzz: 0 },
+  good: { say: 'Good month', cue: 'ching', secs: 1.5, coins: 2, rain: 26, buzz: 20 },
+  huge: { say: 'Cha-ching!', cue: 'jackpot', secs: 2.3, coins: 4, rain: 130, buzz: 90 },
+};
 const THUMP: Keyframe[] = [{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }];
 
 function fault(message: string): void {
@@ -83,7 +92,7 @@ class Game {
   private shown: number | null = null;
   private readonly counted = new WeakSet<Element>();
   private readonly guide = new Guide($('guide'));
-  private draft: view.Draft = { borrow: 500, helping: false, hint: false };
+  private draft: view.Draft = { borrow: 500, helping: false, hint: false, pick: null, flow: null };
 
   constructor(private readonly city: Stage) {
     this.saved = this.load();
@@ -91,10 +100,13 @@ class Game {
     this.toTitle();
     city.onTap = (t) => this.tapCity(t);
     city.onStray = () => { if (!this.strayed && !this.atTitle) { this.strayed = true; this.draw(); } };
-    document.addEventListener('click', (e) => this.click(e.target as Element));
+    document.addEventListener('click', (e) => { if (this.repeated) { this.repeated = false; return; } this.click(e.target as Element); });
+    document.addEventListener('pointerdown', (e) => this.hold(e.target as Element));
+    for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => clearInterval(this.holding));
     document.addEventListener('input', (e) => this.slide(e.target as HTMLInputElement));
     document.addEventListener('toggle', (e) => { if ((e.target as HTMLDetailsElement).open) { this.opened = true; this.look(); } }, true);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.away(); else this.back(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.away(); else if (phone?.open ?? true) this.back(); }); // the game stays asleep behind the phone's home screen
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.escape(); });
   }
 
   /** The player put the game down, or picked it up again. */
@@ -135,6 +147,15 @@ class Game {
     const [verb, ...args] = this.pressed.split(':');
     this.handle(verb!, args);
   }
+  /** Holding down plus or minus keeps it going. Letting go doesn't count as one more. */
+  private holding = 0; private repeated = false;
+  private hold(target: Element): void {
+    const b = target.closest('[data-do^="price:"], [data-do^="cash:"]'); let ticks = 0;
+    this.repeated = false;
+    if (b) this.holding = window.setInterval(() => { if (!b.isConnected) return clearInterval(this.holding); if (++ticks < 4) return; this.repeated = true; this.click(b); }, 100);
+  }
+  /** Escape closes whatever is on top. */
+  private escape(): void { const x = [...document.querySelectorAll('#panel .x, #overlay .x')].filter((b) => !b.closest('[data-leaving]')).at(0); if (x) this.click(x); }
   private slide(t: HTMLInputElement): void {
     if (t.id === 'borrow') { this.draft.borrow = Number(t.value); $('terms').innerHTML = view.loanTerms(this.s, this.draft.borrow); return; }
     settings[t.dataset['set'] as 'music' | 'effects'] = Number(t.value);
@@ -155,7 +176,7 @@ class Game {
   }
   private open(sheet: Sheet): void {
     this.sheet = sheet;
-    this.strayed = this.draft.helping = this.draft.hint = false;
+    this.strayed = this.draft.helping = this.draft.hint = false; this.draft.pick = null;
     if (sheet.kind === 'paper') { this.paperRead = this.s.month; sound.play('paper'); void wait(330).then(() => pops.at(screenW() / 2, screenH() * 0.3, 'dust')); }
     if (sheet.kind === 'money') { this.draft.borrow = Math.max(500, Math.floor(act.bankOffer(this.s).limit / 1000) * 500); void wait(1000).then(() => { const hole = overlay.querySelector('.hole'); if (hole) pops.from(hole, 'coins'); }); }
     this.draw();
@@ -178,8 +199,12 @@ class Game {
 
       case 'open': sound.play('tap'); return this.open({ kind: arg as 'paper' | 'money' | 'office' });
       case 'close': this.sheet = null; this.city.home(s); sound.play('tap'); return this.draw();
-      case 'vision': this.strayed = false; this.city.setVision(!this.city.visionOn, s); sound.play('vision'); return this.draw();
+      case 'vision': this.strayed = false; this.draft.flow = null; this.city.setVision(!this.city.visionOn, s); sound.play('vision'); return this.draw();
       case 'recenter': this.strayed = false; this.city.home(s); sound.play('tap'); return this.draw();
+      case 'flow': this.draft.flow = this.draft.flow === arg ? null : arg as FlowId; this.city.follow(this.draft.flow, s); sound.play('tap'); return this.draw();
+      case 'pick': { const want = args.join(':'); this.draft.pick = this.draft.pick === want ? null : want; sound.play('tap'); return this.draw(); }
+      case 'unpick': this.draft.pick = null; sound.play('tap'); return this.draw();
+      case 'lock': { const [what, ...rest] = this.draft.pick!.split(':'); this.pressed = `pick:${this.draft.pick}`; this.draft.pick = null; return this.handle(what!, rest); }
       case 'hint': this.draft.hint = !this.draft.hint; sound.play('voice'); return this.draw();
       case 'heard': this.guide.heard(arg); sound.play('tap'); return this.draw();
       case 'help': this.draft.helping = !this.draft.helping; sound.play('voice'); this.draw(); overlay.querySelector('.sheet')!.scrollTo({ top: 0, behavior: 'smooth' }); return;
@@ -230,7 +255,7 @@ class Game {
   private toggle(what: 'calm' | 'saver' | 'buzz'): void {
     settings[what] = !settings[what];
     saveSettings();
-    if (what === 'saver') this.city.retune();
+    if (what === 'saver') this.city.tune();
     this.show('settings');
   }
 
@@ -372,24 +397,36 @@ class Game {
     this.sheet = null;
     this.opened = this.strayed = this.draft.helping = this.draft.hint = false;
     if (this.city.visionOn) this.city.setVision(false, s);
-    const report = endMonth(s);
+    const before = s.cash, report = endMonth(s), how = payday(s);
     this.save();
     this.playing = true;
-    this.shown = report.opening;
+    this.shown = before;
     this.draw();
     sound.play('month');
     let ding = 0;
     const till = ui.querySelector('#cash')!, r = boxOf(till), to = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     const land = (): void => { till.animate(THUMP, { duration: 160 }); if (performance.now() - ding > 130) { ding = performance.now(); sound.play('coin'); } };
-    await this.city.sunset(s, (k) => { this.tell(report.opening + (report.closing - report.opening) * k); }, (site) => pops.fly(this.city.spot(site), to, 2, land));
-    this.playing = false;
+    await this.city.sunset(s, (k) => { this.tell(before + (report.closing - before) * k); }, (site) => pops.fly(this.city.spot(site), to, PAYOFF[how].coins, land));
     this.shown = report.closing;
+    await this.payoff(report.profit, how);
+    this.playing = false;
     this.city.sync(s, false);
-    if (report.closing < 0) this.city.jolt();
-    sound.play(report.profit >= 0 && report.closing >= 0 ? 'open' : 'bad');
+    sound.play('paper');
     this.draw();
     this.showMedals();
-    if (report.profit > 0) void wait(720).then(() => { const stamp = overlay.querySelector('.stamp'); if (stamp) pops.from(stamp, 'confetti'); });
+    if (how === 'good' || how === 'huge') void wait(720).then(() => { const stamp = overlay.querySelector('.stamp'); if (stamp) pops.from(stamp, 'confetti'); });
+  }
+
+  /** What the month made, as loud as it deserves. A tap skips it, like the sunset. */
+  private async payoff(profit: number, how: Payday): Promise<void> {
+    const p = PAYOFF[how], el = document.createElement('div');
+    el.className = `payoff ${how}`; el.innerHTML = `<b>${p.say}</b><span class="num"></span><small>${profit < 0 ? 'lost' : 'profit'} this month</small>`;
+    $('app').append(el);
+    sound.play(p.cue); buzz(p.buzz); pops.rain(p.rain);
+    if (how === 'huge' || how === 'loss') this.city.jolt();
+    const num = el.querySelector('span')!, sign = profit < 0 ? '' : '+';
+    await this.city.tween(settings.calm ? 0.8 : p.secs, (k) => { num.textContent = `${sign}${brief(Math.round(profit * (1 - (1 - Math.min(1, k * 1.8)) ** 3)))}`; });
+    void el.animate({ opacity: 0, transform: 'scale(1.08)' }, { duration: 220, fill: 'forwards' }).finished.then(() => el.remove());
   }
 
   private next(): void {
@@ -487,7 +524,7 @@ class Game {
   private panelHtml(): string {
     switch (this.panel) {
       case null: return '';
-      case 'settings': return view.settingsPanel(!this.atTitle);
+      case 'settings': return view.settingsPanel(!this.atTitle, this.city);
       case 'info': return view.infoPanel();
       case 'credits': return view.creditsPanel();
       case 'confirm': return view.confirmPanel();
@@ -499,12 +536,12 @@ class Game {
     document.body.classList.toggle('playing', this.playing || this.growing);
     document.body.classList.toggle('away', over !== '');
     document.body.classList.toggle('calm', settings.calm);
-    morph(ui, this.atTitle ? '' : view.hud(s, this.shown ?? s.cash) + (this.playing || this.city.inside ? '' : view.ticker(s)) + view.goal(s, this.draft.hint) + view.rail(s, this.city.visionOn, this.strayed) + view.deck(s, tip, this.paperRead === s.month));
+    morph(ui, this.atTitle ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash)}${this.playing || this.city.inside ? '' : view.ticker(s)}${view.goal(s, this.draft.hint)}${view.rail(s, this.city.visionOn, this.strayed)}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '')}`);
     morph(overlay, over);
     morph(panels, this.panelHtml());
     const bubble = overlay.querySelector<HTMLElement>('.bubble:not([data-leaving])');
-    const top = ui.querySelector<HTMLElement>('.goal');
-    if (top) this.city.roof = top.offsetTop + top.offsetHeight;
+    const goal = ui.querySelector('.goal'), rail = ui.querySelector('.rail');
+    if (goal && rail) { this.city.roof = boxOf(goal).bottom; this.city.rail = boxOf(rail); }
     if (bubble) this.city.room = bubble.offsetTop / screenH();
     if (!this.playing && !this.atTitle) this.rollCash();
     this.countUp();
@@ -564,10 +601,12 @@ await squeeze(0.75, 'Turning on the lights');
 const game = new Game(city);
 if (phone) { phone.onLeave = () => game.away(); phone.onReturn = () => game.back(); }
 await city.ready();
+if (city.unaided) toasts.add(view.slowNote());
 await squeeze(1, 'Open for business');
 await wait(settings.calm ? 200 : 650);
 $('boot').classList.add('open');
 document.body.classList.add('started');
+if (phone && !phone.open) game.away(); // they went back to the home screen while it was loading
 await wait(settings.calm ? 50 : 1700);
 $('boot').remove();
 if (import.meta.env.DEV) Object.assign(window, { game, city });

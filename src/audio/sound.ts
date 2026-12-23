@@ -3,7 +3,7 @@ import { settings } from '../settings';
 import { NOTE, STYLES, echo, playBar } from './score';
 
 /** Every sound is synthesized, so there are no audio files to load. */
-type Cue = 'tap' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow';
+type Cue = 'tap' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot';
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -56,6 +56,9 @@ export class Sound {
     s.connect(f).connect(g).connect(this.out); s.start(at, Math.random() * 0.5, len);
   }
 
+  /** An old cash register: the drawer slams, then the bell. */
+  private till(t: number, loud: number): void { this.noise(t, 0.06, 0.4 * loud, 1800); this.tone(180, t, 0.09, 0.35 * loud, 'square', 90); for (const n of [88, 95, 100]) this.tone(NOTE(n), t + 0.09, 0.8, 0.1 * loud, 'sine'); }
+
   play(cue: Cue): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -67,6 +70,8 @@ export class Sound {
       case 'bad': this.tone(196, t, 0.3, 0.16, 'sawtooth', 180); this.tone(147, t + 0.2, 0.55, 0.16, 'sawtooth', 110); break;
       case 'paper': this.noise(t, 0.16, 0.3, 3200); this.noise(t + 0.12, 0.12, 0.22, 4200); break;
       case 'month': this.noise(t, 0.05, 0.3, 5000); this.tone(NOTE(96), t + 0.08, 0.7, 0.16, 'sine'); this.tone(NOTE(88), t + 0.08, 0.7, 0.12, 'sine'); break;
+      case 'ching': this.till(t, 1); break;
+      case 'jackpot': this.till(t, 1.5); this.till(t + 0.26, 1.7); for (let i = 0; i < 22; i++) this.tone(NOTE(84 + Math.floor(Math.random() * 6) * 2), t + 0.5 + i * 0.05, 0.12, 0.045, 'square'); [60, 67, 72, 76, 79, 84].forEach((n) => this.tone(NOTE(n), t + 0.5, 1.5, 0.09)); this.tone(70, t + 0.26, 0.5, 0.7, 'sine', 38); break;
       case 'first': [72, 76, 79, 84, 88].forEach((n, i) => this.tone(NOTE(n), t + i * 0.09, 0.7, 0.13, 'sine')); break;
       case 'vision': this.tone(110, t, 0.6, 0.18, 'sawtooth', 880); this.tone(1760, t + 0.3, 0.5, 0.06, 'sine', 2200); break;
       case 'level': [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => this.tone(NOTE(n), t + i * 0.06, 0.5, 0.15, 'triangle')); [72, 76, 79].forEach((n) => this.tone(NOTE(n), t + 0.5, 1.1, 0.12)); this.noise(t + 0.5, 0.5, 0.12, 6500); break;
