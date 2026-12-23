@@ -33,8 +33,20 @@ import { canvas, glow, texture } from './textures';
 export type Burst = 'coins' | 'jackpot' | 'dust' | 'sparks';
 export type StageTap = { kind: 'site'; site: SiteId } | { kind: 'rival' };
 /** `w` and `h` are measured once, when the pin first shows. */
-interface Pin { id: string; at: THREE.Vector3; el: HTMLElement; w: number; h: number }
+interface Pin { id: string; at: THREE.Vector3; el: HTMLElement; w: number; h: number; dx: number; dy: number }
 interface Box { left: number; right: number; top: number; bottom: number }
+const GAP = 8, EDGE = 16;
+/** The free spot closest to where a name tag wants to be: right there, or up against one of the things in its way. It keeps the side it's on unless another is clearly better, so tags don't flicker. */
+function nearest(x: number, y: number, tag: { w: number; h: number; dx: number; dy: number }, taken: readonly Box[], w: number): { x: number; y: number } | null {
+  const within = (v: number): number => Math.max(EDGE, Math.min(w - EDGE - tag.w, v)), far = (a: number, b: number): number => Math.abs(a - x) * 1.6 + Math.abs(b - y);
+  const xs = [x, x + tag.dx, ...taken.flatMap((t) => [t.left - GAP - tag.w, t.right + GAP])].map(within), ys = [y, y + tag.dy, ...taken.flatMap((t) => [t.top - GAP - tag.h, t.bottom + GAP])];
+  let best: { x: number; y: number } | null = null, least = Infinity;
+  for (const a of xs) for (const b of ys) {
+    const cost = far(a, b) - (Math.abs(a - within(x + tag.dx)) + Math.abs(b - y - tag.dy) < 1 ? 14 : 0);
+    if (cost < least && !taken.some((t) => a < t.right + GAP - 0.5 && a + tag.w > t.left - GAP + 0.5 && b < t.bottom + GAP - 0.5 && b + tag.h > t.top - GAP + 0.5)) { best = { x: a, y: b }; least = cost; }
+  }
+  return best;
+}
 interface Bit { alive: boolean; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; life: number; kind: Burst }
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -102,7 +114,7 @@ export class Stage {
   /** How far down the screen the current scene can be seen, from 0 to 1. */
   room = 0.45;
   /** Labels in the city stay below this many pixels, clear of the bar and the goal, and off the round buttons. */
-  roof = 172; rail: Box = { left: 0, right: 0, top: 0, bottom: 0 };
+  roof = 172; floor = 700; rail: Box = { left: 0, right: 0, top: 0, bottom: 0 };
   /** The size of the screen, so nothing has to ask the page for it in the middle of a frame. */
   private w = 1; private h = 1;
   onStray: () => void = () => {};
@@ -276,7 +288,7 @@ export class Stage {
       const shop = s.shops.find((x) => x.site === site), p = SPOT[site]; this.pin(`site:${site}`, V(p.x, shop ? 7.6 : 6.6, p.z), shop ? `<b>${site === 'corner' ? 'Your cart' : SITES[site].name}</b>${shop.last ? `<span class="${shop.last.profit < 0 ? 'down' : 'up'}">${usd(shop.last.profit)}</span>` : 'Tap to run it'}` : `<b>${usd(SITES[site].openCost)}</b>${SITES[site].name}`, shop ? 'mine' : 'lease'); }
   }
   private clearPins(): void { this.pins.length = 0; this.labels.replaceChildren(); }
-  private pin(id: string, at: THREE.Vector3, html: string, cls: string): void { const el = document.createElement(id ? 'button' : 'div'); el.className = `pin ${cls}`; el.innerHTML = html; if (id) el.dataset['do'] = id; this.labels.append(el); this.pins.push({ id, at, el, w: 0, h: 0 }); }
+  private pin(id: string, at: THREE.Vector3, html: string, cls: string): void { const el = document.createElement(id ? 'button' : 'div'); el.className = `pin ${cls}`; el.innerHTML = html; if (id) el.dataset['do'] = id; this.labels.append(el); this.pins.push({ id, at, el, w: 0, h: 0, dx: 0, dy: 0 }); }
 
   /** Money Vision: every arc is a real payment to somebody who is really there, and its thickness is its size. */
   private drawFlows(s: State): void {
@@ -322,6 +334,14 @@ export class Stage {
   }
   /** Morning comes up under the next month. */
   sunrise(): void { const from = this.hour; if (from === AFTERNOON) return; void this.tween(this.calm ? 0.3 : 1.7, (k) => { this.hour = k === 1 ? AFTERNOON : from + (AFTERNOON + 24 - from) * (1 - (1 - k) ** 2); }); }
+  /** The night Shop Six opens: the pier wakes up, one light after another, and the camera stays to watch. */
+  async premiere(): Promise<void> {
+    this.clearPins(); const narrow = this.host.clientWidth < this.host.clientHeight, turn = Math.PI / 4 + 0.22, from = this.hour, dusk = this.calm ? 0.4 : 2.2;
+    void this.move({ at: V(28, 7, 21), turn, pitch: 0.3, dist: narrow ? 124 : 84, fov: 30, lift: 0.02 }, dusk);
+    await this.tween(dusk, (k) => { this.hour = from + (NIGHT - 0.5 - from) * k * k * (3 - 2 * k); });
+    await this.tween(this.calm ? 4 : 11.5, (k) => { this.shot.turn = turn - k * 0.16; });
+    this.sunrise(); await this.move(this.wide(), 1.2);
+  }
   // ---- the repo run ----
   private readonly truck = new TowTruck();
   /** The tow truck waits this many blocks from the cart. The street empties to watch. */
@@ -423,11 +443,11 @@ export class Stage {
 
   private placePins(w: number, h: number): void {
     for (const p of this.pins) if (p.w === 0) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; } // all measured before any is moved, so the page settles once
-    const taken: Box[] = [{ left: 0, right: w, top: 0, bottom: this.roof }, this.rail];
+    const taken: Box[] = [{ left: 0, right: w, top: 0, bottom: this.roof }, this.rail, { left: 0, right: w, top: this.floor, bottom: h }];
     for (const p of this.pins) {
-      const v = p.at.clone().project(this.cam), x = Math.min(w - p.w / 2 - 16, Math.max(p.w / 2 + 16, ((v.x + 1) / 2) * w)), left = x - p.w / 2, right = x + p.w / 2; let top = ((1 - v.y) / 2) * h - p.h / 2;
-      for (const t of [...taken].sort((a, b) => a.top - b.top)) if (left < t.right + 8 && right > t.left - 8 && top < t.bottom + 8 && top + p.h > t.top - 8) top = t.bottom + 8;
-      taken.push({ left, right, top, bottom: top + p.h }); p.el.style.transform = `translate(${left}px, ${top}px)`; p.el.style.visibility = v.z > 1 || top + p.h / 2 > h - 120 ? 'hidden' : 'visible';
+      const v = p.at.clone().project(this.cam), x = ((v.x + 1) / 2) * w - p.w / 2, y = ((1 - v.y) / 2) * h - p.h / 2, spot = nearest(x, y, p, taken, w);
+      if (spot) { taken.push({ left: spot.x, right: spot.x + p.w, top: spot.y, bottom: spot.y + p.h }); p.dx = spot.x - x; p.dy = spot.y - y; p.el.style.transform = `translate(${spot.x}px, ${spot.y}px)`; }
+      p.el.style.visibility = v.z > 1 || !spot ? 'hidden' : 'visible';
     }
   }
 }

@@ -378,11 +378,19 @@ class Game {
     if (this.s.cash > cash) { const prize = overlay.querySelector('.num.big, .short, .stats'); if (prize) pops.from(prize, 'coins'); }
   }
   private leaveScene(): void {
-    const repo = this.s.scene?.kind === 'repo';
+    const x = this.s.scene, repo = x?.kind === 'repo', opened = x?.kind === 'contract' && x.result === 'signed';
     this.reached = achieve(this.s, () => endScene(this.s)) || this.reached;
     this.save();
     sound.play('tap');
-    void curtain.over(async () => { if (repo) this.city.endChase(); this.city.sync(this.s, false); await this.arrive(); this.draw(); }).then(() => { this.showMedals(); if (this.reached) this.celebrate(); });
+    void curtain.over(async () => { if (repo) this.city.endChase(); this.playing = opened; this.city.sync(this.s, opened); await this.arrive(); this.draw(); }).then(async () => { if (opened) await this.lightsOn(); this.showMedals(); if (this.reached) this.celebrate(); });
+  }
+
+  /** The whole town comes out to look at the pier. A tap ends it early. */
+  private async lightsOn(): Promise<void> {
+    sound.play('jackpot');
+    await this.city.premiere();
+    this.playing = false;
+    this.draw();
   }
 
   private choose(index: number): void {
@@ -575,6 +583,8 @@ class Game {
     }
   }
 
+  /** Name tags stay above the bottom panel, also while a tip is still sliding away. */
+  private readonly deckSize = new ResizeObserver(([x]) => { this.city.floor = boxOf(x!.target).top; });
   private draw(): void {
     const s = this.s, over = this.overlayHtml(), tip = this.playing || this.growing || this.city.visionOn ? null : this.guide.tip(s);
     document.body.classList.toggle('playing', this.playing || this.growing);
@@ -586,7 +596,8 @@ class Game {
     morph(panels, this.panelHtml());
     const bubble = overlay.querySelector<HTMLElement>('.bubble:not([data-leaving])');
     const goal = ui.querySelector('.goal'), rail = ui.querySelector('.rail');
-    if (goal && rail) { this.city.roof = boxOf(goal).bottom; this.city.rail = boxOf(rail); }
+    const deck = ui.querySelector('.deck');
+    if (goal && rail && deck) { this.city.roof = boxOf(goal).bottom; this.city.rail = boxOf(rail); this.deckSize.observe(deck); }
     if (bubble) this.city.room = bubble.offsetTop / screenH();
     if (!this.playing && !this.atTitle) this.rollCash();
     this.countUp();

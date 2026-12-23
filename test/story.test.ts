@@ -9,6 +9,7 @@ import { LEVELS } from '../src/content/levels';
 import { SITES } from '../src/content/sites';
 import { WIRE } from '../src/content/wire';
 import { equity } from '../src/sim/books';
+import { shopAt } from '../src/sim/actions';
 
 /** Living in one city with every shop open, and the other one left to a deputy. */
 function settled(city: CityId, seed: number, month: number, cash: number): State {
@@ -39,7 +40,7 @@ describe('the people of two cities', () => {
   it('all turn up sooner or later', () => {
     for (const city of ['costa'] as const) {
       const met = new Set<string>();
-      for (let seed = 1; seed <= 24; seed++) { const s = settled(city, seed, seed, 400000); for (let m = 0; m < 60; m++) { if (s.phase === 'event') { met.add(s.event!); const e = every.find((x) => x.id === s.event)!; const ok = e.choices.flatMap((c, i) => (c.cost === undefined || s.cash >= c.cost ? [i] : [])); choose(s, ok[(seed + m) % ok.length]!); } if (s.phase === 'scene') { s.scene = null; s.phase = 'plan'; } s.cash = Math.max(s.cash, 400000); for (const b of s.branches) b.trouble = null; endMonth(s); nextMonth(s); } }
+      for (let seed = 1; seed <= 24; seed++) { const s = settled(city, seed, seed, 400000); if (seed % 3 === 0) { s.memories['signed-upward'] = seed; shopAt(s, 'pier').rent *= 2; } for (let m = 0; m < 60; m++) { if (s.phase === 'event') { met.add(s.event!); const e = every.find((x) => x.id === s.event)!; const ok = e.choices.flatMap((c, i) => (c.cost === undefined || s.cash >= c.cost ? [i] : [])); choose(s, ok[(seed + m) % ok.length]!); } if (s.phase === 'scene') { s.scene = null; s.phase = 'plan'; } s.cash = Math.max(s.cash, 400000); for (const b of s.branches) b.trouble = null; endMonth(s); nextMonth(s); } }
       expect(EVENTS[city].map((e) => e.id).filter((id) => !met.has(id))).toEqual([]); expect(CALLS.lowside.map((e) => e.id).filter((id) => !met.has(id))).toEqual([]); expect([...met].some(isCall)).toBe(true);
     }
   });

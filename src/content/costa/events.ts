@@ -3,7 +3,9 @@ import { calendarMonth } from '../../sim/market';
 import { chance } from '../../sim/rng';
 import type { Shop, State } from '../../sim/types';
 import { remember } from '../../sim/wire';
+import { bound } from '../../sim/lease';
 import { after, buzz, lean, rep, type GameEvent } from '../events';
+import { SITES } from '../sites';
 
 const during = (...months: number[]) => (s: State): boolean => months.includes(calendarMonth(s.month));
 const stand = (s: State): Shop => s.shops[0]!;
@@ -51,6 +53,14 @@ export const COSTA_EVENTS: GameEvent[] = [
     choices: [
       { label: 'Hire her for the afternoon', hint: '$2,500. She wants to do this', cost: 2500, run: (s) => { spend(s, 'Lorraine vs. Worthington Holdings', 2500, 'You paid once to lower a bill that comes every month. After that, every month is a refund.'); reprice(stand(s), 0.9); return 'You hear laughing from his office, and then you don\'t. Your rent drops 10%. "Sign leases in *January*," she says. "Everyone\'s charming in January."'; } },
       { label: 'Let her enjoy the beach', hint: 'Free advice, at least', run: (s) => { lean(s, 'champion'); return 'She lasts eleven minutes in the chair. "Rent never takes a vacation," she says, and goes to argue with the man who rents out the chairs.'; } },
+    ],
+  },
+  {
+    id: 'lorraine-upward', who: 'lorraine', title: 'Lorraine has drawn you a graph', followUp: true, when: (s) => s.shops.some((x) => x.site === 'pier' && bound(s, 'pier', 'upward') && x.rent > SITES.pier.rent * 1.7),
+    text: '"Ten percent a year. Sounds like *nothing*, doesn\'t it?" She unfolds it. She has to keep unfolding it. "It **doubles** every seven years, honey. Then it doubles the double. He\'ll be charging you rent on the moon."',
+    choices: [
+      { label: 'Let her at him', hint: '$60,000, and the clause comes out for good', cost: 60000, run: (s) => { spend(s, 'Lorraine vs. the word "upward"', 60000, 'A lot of money, once. The clause would have cost more than that every few years, and then every few months.'); delete s.memories['signed-upward']; lean(s, 'builder', 2); return 'It takes her nine minutes. She comes out with the page, folded into a small boat. "*Upward*," she says, and floats it off the pier.'; } },
+      { label: 'Ask her what else you could do', hint: 'Free', run: (s) => { lean(s, 'builder'); return '"Hand him back the keys. Give up the lease, wait a month, and sit down with him *again*. And this time, sweetheart, order the shrimp and read."'; } },
     ],
   },
   // ---- Planning around the calendar ----

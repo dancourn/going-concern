@@ -217,3 +217,4 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--red); margin:
 .calm .wire i { white-space: normal; padding: 6px var(--s3); line-height: 1.3; } .calm .wire, .calm .wire > div { height: auto; }
 .calm *, .calm *::before, .calm *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } .calm #curtain .flip { animation-duration: 2s !important; animation-iteration-count: infinite !important; }
 @container (max-width: 374px) { .aim > b { font-size: var(--t1); } #app > * { --t3: 16px; --t4: 17px; --t5: 24px; --t6: 32px; } .hud { gap: var(--s1); } .hud > * { padding-inline: var(--s2); } .hud .num { font-size: var(--t2); } .bar .go { padding-inline: var(--s1); } }
+@container (max-height: 700px) { .pin.flow { padding: 3px var(--s2) 6px 3px; gap: 6px; font-size: 11px; } .pin.flow img { width: 28px; height: 28px; border-radius: 7px; } }
