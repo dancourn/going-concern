@@ -18,6 +18,10 @@ const LEAVE: Record<string, Keyframe[]> = {
   unlatch: [{ transform: 'translateY(110%)' }],
   /** A tip is filed in the notebook, down in the office. */
   file: [{ transform: 'translateY(84px) scale(.2)', opacity: 0 }],
+  /** The ticket window rolls up its board. */
+  curl: [{ transform: 'perspective(900px) translateY(-6%) rotateX(24deg)', offset: 0.35 }, { transform: 'perspective(900px) translateY(110%) rotateX(0deg)' }],
+  /** The fence drives off in both directions (travel.css), and takes the notice with it. */
+  part: [{ opacity: 1, offset: 0.9 }, { opacity: 0 }],
   up: [{ transform: 'translateY(-140%)' }],
   /** The light closes in on the goal at the top, or on the shelf in the office. */
   iris: [{ clipPath: 'circle(90% at 50% 40%)' }, { clipPath: 'circle(0% at 50% 14%)' }],

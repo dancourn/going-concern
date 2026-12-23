@@ -17,7 +17,7 @@ export const MOGULS: Record<Mogul, { bluffs: number; calls: number; honest: numb
   delphine: { bluffs: 0.34, calls: 0.48, honest: 0.72, strong: 'Delphine leans back. One eyebrow does something.', weak: 'Delphine holds your gaze a beat too long.', still: 'Delphine waits. She is extremely good at it.', hello: '"I\'ve read your accounts. Let\'s see if I can read you."', favour: 'She\'ll put in a word at the bank. Your **credit score** goes up 5.', repay: (s) => { s.credit = Math.min(100, s.credit + 5); } },
 };
 
-export const canPlayPoker = (s: State): boolean => s.memories['poker'] !== s.month && s.cash >= SMALLEST;
+export const canPlayPoker = (s: State): boolean => s.city === 'lowside' && s.memories['poker'] !== s.month && s.cash >= SMALLEST;
 const SMALLEST = 600;
 /** Buy-ins, as whole dollars a chip. The table has a limit, so a fortune can't be made here. */
 export const stakes = (s: State): { name: string; chip: number }[] =>

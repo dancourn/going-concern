@@ -1,8 +1,9 @@
 import './ui/style.css';
 import './ui/entrances.css';
+import './ui/travel.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
-import type { FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
+import type { CityId, FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
 import { achieve, callVisitor, choose, collectFirsts, collectOffline, endMonth, endScene, newGame, nextMonth, startScene } from './sim/game';
 import { taxDue, claim } from './sim/scenes/tax';
 import * as poker from './sim/scenes/poker';
@@ -10,12 +11,14 @@ import * as pitch from './sim/scenes/pitch';
 import type { Investor } from './sim/partners';
 import { scramble } from './sim/scenes/repo';
 import * as act from './sim/actions';
+import { branchIn, sail } from './sim/cities';
 import { eventBy } from './content/visitors';
 import { CAST, type CharacterId } from './content/cast';
-import { openedAt, type Unlock } from './content/levels';
+import { LAST_LEVEL, WINTER, isOpen, openedAt, type Unlock } from './content/levels';
 import { chapterAt } from './content/chapters';
 import * as view from './ui/views';
 import * as scene from './ui/scenes';
+import * as travel from './ui/travel';
 import { Phone, boxOf, framed, screenH, screenW } from './ui/phone';
 import { morph } from './ui/morph';
 import { Curtain } from './ui/curtain';
@@ -28,11 +31,12 @@ import { buzz, saveSettings, settings } from './settings';
 import { store } from './store';
 import { brief, signed } from './ui/format';
 import { openSave } from './sim/save';
+import { calendarMonth } from './sim/market';
 import { payday, type Payday } from './sim/payday';
 
 const SAVE = 'going-concern-save-3';
-type Sheet = { kind: 'site'; site: SiteId } | { kind: 'paper' | 'money' | 'office' | 'rival' };
-type Card = { kind: 'outcome'; who: CharacterId; text: string; chips: string[] } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number };
+type Sheet = { kind: 'site'; site: SiteId } | { kind: 'paper' | 'money' | 'office' | 'rival' | 'ship' };
+type Card = { kind: 'outcome'; who: CharacterId; text: string; chips: string[] } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
 type Panel = 'settings' | 'info' | 'credits' | 'confirm';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
@@ -75,8 +79,9 @@ class Game {
   private s: State;
   private saved: State | null;
   private atTitle = true;
-  /** The month is passing. Any tap finishes it early. */
+  /** The month is passing, or a ship is crossing. Any tap finishes it early. */
   private playing = false;
+  private sailing = false;
   /** A goal was met in the middle of a month, and hasn't been celebrated yet. */
   private reached = false;
   /** New streets are rising. */
@@ -176,6 +181,7 @@ class Game {
     this.sheet = sheet;
     this.strayed = this.draft.helping = this.draft.hint = false; this.draft.pick = null;
     if (sheet.kind === 'paper') { this.paperRead = this.s.month; sound.play('paper'); void wait(330).then(() => pops.at(screenW() / 2, screenH() * 0.3, 'dust')); }
+    if (sheet.kind === 'ship') sound.play('flap');
     if (sheet.kind === 'money') { this.draft.borrow = Math.max(500, Math.floor(act.bankOffer(this.s).limit / 1000) * 500); void wait(1000).then(() => { const hole = overlay.querySelector('.hole'); if (hole) pops.from(hole, 'coins'); }); }
     this.draw();
   }
@@ -195,7 +201,7 @@ class Game {
       case 'totitle': this.save(); this.panel = null; void curtain.over(() => { this.saved = this.s; this.toTitle(); }); return;
       case 'replay': this.guide.replay(); this.panel = this.sheet = null; sound.play('voice'); if (!this.city.inside) this.city.home(s); return this.draw();
 
-      case 'open': sound.play('tap'); return this.open({ kind: arg as 'paper' | 'money' | 'office' });
+      case 'open': sound.play('tap'); return this.open({ kind: arg as 'paper' | 'money' | 'office' | 'ship' });
       case 'close': this.sheet = null; this.city.home(s); sound.play('tap'); return this.draw();
       case 'vision': this.strayed = false; this.draft.flow = null; this.city.setVision(!this.city.visionOn, s); sound.play('vision'); return this.draw();
       case 'recenter': this.strayed = false; this.city.home(s); sound.play('tap'); return this.draw();
@@ -242,6 +248,9 @@ class Game {
       case 'manager': return this.did('open', () => act.hireManager(s, here(), arg as ManagerId), 'jackpot', 'confetti');
       case 'dismiss': return this.did('bad', () => act.dismissManager(s, here()));
       case 'openshop': this.sheet = null; return this.did('open', () => act.openShop(s, here()));
+      case 'shutter': return this.did('anchor', () => act.closeForSeason(s, here()));
+      case 'sail': void this.sail(arg as CityId, args[1] as ManagerId); return;
+      case 'soon': this.sheet = null; this.cards.push({ kind: 'ending' }); sound.play('flap'); return this.draw();
       case 'closeshop': this.sheet = null; this.city.home(s); return this.did('bad', () => act.closeShop(s, here()));
       case 'borrow': this.did('coin', () => act.takeLoan(s, this.draft.borrow)); return this.seal('Approved');
       case 'repay': return this.did('stamp', () => act.repay(s, arg, Number(args[1])));
@@ -382,8 +391,30 @@ class Game {
     const done = this.cards.shift();
     sound.play(this.cards[0]?.kind === 'level' ? 'level' : 'tap');
     if (done?.kind === 'outfit') return this.openMonth(done.before);
+    if (this.reached && !this.cards.length && !this.city.inside) return this.celebrate();
     if (this.cards.length || !this.city.inside || this.s.phase !== 'plan') { this.draw(); return; }
     void curtain.over(async () => { this.city.sync(this.s, false); await this.arrive(); this.draw(); }).then(() => { this.showMedals(); if (this.reached) this.celebrate(); });
+  }
+
+  // ---- travelling ----
+  /** Leaves this city to a deputy and crosses to the other one. It is saved before the ship leaves, so closing the game on the way is the same as arriving. */
+  private async sail(to: CityId, deputy: ManagerId): Promise<void> {
+    const s = this.s, from = s.city, first = branchIn(s, to) === null;
+    this.reached = achieve(s, () => sail(s, to, deputy)) || this.reached;
+    collectFirsts(s);
+    this.save();
+    if (this.city.visionOn) this.city.setVision(false, s);
+    this.sheet = null; this.strayed = false;
+    this.playing = this.sailing = true;
+    this.draw();
+    sound.play('horn');
+    await this.city.voyage(s, from);
+    this.playing = this.sailing = false;
+    if (first) this.cards.push({ kind: 'postcard' });
+    sound.play('bell');
+    this.showMedals();
+    if (this.reached && !first) return this.celebrate();
+    this.draw();
   }
 
   // ---- the month ----
@@ -456,6 +487,7 @@ class Game {
     const chapter = chapterAt(this.s.level), turned = chapter !== chapterAt(this.s.level - 1);
     if (turned) this.cards.push({ kind: 'chapter', chapter });
     this.cards.push({ kind: 'level', level: this.s.level });
+    if (this.s.level === LAST_LEVEL) this.cards.push({ kind: 'ending' });
     sound.play(turned ? 'paper' : 'level');
     buzz(30);
     this.draw();
@@ -472,9 +504,9 @@ class Game {
       void wait(450).then(() => { el.scrollIntoView({ behavior: settings.calm ? 'auto' : 'smooth', block: 'start' }); el.animate([{ background: '#ffe07e00' }, { background: '#ffe07e' }, { background: '#ffe07e00' }], { duration: 1500, delay: 300 }); });
     };
     switch (what) {
-      case 'crew': case 'upgrades': case 'suppliers': case 'managers': return at('corner', what);
-      case 'ads': return at('corner', 'upgrades');
-      case 'station': case 'plaza': case 'stadium': case 'diner': return this.openSite(what);
+      case 'crew': case 'upgrades': case 'suppliers': case 'managers': return at(this.s.shops[0]!.site, what);
+      case 'ads': return at(this.s.shops[0]!.site, 'upgrades');
+      case 'station': case 'plaza': case 'stadium': case 'diner': case 'sands': case 'port': case 'hotel': case 'pier': return this.openSite(what);
       case 'visitors': callVisitor(this.s); return this.s.phase === 'event' ? this.setTheScene() : this.open({ kind: 'office' });
       case 'tax': return taxDue(this.s) ? this.handle('play', ['tax']) : this.open({ kind: 'money' });
       case 'pitch': return this.handle('play', ['pitch']);
@@ -483,7 +515,9 @@ class Game {
       case 'bank': return this.open({ kind: 'money' });
       case 'rival': this.city.focus('corner'); return this.open({ kind: 'rival' });
       case 'vision': this.city.setVision(true, this.s); sound.play('vision'); return this.draw();
-      case 'costa': case 'seasons': case 'sands': case 'shutter': case 'port': case 'hotel': case 'pier': return this.draw();
+      case 'costa': return this.open({ kind: 'ship' });
+      case 'seasons': return at(this.s.shops[0]!.site, 'year');
+      case 'shutter': return at((this.s.shops.find((x) => act.canShut(this.s, x.site)) ?? this.s.shops[0]!).site, 'year');
     }
   }
 
@@ -499,6 +533,8 @@ class Game {
       case 'level': return view.levelCard(card.level);
       case 'outfit': return view.outfitCard(s);
       case 'chapter': return view.chapterCard(card.chapter);
+      case 'postcard': return travel.postcard(s);
+      case 'ending': return travel.hoarding();
     }
     if (s.phase === 'report') return view.reportSheet(s, this.draft);
     if (s.phase === 'event') return view.eventCard(s);
@@ -515,6 +551,7 @@ class Game {
       case 'money': return view.moneySheet(s, this.draft);
       case 'office': return view.officeSheet(s, this.draft, this.guide.notebook);
       case 'rival': return view.rivalSheet(s, this.draft);
+      case 'ship': return travel.shipSheet(s, this.draft);
     }
   }
   private panelHtml(): string {
@@ -530,6 +567,7 @@ class Game {
   private draw(): void {
     const s = this.s, over = this.overlayHtml(), tip = this.playing || this.growing || this.city.visionOn ? null : this.guide.tip(s);
     document.body.classList.toggle('playing', this.playing || this.growing);
+    document.body.classList.toggle('sailing', this.sailing);
     document.body.classList.toggle('away', over !== '');
     document.body.classList.toggle('calm', settings.calm);
     morph(ui, this.atTitle ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash)}${this.playing || this.city.inside ? '' : view.ticker(s)}${view.goal(s, this.draft.hint)}${view.rail(s, this.city.visionOn, this.strayed)}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '')}`);
@@ -547,8 +585,9 @@ class Game {
 
   /** The street is only heard from the street, and a shop's machines only from beside them. */
   private listen(): void {
-    sound.turnPage(chapterAt(this.s.level));
-    sound.listen(this.s.market.mood, this.atTitle || this.city.inside ? 'inside' : 'street');
+    const s = this.s, winter = WINTER.includes(calendarMonth(s.month)), beach = s.city === 'costa';
+    sound.turnPage(!beach ? Math.min(4, chapterAt(s.level)) : winter ? 6 : isOpen(s, 'pier') ? 7 : 5); // each city has its own band, and winter by the sea has a very small one
+    sound.listen(s.market.mood, this.sailing ? 'sea' : this.atTitle || this.city.inside ? 'inside' : !beach ? 'street' : winter ? 'winter shore' : 'shore');
   }
 
   /** Tells Marge what is on screen, so she can point at the right thing. */

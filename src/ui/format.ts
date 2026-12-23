@@ -4,7 +4,7 @@ const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSig
 export const brief = (n: number): string => (Math.abs(n) < 1e6 ? money(n) : `${n < 0 ? '−' : ''}$${COMPACT.format(Math.abs(n))}`);
 export const signed = (n: number): string => (n > 0 ? `+${money(n)}` : money(n));
 export const tone = (n: number): string => (n < 0 ? 'down' : 'up');
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** Month 1 is March of year 1. */
 export const fullMonth = (m: number): string => MONTHS[(m + 1) % 12]!;
 export const monthName = (m: number): string => fullMonth(m).slice(0, 3);

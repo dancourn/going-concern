@@ -1,10 +1,11 @@
 import type { State } from '../sim/types';
-import { shopAt } from '../sim/actions';
+import { QUIET } from '../sim/actions';
+import { SITES } from './sites';
 import { debt } from '../sim/books';
 import { calendarMonth } from '../sim/market';
 import type { Unlock } from './levels';
 
-export type Menu = 'shop' | 'lease' | 'rival' | 'paper' | 'money' | 'office' | 'report';
+export type Menu = 'shop' | 'lease' | 'rival' | 'paper' | 'money' | 'office' | 'ship' | 'report';
 /** What the player can see right now. */
 export interface View { s: State; menu: Menu | null; vision: boolean; busy: boolean; opened: boolean }
 
@@ -35,7 +36,7 @@ export const BRIEF: [string, string][] = [
 export const TOUR: Step[] = [
   { say: "I'm *Marge*. I did your uncle Morty's books for 31 years, and I'm keeping his letters for you. First, this cart has to pay its way.", next: "Let's go", ready: map },
   { say: "That's it, down there. *Tap your cart*.", target: '.pin.mine', ready: map, done: (v) => v.menu === 'shop' },
-  { say: 'At $3 you sell out by noon. **Every day.** People would pay more. Tap *plus* a few times.', target: '.dial', ready: (v) => v.menu === 'shop', done: (v) => shopAt(v.s, 'corner').price >= 4 },
+  { say: 'At $3 you sell out by noon. **Every day.** People would pay more. Tap *plus* a few times.', target: '.dial', ready: (v) => v.menu === 'shop', done: (v) => v.s.shops[0]!.price >= 4 },
   { say: 'Red pays for the food. **Green is yours**, and it still has to cover the rent.', target: '.split', next: 'Got it', ready: (v) => v.menu === 'shop' },
   { say: "That'll do. *Close up*, and let's see if they buy.", target: '.x', ready: (v) => v.menu === 'shop', done: (v) => !v.menu },
   { say: "This is your **goal**. Reach it and something new opens. There's always exactly one.", target: '.goal', next: 'Got it', ready: map },
@@ -45,11 +46,13 @@ export const TOUR: Step[] = [
 ];
 
 export interface Tip { id: string; title: string; text: string; needs?: Unlock; when: (s: State) => boolean }
-const corner = (s: State) => shopAt(s, 'corner');
 const bills = (s: State): number => s.shops.reduce((a, x) => a + x.rent, 0) + s.loans.reduce((a, l) => a + l.payment, 0) + 700;
 
 /** Each one shows once, the first time it is true, and then lives in the notebook. Most urgent first. */
 export const TIPS: Tip[] = [
+  { id: 'trouble', needs: 'costa', title: 'Trouble back home', text: "Something is broken in the city you left, and it stays broken until you **sail back**. The ship tells you what it costs.", when: (s) => s.branches.some((b) => b.trouble) },
+  { id: 'deputy', needs: 'costa', title: 'Now you pay for time', text: 'Your deputy keeps a slice of the profit. In return you get to be somewhere else. **That is what managers are for.**', when: (s) => s.branches.some((b) => b.months > 0) },
+  { id: 'red-home', needs: 'costa', title: 'The other city is losing money', text: 'A deputy never shares a loss with you. Go back and find the shop that causes it.', when: (s) => s.branches.some((b) => b.sent < 0) },
   { id: 'boom', needs: 'paper', title: 'Look at the street', text: 'Gold in the air and people running? That is a **boom**. More customers, cheaper loans, and investors who overpay. It never lasts.', when: (s) => s.market.mood === 'boom' },
   { id: 'crash', needs: 'paper', title: 'Hear those phones?', text: "That's a **crash**. Fewer customers and pricier loans, but shares are cheap to buy back.", when: (s) => s.market.mood === 'crash' },
   { id: 'tight', title: 'Cash is tight', text: "You may not have enough for next month's bills. Bills come due even when sales don't.", when: (s) => s.cash < bills(s) && s.month > 1 },
@@ -58,10 +61,13 @@ export const TIPS: Tip[] = [
   { id: 'idle', needs: 'crew', title: 'The grill is bored', text: "You can make far more than you sell. You're paying for that spare room every month.", when: (s) => s.shops.some((x) => x.last && x.last.sold < x.last.capacity * 0.6) },
   { id: 'alone', needs: 'managers', title: "Nobody's in charge", text: "One of your shops has no manager, and you can't be in two places. It runs at 75%.", when: (s) => s.shops.some((x) => x.site !== s.ownerAt && !x.manager) },
   { id: 'owed', needs: 'visitors', title: 'Owed is not paid', text: "You've earned that money, but you can't spend it until it lands. Plan around the gap.", when: (s) => s.receivables.length > 0 },
-  { id: 'byline', needs: 'paper', title: 'Read the byline', text: 'Some of what the Daily Grind prints comes true. Watch *who* wrote it.', when: () => true },
+  { id: 'byline', needs: 'paper', title: 'Read the byline', text: 'Some of what the paper prints comes true. Watch *who* wrote it.', when: () => true },
   { id: 'fade', needs: 'ads', title: 'Buzz fades', text: 'Advertising loses nearly half its pull each month. Make sure you can serve the crowd it brings.', when: (s) => s.shops.some((x) => x.buzz > 1.12) },
-  { id: 'taste', needs: 'suppliers', title: 'Word gets around', text: 'Your reputation is slipping. Cheap ingredients save money today and lose regulars tomorrow.', when: (s) => corner(s).reputation < 38 },
+  { id: 'taste', needs: 'suppliers', title: 'Word gets around', text: 'Your reputation is slipping. Cheap ingredients save money today and lose regulars tomorrow.', when: (s) => s.shops.some((x) => x.reputation < 38) },
   { id: 'cold', needs: 'crew', title: 'Winter is coming', text: 'Fewer people walk past in the cold. Rent stays exactly as warm as before.', when: (s) => calendarMonth(s.month) === 10 },
+  { id: 'harvest', needs: 'costa', title: 'Summer is not a raise', text: "This is the best it gets. Half of it belongs to **January**, so don't sign anything in July that you can't pay in winter.", when: (s) => s.city === 'costa' && [5, 6, 7].includes(calendarMonth(s.month)) },
+  { id: 'dead', needs: 'shutter', title: 'Pull the shutter down', text: 'Some of your shops are too quiet to pay their crew. **Closing** costs half the rent, and nothing else.', when: (s) => s.shops.some((x) => x.shut === null && SITES[x.site].season[calendarMonth(s.month)]! < QUIET) },
+  { id: 'opposite', needs: 'port', title: 'Opposites help', text: 'Cruise ships come when the beach is empty. Own both and your year gets **flat**, which is the nicest thing a year can be.', when: (s) => s.city === 'costa' },
   { id: 'setaside', needs: 'tax', title: 'That isn\'t all yours', text: 'A fifth of your profit belongs to Walter, and you hold less than that in cash. He comes in **April**.', when: (s) => s.taxable > 0 && s.cash < s.taxable * 0.2 },
   { id: 'slices', needs: 'pitch', title: 'Partners eat first', text: 'You paid dividends this month. A loan ends one day. A share is paid **every** month you do well.', when: (s) => s.partners.length > 0 && s.history.length > 0 && s.memories['pitch'] !== s.month },
   { id: 'payoff', needs: 'bank', title: 'Debt has a price', text: 'Paying off a 14% loan early is like earning 14%, with no risk at all.', when: (s) => debt(s) > 0 && s.cash > debt(s) },
@@ -74,5 +80,6 @@ export const HELP: Record<Menu, string> = {
   paper: 'At most two of these small stories hint at what happens **this month**. The rest is nonsense. Spend a move to check one, or learn which reporters to trust.',
   money: "What you **own**, minus what you **owe**, is your net worth. You can also borrow here, pay loans off early, and see who else owns a slice.",
   office: 'Your mementos, your reputation and every tip I have given you. **Reputation** opens some doors and shuts others.',
+  ship: 'You can only be in one city at a time. Leave a **manager** in charge and they run everything there, keep a share, and send you the rest every month. If something breaks, they call.',
   report: '**Profit** is what you earned. **Cash change** is what moved in the bank. Loans, equipment and unpaid invoices are why the two differ.',
 };

@@ -1,0 +1,41 @@
+/* Everything that came with the second city. Same grid as style.css, and each thing arrives its own way, like in entrances.css. */
+
+.rail button { position: relative; } .rail button > i { position: absolute; top: -4px; right: -4px; width: 16px; height: 16px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 3px #fff, 0 0 12px #f0452e; animation: alarm 1s ease-in-out infinite alternate; }
+@keyframes alarm { to { transform: scale(1.2); } }
+/* At sea there is nothing to press. */
+#ui > * { transition: opacity .3s; } .sailing #ui > * { opacity: 0; }
+
+/* ---- the departures board: letters clatter round until they spell it ---- */
+.depart { display: block; padding: 0; min-height: 0; border-radius: var(--R) var(--R) 0 0; color: #fff; background: linear-gradient(#2b3252, #1b2140); box-shadow: inset 0 2px 0 #ffffff33, 0 6px 14px #0a0f2a66; }
+.depart dl { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: var(--s2) var(--s2); padding: 0 var(--m) var(--m); } .depart dt { font-size: var(--t2); font-weight: 600; color: #b9c2e6; } .depart dd { min-width: 0; }
+.flaps { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; } .flaps i { position: relative; height: 32px; display: grid; place-items: center; border-radius: 4px; font: 400 var(--t3)/1 var(--show); color: var(--yolk); background: linear-gradient(#11152b 49%, #05081a 49% 52%, #181d3a 52%); box-shadow: inset 0 1px 0 #ffffff26; transform-origin: 50% 50%; animation: flap .09s steps(2) calc(.12s + var(--i) * .028s) 4 backwards; }
+@keyframes flap { from { transform: rotateX(-90deg); color: #0000; } to { transform: none; } }
+.object.ship { animation: window .36s cubic-bezier(.2, .8, .3, 1) backwards; } @keyframes window { from { transform: translateY(100%); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 78% { transform: translateY(-6px); } }
+/* The boarding pass is stamped onto the counter. */
+.pass { background: linear-gradient(#fff, #e8f3ff); box-shadow: inset 0 2px 0 #3f8cff, 0 -10px 24px #0a0f2a40; animation: board .34s backwards; } @keyframes board { from { transform: translateY(110%) rotate(5deg); animation-timing-function: cubic-bezier(.3, 0, .4, 1); } 60% { transform: translateY(-10px) rotate(-1deg); } 82% { transform: translateY(2px); } }
+.stub { display: grid; grid-template-columns: 56px 1fr; gap: var(--s3); align-items: center; } .stub small { display: block; font-size: var(--t1); font-weight: 700; color: #2a66d0; } .stub p { color: var(--soft); font-size: var(--t2); line-height: 1.35; }
+
+/* ---- the year ahead ---- */
+.year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; align-items: end; } .year > div { display: grid; gap: var(--s1); justify-items: stretch; text-align: center; } .year span { display: flex; align-items: end; height: 88px; } .year i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: #d06f00; transform-origin: 50% 100%; animation: tide .5s var(--ease) backwards; } .year .quiet i { background: #4f6fb8; }
+.year > div:nth-child(3n+2) i { animation-delay: .06s; } .year > div:nth-child(3n) i { animation-delay: .12s; } @keyframes tide { from { transform: scaleY(0); } }
+.year small { font-size: var(--t1); line-height: 20px; font-weight: 700; color: var(--soft); border-radius: 6px; } .year .now small { background: var(--ink); color: #fff; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s1) var(--m); font-size: var(--t1); font-weight: 600; color: var(--soft); } .legend span { display: flex; align-items: center; gap: 6px; } .legend i { width: 12px; height: 12px; border-radius: 4px; background: #d06f00; } .legend i.quiet { background: #4f6fb8; } .legend i.now { background: var(--ink); }
+.asleep .lot img { animation: none; }
+
+/* ---- the postcard: flicked across the table, still spinning ---- */
+.postcard { position: absolute; left: var(--m); right: var(--m); bottom: var(--bottom); padding: var(--s2) var(--s2) 20px; display: grid; gap: var(--m); border-radius: var(--r); background: #fffaf0; box-shadow: inset 0 -5px 0 var(--edge), 0 14px 40px #000a; animation: dealt .62s backwards; }
+@keyframes dealt { from { transform: translate(90%, -120%) rotate(200deg) scale(.7); animation-timing-function: cubic-bezier(.2, .6, .4, 1); } 66% { transform: translate(-3%, 1%) rotate(-7deg); animation-timing-function: ease-in-out; } 86% { transform: rotate(1.6deg); } }
+.postcard .view { position: relative; height: 176px; overflow: hidden; border-radius: 8px; } .postcard .view svg { width: 100%; height: 100%; } .postcard .view p { position: absolute; left: var(--m); right: var(--m); bottom: var(--s3); text-align: center; color: #fff; }
+.postcard .view small { display: block; font: 400 var(--t3)/1 var(--show); text-shadow: 0 2px 0 #7a2a40; } .postcard .view b { display: block; font: 400 clamp(32px, 10.5cqw, 48px)/1.05 var(--show); color: #fff3c4; text-shadow: 0 2px 0 #e0532e, 0 4px 0 #a8240f, 0 8px 16px #0006; }
+.wrote { display: grid; grid-template-columns: 1fr 64px; gap: var(--s3); padding: 0 var(--s2); } .wrote ul { list-style: none; padding: 0; display: grid; gap: var(--s3); font-size: var(--t2); line-height: 1.4; } .mark { width: 64px; height: 76px; display: grid; place-items: center; background: #cdeeff; outline: 3px dashed #fffaf0; outline-offset: -2px; box-shadow: 0 0 0 1px var(--edge); animation: stamp .3s .56s backwards; } .mark img { width: 52px; height: 52px; }
+.postcard .go { width: auto; margin: 0 var(--s2); }
+
+/* ---- the end of what's built: a fence drives in from both sides, and a crane lowers the notice ---- */
+.hoarding { position: absolute; inset: 0; overflow: hidden; } .fence { position: absolute; bottom: 0; height: 58%; width: 51%; background: linear-gradient(#0000 0 calc(100% - 44px), #0003 0), linear-gradient(90deg, #0000 58px, #7a3d1099 58px) 0 0 / 60px 100%, linear-gradient(#f0a04a, #d9822c); border-top: 10px solid #8a4a16; box-shadow: 0 -8px 30px #0008; }
+.fence s { position: absolute; top: 24px; left: 50%; width: 36px; height: 36px; margin-left: -18px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #9fe0ff, #3f8cff 60%, #1c3a80); box-shadow: 0 0 0 6px #8a4a16, inset 0 4px 8px #0008; }
+.fence.left { left: 0; animation: gate-l .5s backwards; } .fence.right { right: 0; animation: gate-r .5s backwards; } @keyframes gate-l { from { transform: translateX(-104%); animation-timing-function: cubic-bezier(.4, 0, .9, .6); } 70% { transform: none; } 82% { transform: translateX(-10px); } } @keyframes gate-r { from { transform: translateX(104%); animation-timing-function: cubic-bezier(.4, 0, .9, .6); } 70% { transform: none; } 82% { transform: translateX(10px); } }
+.hoarding[data-leaving] .fence.left { transform: translateX(-104%); transition: transform .22s ease-in; } .hoarding[data-leaving] .fence.right { transform: translateX(104%); transition: transform .22s ease-in; }
+.crane { position: absolute; left: 50%; top: 0; bottom: 50%; width: 6px; margin-left: -3px; background: repeating-linear-gradient(-45deg, #5d6382 0 6px, #2b3252 6px 12px); animation: hoist .8s .42s backwards; } @keyframes hoist { from { transform: translateY(-100%); animation-timing-function: cubic-bezier(.3, 0, .3, 1); } }
+.bubble.notice { overflow-y: auto; padding-top: 44px; transform-origin: 50% -240px; animation: lowered .95s .42s backwards; } .bubble.notice::before { display: none; } @keyframes lowered { from { transform: translateY(-150%) rotate(5deg); animation-timing-function: cubic-bezier(.3, 0, .3, 1); } 62% { transform: translateY(0) rotate(-2.4deg); animation-timing-function: ease-in-out; } 82% { transform: rotate(1.1deg); } }
+.stripes { position: absolute; left: 0; right: 0; top: 0; height: 24px; border-radius: var(--R) var(--R) 0 0; background: repeating-linear-gradient(-45deg, #232946 0 16px, var(--yolk) 16px 32px); }
+.soon { border: 0; } .soon summary { min-height: 48px; padding: 0 var(--m); border-radius: var(--r); background: var(--cream); box-shadow: var(--sunk); } .soon[open] summary { margin-bottom: var(--s2); } .soon .opts { padding: 0; }

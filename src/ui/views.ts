@@ -2,13 +2,14 @@ import { CAST, type CharacterId } from '../content/cast';
 import { eventBy } from '../content/visitors';
 import { CITIES } from '../content/cities';
 import { FIRSTS } from '../content/firsts';
-import { goalOf, isOpen, nextUnlock, openedAt } from '../content/levels';
+import { LAST_LEVEL, goalOf, isOpen, nextUnlock, openedAt } from '../content/levels';
 import { settings } from '../settings';
 import { BRIEF, HELP, type Menu, type Tip } from '../content/guide';
 import { PICTURED } from '../content/news';
 import { MANAGERS, SITES, SUPPLIERS } from '../content/sites';
 import type { Entry, FlowId, ManagerId, SiteId, State, SupplierId, Trait } from '../sim/types';
-import { ADVERTS, SEVERANCE, bankOffer, isHired, kitchenCost, looksCost, resale, shopAt } from '../sim/actions';
+import { ADVERTS, SEVERANCE, bankOffer, canShut, isHired, kitchenCost, looksCost, reopens, resale, shopAt } from '../sim/actions';
+import { shopsIn } from '../sim/cities';
 import { debt, equipment, holdings, investorsPart, lastFlows, netWorth, owedToYou, paymentFor } from '../sim/books';
 import { buyBackPrice, soldShare } from '../sim/partners';
 import { canPitch } from '../sim/scenes/pitch';
@@ -18,29 +19,30 @@ import { FLOWS } from '../content/flows';
 import { onTheWire } from '../sim/wire';
 import { OUTFITS } from '../content/outfits';
 import { CHAPTERS, chapterAt } from '../content/chapters';
-import { WAGE, breakEven, crewCapacity, unitCost } from '../sim/market';
+import { SHUT_RENT, WAGE, breakEven, crewCapacity, managerPlan, rentOf, trade, unitCost } from '../sim/market';
 import { brief, explain, fullMonth, money, monthName, rich, signed, tone, yearOf } from './format';
 import { ICON, glyph } from './icons';
 import { COIN } from './curtain';
 import { framed } from './phone';
 import { pic } from './pictures';
+import { yearAhead } from './year';
 
 export const VERSION = '0.5.1';
 
 /** What the player is weighing up and hasn't done yet. `pick` is a choice that will cost a move once it's locked in; `flow` is the payment they asked about on the money map. */
 export interface Draft { borrow: number; helping: boolean; hint: boolean; pick: string | null; flow: FlowId | null }
-const face = (id: CharacterId): string => pic(id, 'face');
-const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
+export const face = (id: CharacterId): string => pic(id, 'face');
+export const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
 const head = (title: string, sub: string): string => `<header><h2>${title}</h2><p>${rich(sub)}</p></header>`;
-const help = (menu: Menu, d: Draft): string => (d.helping ? `<div class="help">${face('marge')}<p>${rich(HELP[menu])}</p></div>` : '');
+export const help = (menu: Menu, d: Draft): string => (d.helping ? `<div class="help">${face('marge')}<p>${rich(HELP[menu])}</p></div>` : '');
 /** Every menu is an object: a lid that stays put, and an inside that scrolls. What kind it is decides how it arrives (entrances.css), and `leave` how it goes (morph.ts). */
-const object = (kind: string, lid: string, inner: string, foot = '', leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="close"></div><div class="object ${kind} col" data-key="${kind}" data-leave="${leave}">${lid}<div class="sheet">${inner}</div>${foot}</div>`;
-const part = (title: string, inner: string, aside = '', id = ''): string => `<section data-part="${id}"><h3>${title}${aside ? `<span>${aside}</span>` : ''}</h3>${inner}</section>`;
+export const object = (kind: string, lid: string, inner: string, foot = '', leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="close"></div><div class="object ${kind} col" data-key="${kind}" data-leave="${leave}">${lid}<div class="sheet">${inner}</div>${foot}</div>`;
+export const part = (title: string, inner: string, aside = '', id = ''): string => `<section data-part="${id}"><h3>${title}${aside ? `<span>${aside}</span>` : ''}</h3>${inner}</section>`;
 const count = (n: number, plus = false): string => `<span class="num ${tone(n)}" data-count="${n}" ${plus ? 'data-plus' : ''}>${plus ? signed(n) : brief(n)}</span>`;
 const stat = (label: string, value: string, cls = ''): string => `<div><small>${label}</small><span class="num ${cls}">${value}</span></div>`;
 interface Choice { act: string; title: string; note: string; price?: string; on?: boolean; off?: boolean; pic?: string }
 /** Choices that cost a move. Tapping one only picks it up, so they can be compared; locking it in is what uses the move. */
-class Offers {
+export class Offers {
   private readonly all: (Choice & { change: string })[] = [];
   constructor(private readonly s: State, private readonly d: Draft) {}
   /** `change` says what will be different afterwards. */
@@ -53,7 +55,7 @@ class Offers {
 }
 export const row = (o: Choice): string => `<button class="opt ${o.on ? 'on' : ''} ${o.pic ? 'pictured' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}>${o.pic ?? ''}<span><strong>${o.title}</strong><small>${rich(o.note)}</small></span>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
 const card = (o: Choice): string => `<button class="card ${o.on ? 'on' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}><span class="art">${o.pic ?? ''}</span><strong>${o.title}</strong><small>${rich(o.note)}</small>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
-const quote = (who: CharacterId, line: string, note: string): string => `<div class="quote">${face(who)}<p><strong>${line}</strong><small>${note}</small></p></div>`;
+export const quote = (who: CharacterId, line: string, note: string): string => `<div class="quote">${face(who)}<p><strong>${line}</strong><small>${note}</small></p></div>`;
 
 export function hud(s: State, cash: number): string {
   const bank = isOpen(s, 'bank');
@@ -68,7 +70,7 @@ export function ticker(s: State): string {
   const lines = onTheWire(s);
   if (s.phase !== 'plan' || lines.length === 0) return '';
   const tape = lines.map((x) => `<span>${x}</span>`).join('');
-  return `<div class="wire" data-key="wire-${s.wire[0]!.text.length}-${s.month}" role="status"><b>Live</b><div style="--long:${Math.round(lines.join('').length * 0.12 + 6)}s"><i>${tape}</i></div></div>`;
+  return `<div class="wire" data-key="wire-${s.wire[0]!.text.length}-${s.month}" role="status"><b>${isOpen(s, 'costa') ? CITIES[s.city].name : 'Live'}</b><div style="--long:${Math.round(lines.join('').length * 0.12 + 6)}s"><i>${tape}</i></div></div>`;
 }
 
 /** The one thing to aim for, and what it opens. */
@@ -78,7 +80,7 @@ export function goal(s: State, hint: boolean): string {
 }
 
 export function rail(s: State, vision: boolean, strayed: boolean): string {
-  return `<div class="rail" data-key="rail">${isOpen(s, 'vision') ? `<button class="eye ${vision ? 'on' : ''}" data-key="eye" data-do="vision" aria-label="Money Vision" aria-pressed="${vision}">${pic('eye')}</button>` : ''}${strayed ? `<button data-key="home" data-do="recenter" aria-label="Back to your cart">${ICON.home}</button>` : ''}</div>`;
+  return `<div class="rail" data-key="rail">${isOpen(s, 'vision') ? `<button class="eye ${vision ? 'on' : ''}" data-key="eye" data-do="vision" aria-label="Money Vision" aria-pressed="${vision}">${pic('eye')}</button>` : ''}${isOpen(s, 'costa') ? `<button data-key="ship" data-do="open:ship" aria-label="Travel">${pic('ship')}${s.branches.some((b) => b.trouble) ? '<i></i>' : ''}</button>` : ''}${strayed ? `<button data-key="home" data-do="recenter" aria-label="Back to your shops">${ICON.home}</button>` : ''}</div>`;
 }
 /** What the money map is showing, or the one payment the player tapped. */
 export function mapNote(s: State, id: FlowId | null): string {
@@ -100,7 +102,9 @@ const awning = (name: string, cls = ''): string => `<div class="awning lid ${cls
 export function siteSheet(s: State, site: SiteId, d: Draft): string {
   const def = SITES[site];
   if (!s.shops.some((x) => x.site === site)) return leaseSheet(s, site, d);
-  const shop = shopAt(s, site), cost = unitCost(s, shop), keep = shop.price - cost, m = shop.last, idle = s.moves < 1;
+  const shop = shopAt(s, site);
+  if (shop.shut !== null) return shutSheet(s, site, shop.shut, d);
+  const cost = unitCost(s, shop), keep = shop.price - cost, m = shop.last, idle = s.moves < 1;
   const even = breakEven(s, shop), here = s.ownerAt === site;
   const managed = shop.manager ? MANAGERS[shop.manager] : null;
   const offers = new Offers(s, d), pick = (o: Choice, change?: string): Choice => offers.add(o, change);
@@ -124,14 +128,29 @@ export function siteSheet(s: State, site: SiteId, d: Draft): string {
   const upgrades = isOpen(s, 'upgrades') ? part('Upgrades', `<div class="cards">${buy('upgrade:kitchen', 'grill', `Grill, level ${shop.kitchen + 1}`, 'Everyone serves more. **Lasts.**', kitchenCost(shop))}${buy('upgrade:looks', 'sign', `Sign, level ${shop.looks + 1}`, `${Math.round(10 / (1 + 0.1 * shop.looks))}% more passers-by. **Lasts.**`, looksCost(shop))}${ads}</div>`, '', 'upgrades') : '';
   const boss = isOpen(s, 'managers') ? part(managed ? 'Manager' : 'Hire a manager', managers, '', 'managers') : '';
   const moves = isOpen(s, 'crew') ? `<div class="moves ${idle ? 'none' : ''}"><span>${idle ? 'No moves left. End the month to get three more.' : `${s.moves} ${s.moves === 1 ? 'move' : 'moves'} left this month`}</span>${pips(s)}</div>` : '';
-  return object(`shop at-${site}`, awning(def.name), `${help('shop', d)}${dial}${last}${moves}${crew}${upgrades}${suppliers}${boss}
-${site === 'corner' ? '' : part('Give up the lease', `<div class="opts">${row(pick({ act: 'closeshop', pic: pic('lock'), title: `Close ${def.name}`, note: 'Sell the equipment for half its value', price: `+${money(resale(shop))}` }, 'You stop paying rent here. The shop and its reputation are gone.'))}</div>`)}`, offers.foot);
+  return object(`shop at-${site}`, awning(def.name), `${help('shop', d)}${dial}${last}${year(s, site, offers)}${moves}${crew}${upgrades}${suppliers}${boss}
+${site === CITIES[s.city].first ? '' : part('Give up the lease', `<div class="opts">${row(pick({ act: 'closeshop', pic: pic('lock'), title: `Close ${def.name}`, note: 'Sell the equipment for half its value', price: `+${money(resale(shop))}` }, 'You stop paying rent here. The shop and its reputation are gone.'))}</div>`)}`, offers.foot);
+}
+
+/** The twelve months ahead, and the way out of the quiet ones. */
+function year(s: State, site: SiteId, offers: Offers | null): string {
+  if (!isOpen(s, 'seasons')) return '';
+  return part('The year ahead', `${yearAhead(s, site)}${offers && isOpen(s, 'shutter') && canShut(s, site) ? closing(s, site, offers) : ''}`, '', 'year');
+}
+/** Staying open through a dead month, next to pulling the shutter down. */
+function closing(s: State, site: SiteId, offers: Offers): string {
+  const shop = shopAt(s, site), plan = shop.manager ? managerPlan(s, shop, shop.manager) : {}, stay = trade(s, { ...shop, ...plan }, []).profit, shut = -Math.round(rentOf(s, shop) * SHUT_RENT), until = fullMonth(reopens(s, site));
+  return `<div class="stats n2">${stat('Stay open this month', signed(stay), tone(stay))}${stat('Close this month', signed(shut), 'down')}</div><div class="opts">${row(offers.add({ act: 'shutter', pic: pic('shutter'), title: `Close until ${until}`, note: 'No sales, no wages, half the rent' }, `It opens again by itself in ${until}.${stay > shut ? ' **You would lose less by staying open.**' : ''}`))}</div>`;
+}
+function shutSheet(s: State, site: SiteId, opens: number, d: Draft): string {
+  const half = Math.round(rentOf(s, shopAt(s, site)) * SHUT_RENT);
+  return object(`shop at-${site} asleep`, awning(SITES[site].name, 'vacant'), `${help('shop', d)}<div class="lot">${pic('shutter')}<p>Closed until ${fullMonth(opens)}. It opens again by itself.</p></div><div class="stats n2">${stat('Rent while closed', `${money(half)}/mo`)}${stat('Reputation', String(Math.round(shopAt(s, site).reputation)))}</div>${year(s, site, null)}`);
 }
 
 function leaseSheet(s: State, site: SiteId, d: Draft): string {
   const x = SITES[site], short = x.openCost - s.cash;
   return object('shop lease', awning(x.name, 'vacant'), `${help('lease', d)}<div class="lot">${pic('key')}<p>${x.blurb}</p></div><div class="stats">${stat('People a month', x.traffic.toLocaleString())}${stat('Rent', money(x.rent))}${stat('To open', money(x.openCost))}</div>
-<p class="note">${x.willingness > 0.5 ? `People here will pay about $${x.willingness.toFixed(2)} more than at the Corner.` : 'People here pay about the same as at the Corner.'} It opens with one employee, and you can't be in two places, so plan for a manager.</p>
+<p class="note">${x.willingness > 0.5 ? `People here will pay about $${x.willingness.toFixed(2)} more than at the Corner.` : 'People here pay about the same as at the Corner.'} It opens with one employee, and you can't be in two places, so plan for a manager.</p>${year(s, site, null)}
 <button class="go" data-do="openshop" ${short > 0 || s.moves < 1 ? 'disabled' : ''}>${short > 0 ? `${money(short)} short` : `Open it for ${money(x.openCost)} · 1 move`}</button>`);
 }
 
@@ -202,12 +221,12 @@ export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
   const have = FIRSTS.filter((f) => s.firsts[f.id] !== undefined);
   const wear = OUTFITS.findIndex((o) => o.id === s.outfit), better = OUTFITS[wear + 1];
   return object('desk', `<div class="wallpaper lid">${pic(s.outfit)}<h2>The office</h2>${tools()}</div>`, `${help('office', d)}
-${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
+${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.city !== 'lowside' ? 'The table is in Lowside. The cards don\'t travel well.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
 ${part('Wall of Firsts', `<div class="shelf">${FIRSTS.map((f) => (s.firsts[f.id] !== undefined ? `<button class="medal" data-do="first:${f.id}" aria-label="${f.title}">${glyph(f.glyph)}</button>` : '<div class="medal none">?</div>')).join('')}</div>`, `${have.length} of ${FIRSTS.length}`)}
-${part("Morty's letters", `<p class="note">Your uncle owned five shops in this city and lost four. Marge gives you his next letter as the company grows. You have <b>${s.shops.length} of the 5</b>.</p><div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(c.letter)}</p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} of ${CHAPTERS.length}`)}
+${part("Morty's letters", `<p class="note">Your uncle owned five shops in Lowside and lost four. Marge gives you his next letter as the company grows. You have <b>${shopsIn(s, 'lowside').length} of the 5</b>.</p><div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(c.letter)}</p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} so far`)}
 ${part('What the city says you are', `<div><p class="title-is">${title}</p><p class="note">${s.traits[one] === 0 ? 'Give it time.' : TRAITS[one].note}</p></div><div class="bars">${ORDER.map((t) => `<div><span>${TRAITS[t].name}</span><i><b style="width:${(s.traits[t] / top) * 100}%;background:${TRAITS[t].color}"></b></i><em>${s.traits[t]}</em></div>`).join('')}</div>`)}
-${part("Marge's notebook", notebook.length ? `<div class="notes">${notebook.map((t) => `<details><summary>${t.title}</summary><p>${rich(t.text)}</p></details>`).join('')}</div>` : '<p class="note">Empty for now. Every tip I give you ends up here.</p>')}`);
+${part("Marge's notebook", notebook.length ? `<div class="notes">${notebook.map((t) => `<details><summary>${t.title}</summary><p>${rich(t.text)}</p></details>`).join('')}</div>` : '<p class="note">Empty for now. Every tip I give you ends up here.</p>')}${s.level >= LAST_LEVEL ? part('Under construction', `<div class="opts">${row({ act: 'soon', pic: pic('sign'), title: 'The edge of the city', note: "See what's being built next" })}</div>`) : ''}`);
 }
 
 export const lostCard = (): string => `<div class="scrim"></div>${bubble('<h2>The lights went out</h2><p class="speech">Your browser stopped drawing the city. Your game is saved, exactly where you were. It comes back with simpler graphics, which you can change in Settings.</p><button class="go">Turn them back on</button>', 'lights')}`;
@@ -233,7 +252,7 @@ export function firstCard(id: string): string {
 }
 
 export function awayCard(s: State, amount: number): string {
-  const id = s.shops.find((x) => x.manager)!.manager!;
+  const id = s.shops.flatMap((x) => x.manager ?? [])[0] ?? s.branches[0]!.deputy;
   return bubble(`${plate(MANAGERS[id].name, 'Kept the lights on')}<div class="haul">${face(id)}${pic('cash')}<i>${COIN}</i><i>${COIN}</i><i>${COIN}</i></div><h2>You were out. We weren't.</h2><span class="num big up" data-count="${amount}" data-plus>${signed(amount)}</span><p class="speech">Profit from your managed shops, after their costs. The safe holds one month's worth, and fills in a day.</p><button class="go" data-do="continue">Empty the safe</button>`, 'windfall');
 }
 
@@ -247,14 +266,14 @@ export function reportSheet(s: State, d: Draft): string {
   return object(r.profit < 0 ? 'receipt jam' : 'receipt', `<div class="slot lid"><h2><small>Year ${yearOf(r.month)}</small>${fullMonth(r.month)}</h2><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button></div>`, `${help('report', d)}${goal(s, false)}${r.shocks.length ? `<p class="shock">${r.shocks.join('<br>')}</p>` : ''}
 <div class="totals"><div><small>Profit</small>${count(r.profit, true)}</div><div><small>Cash change</small>${count(cash, true)}</div><b class="stamp ${r.profit >= 0 ? 'good' : 'poor'}">${r.profit >= 0 ? 'Profit' : 'Loss'}</b></div>
 <div class="quote">${face('marge')}<p>${r.marge}</p></div><p class="note">Tap any line to see why.</p>
-${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), profit)}${block('Everything else', by('other'), profit)}${block('Tax', by('tax'), profit)}${block('Cost of money', by('finance'), profit)}${block('Bought and sold', by('investing'), profit)}${block('Cash vs profit', r.entries.filter((e) => e.cash !== e.profit), (e) => e.cash - e.profit)}`, `<div class="foot"><button class="go" data-do="next">${s.cash < 0 ? 'Go outside. Quickly' : `${goalOf(s).now(s) >= goalOf(s).need ? 'Collect and go on to' : 'On to'} ${fullMonth(r.month + 1)}`}</button></div>`, 'tear');
+${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), profit)}${s.branches.length ? block(`From ${CITIES[s.branches[0]!.city].name}`, by('away'), profit) : ''}${block('Everything else', by('other'), profit)}${block('Tax', by('tax'), profit)}${block('Cost of money', by('finance'), profit)}${block('Bought and sold', by('investing'), profit)}${block('Cash vs profit', r.entries.filter((e) => e.cash !== e.profit), (e) => e.cash - e.profit)}`, `<div class="foot"><button class="go" data-do="next">${s.cash < 0 ? 'Go outside. Quickly' : `${goalOf(s).now(s) >= goalOf(s).need ? 'Collect and go on to' : 'On to'} ${fullMonth(r.month + 1)}`}</button></div>`, 'tear');
 }
 
 /** A whole screen for the moment something opens. */
 /** A letter from Morty, and the start of the next part of the story. */
 export function chapterCard(n: number): string {
   const c = CHAPTERS[n]!;
-  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1} of ${CHAPTERS.length}, from your uncle</small><p>${rich(c.letter)}</p><b>Morty</b></div><s></s></div><button class="go" data-do="continue">${n === 0 ? 'Start' : 'Fold it away'}</button></div></div>`;
+  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from your uncle</small><p>${rich(c.letter)}</p><b>Morty</b></div><s></s></div><button class="go" data-do="continue">${n === 0 ? 'Start' : 'Fold it away'}</button></div></div>`;
 }
 export function outfitCard(s: State): string {
   const o = OUTFITS.find((x) => x.id === s.outfit)!;
@@ -269,7 +288,7 @@ const BOXES = [
 ];
 export function levelCard(level: number): string {
   const x = openedAt(level);
-  if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>Goal met</h2><p>There's always another one.</p><button class="go" data-do="continue">Keep going</button></div></div>`;
+  if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>${level === LAST_LEVEL ? 'All six' : 'Goal met'}</h2><p>${level === LAST_LEVEL ? 'Morty had five and wanted one more. You have six, and you read the contract.' : "There's always another one."}</p><button class="go" data-do="continue">Keep going</button></div></div>`;
   return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="gift" data-lands="460">${pic(x.pic)}<div class="box">${BOXES[level % BOXES.length]!}</div></div><h2>${x.name}</h2><div class="lesson"><p>${x.what}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
 }
 export const medal = (id: string): string => { const f = FIRSTS.find((x) => x.id === id); if (!f) throw new Error(`No memento "${id}"`); return `<div class="toast won col" data-leave="up"><div class="medal">${glyph(f.glyph)}</div><p><b>${f.title}</b><small>New medal: ${f.concept.toLowerCase()}</small></p></div>`; };
