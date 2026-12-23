@@ -1,20 +1,29 @@
-import type { State, SiteId } from '../sim/types';
-import { netWorth } from '../sim/books';
+import type { CityId, State, SiteId } from '../sim/types';
+import { allShops, netWorth } from '../sim/books';
+import { shopsIn } from '../sim/cities';
+import { calendarMonth } from '../sim/market';
+import { SITES } from './sites';
 
 /** Everything that can be opened. The game starts with a cart, a price and nothing else. */
-export type Unlock = 'crew' | 'upgrades' | 'visitors' | 'suppliers' | 'vision' | 'paper' | 'bank' | 'station' | 'managers' | 'ads' | 'plaza' | 'rival' | 'stadium' | 'diner' | 'tax' | 'pitch' | 'poker';
+export type Unlock = 'crew' | 'upgrades' | 'visitors' | 'suppliers' | 'vision' | 'paper' | 'bank' | 'station' | 'managers' | 'ads' | 'plaza' | 'rival' | 'stadium' | 'diner' | 'tax' | 'pitch' | 'poker' | 'costa' | 'seasons' | 'sands' | 'shutter' | 'port' | 'hotel' | 'pier';
 
 export interface Goal { text: string; hint: string; need: number; now: (s: State) => number; show: 'money' | 'count' }
+export interface Opening { id: Unlock; name: string; pic: string; what: string; how: string }
 interface Level extends Goal {
-  /** What reaching the goal opens. */
-  opens: { id: Unlock; name: string; pic: string; what: string; how: string };
+  /** What reaching the goal opens. The last one opens nothing: the rest is still being built. */
+  opens: Opening | null;
 }
 
 const last = (s: State) => s.history.at(-1);
 const profit = (s: State): number => Math.max(0, last(s)?.profit ?? 0);
 const sold = (s: State): number => (s.month === 1 ? 0 : s.shops.reduce((a, x) => a + (x.last?.sold ?? 0), 0));
 const worth = (s: State): number => Math.max(0, netWorth(s));
-const has = (site: SiteId) => (s: State): number => (s.shops.some((x) => x.site === site) ? 1 : 0);
+const has = (site: SiteId) => (s: State): number => (allShops(s).some((x) => x.site === site) ? 1 : 0);
+const running = (city: CityId) => (s: State): number => shopsIn(s, city).length;
+const served = (city: CityId) => (s: State): number => shopsIn(s, city).reduce((a, x) => a + x.served, 0);
+/** November to March, when the beach is empty. */
+export const WINTER = [10, 11, 0, 1, 2];
+const wintered = (s: State): number => (last(s) && WINTER.includes(calendarMonth(last(s)!.month)) && shopsIn(s, 'costa').reduce((a, x) => a + (x.last?.profit ?? 0), 0) > 0 ? 1 : 0);
 
 /** One goal at a time, and one new thing for reaching it. */
 export const LEVELS: Level[] = [
@@ -52,18 +61,35 @@ export const LEVELS: Level[] = [
     opens: { id: 'stadium', name: 'Stadium Stand', pic: 'key', what: 'The fourth of Morty\'s five. Roaring in season, a concrete desert out of it.', how: 'Its rent is due in the empty months too.' } },
   { text: 'Be worth $150,000', hint: 'Profit that goes back in earns its own profit.', need: 150000, now: worth, show: 'money',
     opens: { id: 'diner', name: 'Morty\'s Diner', pic: 'key', what: 'The last of Morty\'s five. A real door, real chairs, and his name still over it.', how: 'It\'s the biggest shop in the city, and the biggest rent.' } },
+  { text: 'Be worth $300,000', hint: 'Morty\'s last letter said other cities get hungry too.', need: 300000, now: worth, show: 'money',
+    opens: { id: 'costa', name: 'A ticket to Costa Plenty', pic: 'ship', what: 'Morty lost everything over a sixth shop. Marge has found out where it was: in the sun, by the sea, four hours away by ship.', how: 'You can\'t run two cities at once. Leave a **manager** in charge and tap the **ship**.' } },
+  { text: 'Open a stand in Costa Plenty', hint: 'The crossing pays for your first shop there. Take enough for a quiet month.', need: 1, now: running('costa'), show: 'count',
+    opens: { id: 'seasons', name: 'The year ahead', pic: 'calendar', what: 'This town lives on its summers. In January it\'s you and a man with a metal detector.', how: 'Every shop now shows its **whole year**. Save in July for what you\'ll owe in January.' } },
+  { text: 'Serve 6,000 hot dogs in Costa Plenty', hint: 'In total, not in one month. Summer does most of the work.', need: 6000, now: served('costa'), show: 'count',
+    opens: { id: 'sands', name: 'The Sands', pic: 'palm', what: 'A stand on the beach itself. The best summer in the country, and the worst winter.', how: 'Look at its **year** before you sign. The rent doesn\'t know what month it is.' } },
+  { text: 'Run 2 shops in Costa Plenty', hint: 'Summer pays for the second one. Winter tests it.', need: 2, now: running('costa'), show: 'count',
+    opens: { id: 'shutter', name: 'Closed for the season', pic: 'shutter', what: 'An empty beach costs wages and buys nothing. Now you can pull the shutter down.', how: 'In a dead month, a shop can close until the crowds are back. **No wages, and half the rent.**' } },
+  { text: 'Have $150,000 in the bank', hint: 'A fund for the winter. Morty never had one.', need: 150000, now: (s) => Math.max(0, s.cash), show: 'money',
+    opens: { id: 'port', name: 'Cruise Port', pic: 'anchor', what: 'The ships come when the beach is empty. Four thousand people, all hungry, all wearing the same lanyard.', how: 'Its busy months are the beach\'s dead ones. **Own both**, and winter stops being scary.' } },
+  { text: 'Make a profit here in a winter month', hint: 'November to March. Close what\'s empty, and work where the ships are.', need: 1, now: wintered, show: 'count',
+    opens: { id: 'hotel', name: 'Grand Hotel', pic: 'hotel', what: 'Guests in robes who sign for everything. It belongs to Sterling Worthington, like most of the view.', how: 'They\'d pay **double** for a good hot dog. A bad one, they\'d write a letter about.' } },
+  { text: 'Be worth $1,000,000', hint: 'It\'s mostly the same as being worth $300,000, with better chairs.', need: 1000000, now: worth, show: 'money',
+    opens: { id: 'pier', name: 'Shop Six', pic: 'pier', what: 'At the end of the old pier there\'s a shop with its shutters down. Morty signed for it, and never got to open it.', how: 'The Worthingtons still hold the lease. This time, **read what they ask you to sign**.' } },
+  { text: 'Open Shop Six', hint: 'Out at the end of the pier. Bring a pen, and read the small print.', need: 1, now: has('pier'), show: 'count', opens: null },
 ];
 
 /** After the last unlock the goals never stop: each one is worth twice the one before. */
 const beyond = (level: number): Goal => {
-  const need = 300000 * 2 ** (level - LEVELS.length - 1);
+  const need = 2000000 * 2 ** (level - LEVELS.length - 1);
   return { text: `Be worth $${need.toLocaleString('en-US')}`, hint: 'Nobody has ever told you to stop.', need, now: worth, show: 'money' };
 };
 
 export const goalOf = (s: State): Goal => LEVELS[s.level - 1] ?? beyond(s.level);
 export const nextUnlock = (s: State): Level['opens'] | null => LEVELS[s.level - 1]?.opens ?? null;
-export const unlocks = (s: State): Unlock[] => LEVELS.slice(0, s.level - 1).map((l) => l.opens.id);
+export const unlocks = (s: State): Unlock[] => LEVELS.slice(0, s.level - 1).flatMap((l) => l.opens?.id ?? []);
 export const isOpen = (s: State, what: Unlock): boolean => unlocks(s).includes(what);
 export const goalMet = (s: State): boolean => { const g = goalOf(s); return g.now(s) >= g.need; };
 export const openedAt = (level: number): Level['opens'] | null => LEVELS[level - 2]?.opens ?? null;
-export const siteOpen = (s: State, site: SiteId): boolean => site === 'corner' || isOpen(s, site);
+export const siteOpen = (s: State, site: SiteId): boolean => { const needs = SITES[site].needs; return needs === null || isOpen(s, needs); };
+/** The goal after which everything that has been built so far is open. */
+export const LAST_LEVEL = LEVELS.length + 1;

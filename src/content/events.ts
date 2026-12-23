@@ -33,7 +33,7 @@ const buzz = (s: State, n: number): void => { for (const x of s.shops) x.buzz = 
 const rivalOpen = (s: State): boolean => s.rival.reach.corner > 0;
 const staffed = (s: State): boolean => s.shops.some((x) => x.staff > 0);
 
-export const EVENTS: GameEvent[] = [
+export const LOWSIDE_EVENTS: GameEvent[] = [
   {
     id: 'will', who: 'morty', title: 'The reading of the will', when: () => false,
     text: '"If you\'re hearing this, I\'m dead, and you\'re the only relative who never asked me for money. So here\'s the cart. Also the $12,000 I owe the bank. Sorry. The spatula is *lucky*."',

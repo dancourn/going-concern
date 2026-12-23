@@ -1,10 +1,11 @@
 import { MANAGERS, SITES } from '../content/sites';
-import { EVENTS } from '../content/events';
+import { CALLS, EVENTS, eventBy } from '../content/visitors';
 import { CAST } from '../content/cast';
 import { FIRSTS } from '../content/firsts';
 import { goalMet, isOpen } from '../content/levels';
-import type { Report, Scene, State } from './types';
-import { debt, netWorth, paymentFor, post } from './books';
+import type { FlowId, Report, Scene, State } from './types';
+import { allShops, debt, netWorth, paymentFor, post } from './books';
+import { WEAR, runBranch } from './cities';
 import { OUTFITS } from '../content/outfits';
 import { turnMarket } from './market-mood';
 import { remember } from './wire';
@@ -22,20 +23,20 @@ import { margeSays } from './marge';
 
 export const LIVING = 700;
 export const INSURANCE = 110;
-const WEAR = 0.02;
 
 export function newGame(seed: number, now: number): State {
   const s: State = {
-    version: 3, level: 1, rng: seed, month: 1, phase: 'event', moves: MOVES, cash: 1800, openingCash: 1800,
-    shops: [{ site: 'corner', price: 3, staff: 0, supplier: 'standard', kitchen: 1, looks: 0, reputation: 45, buzz: 1, rent: SITES.corner.rent, equipment: 2400, manager: null, last: null }],
+    version: 4, level: 1, waits: false, rng: seed, month: 1, phase: 'event', moves: MOVES, cash: 1800, openingCash: 1800,
+    city: 'lowside', branches: [],
+    shops: [{ site: 'corner', price: 3, staff: 0, supplier: 'standard', kitchen: 1, looks: 0, reputation: 45, buzz: 1, rent: SITES.corner.rent, equipment: 2400, manager: null, shut: null, served: 0, last: null }],
     ownerAt: 'corner',
     loans: [{ id: 'morty', label: "Morty's debt", balance: 12000, rate: 0.14, payment: paymentFor(12000, 0.14, 48) }],
     receivables: [], holdings: [], partners: [], taxable: 0, credit: 42, insured: false, ingredientDeal: 1, staffSkill: 1,
     traits: { shark: 0, builder: 0, gambler: 0, champion: 0 },
     memories: {}, eventsSeen: {}, event: 'will', scene: null, wire: [], market: { mood: 'calm', left: 0 }, outfit: 'you-wrinkled',
-    rival: { price: 5.5, quality: 62, reach: { corner: 0, station: 0, plaza: 0, stadium: 0, diner: 0 }, grudge: 0, lessons: [], losingStreak: 0, returnsOn: null, defeats: 0 },
+    rival: { price: 5.5, quality: 62, reach: { corner: 0, station: 0, plaza: 0, stadium: 0, diner: 0, boardwalk: 0, sands: 0, port: 0, hotel: 0, pier: 0 }, grudge: 0, lessons: [], losingStreak: 0, returnsOn: null, defeats: 0 },
     paper: { lead: '', leadBody: '', headlines: [], ad: '' },
-    ledger: [], report: null, history: [], firsts: {}, newFirsts: [], lastSeen: now,
+    ledger: [], flows: null, report: null, history: [], firsts: {}, newFirsts: [], lastSeen: now,
   };
   s.paper = printPaper(s, ["Local hot dog legend Morty dies owing everyone", 'Cart, debts and one "lucky" spatula pass to a relative nobody had heard of.']);
   return s;
@@ -51,8 +52,8 @@ export function collectFirsts(s: State): void {
 }
 
 export function choose(s: State, index: number): string {
-  const event = EVENTS.find((e) => e.id === s.event);
-  if (!event) throw new Error(`No event "${s.event}"`);
+  if (s.event === null) throw new Error('Nobody is waiting for an answer');
+  const event = eventBy(s.event);
   const choice = event.choices[index];
   if (!choice) throw new Error(`Event ${event.id} has no choice ${index}`);
   if (choice.cost !== undefined && s.cash < choice.cost) throw new Error(`Can't afford "${choice.label}"`);
@@ -66,24 +67,25 @@ export function choose(s: State, index: number): string {
 
 export function endMonth(s: State): Report {
   if (s.phase !== 'plan') throw new Error(`Can't end the month during "${s.phase}"`);
-  const shocks = activeShocks(s);
+  const shocks = activeShocks(s), before = sumProfit(s);
   const shops: Report['shops'] = [];
   let yourSales = 0;
   let hisSales = 0;
 
   for (const shop of s.shops) {
-    if (shop.manager) Object.assign(shop, managerPlan(s, shop));
+    if (shop.manager) Object.assign(shop, managerPlan(s, shop, shop.manager));
     const m = trade(s, shop, shocks);
     const name = SITES[shop.site].name;
     shop.last = m;
+    shop.served += m.sold;
     shops.push({ site: shop.site, result: m });
     if (s.rival.reach[shop.site] > 0) { yourSales += m.sold; hisSales += m.rivalTook; }
 
-    post(s, { label: `Sales at ${name}`, cash: m.sales, profit: m.sales, group: 'sales', why: `${m.sold.toLocaleString()} hot dogs at $${m.price.toFixed(2)}.${m.turnedAway > 0 ? ` Another ${m.turnedAway.toLocaleString()} people wanted one, but you could only make ${m.capacity.toLocaleString()}.` : ''}` });
-    post(s, { label: `Ingredients, ${name}`, cash: -m.ingredients, profit: -m.ingredients, group: 'costs', why: `$${m.unitCost.toFixed(2)} per hot dog. A variable cost: sell more, pay more.` });
-    if (m.wages > 0) post(s, { label: `Wages, ${name}`, cash: -m.wages, profit: -m.wages, group: 'costs', why: `${shop.staff} staff at about $${WAGE.toLocaleString()}. Due whether they're busy or not.` });
-    if (shop.manager) post(s, { label: `${MANAGERS[shop.manager].name}'s salary`, cash: -m.managerPay, profit: -m.managerPay, group: 'costs', why: 'The price of not having to be there yourself.' });
-    post(s, { label: `Rent, ${name}`, cash: -m.rent, profit: -m.rent, group: 'costs', why: 'A fixed cost: the same in a great month or a terrible one.' });
+    post(s, { label: `Sales at ${name}`, cash: m.sales, profit: m.sales, group: 'sales', flow: 'customers', why: `${m.sold.toLocaleString()} hot dogs at $${m.price.toFixed(2)}.${m.turnedAway > 0 ? ` Another ${m.turnedAway.toLocaleString()} people wanted one, but you could only make ${m.capacity.toLocaleString()}.` : ''}` });
+    post(s, { label: `Ingredients, ${name}`, cash: -m.ingredients, profit: -m.ingredients, group: 'costs', flow: 'supplier', why: `$${m.unitCost.toFixed(2)} per hot dog. A variable cost: sell more, pay more.` });
+    if (m.wages > 0) post(s, { label: `Wages, ${name}`, cash: -m.wages, profit: -m.wages, group: 'costs', flow: 'wages', why: `${shop.staff} staff at about $${WAGE.toLocaleString()}. Due whether they're busy or not.` });
+    if (shop.manager && m.managerPay > 0) post(s, { label: `${MANAGERS[shop.manager].name}'s salary`, cash: -m.managerPay, profit: -m.managerPay, group: 'costs', flow: 'wages', why: 'The price of not having to be there yourself.' });
+    post(s, { label: `Rent, ${name}`, cash: -m.rent, profit: -m.rent, group: 'costs', flow: 'rent', why: shop.shut === null ? 'A fixed cost: the same in a great month or a terrible one.' : 'Closed for the season, and still half the rent. That is the price of keeping the spot.' });
 
     const wear = Math.round(shop.equipment * WEAR);
     shop.equipment -= wear;
@@ -92,15 +94,16 @@ export function endMonth(s: State): Report {
     if (hasPartner(s, 'zane')) shop.buzz += 0.1;
   }
 
-  post(s, { label: 'Your rent and ramen', cash: -LIVING, profit: -LIVING, group: 'costs', why: 'You also need to live somewhere.' });
-  if (s.insured) post(s, { label: 'Insurance', cash: -INSURANCE, profit: -INSURANCE, group: 'costs', why: 'A small certain loss, so you never have a huge surprise one.' });
+  post(s, { label: 'Your rent and ramen', cash: -LIVING, profit: -LIVING, group: 'costs', flow: 'living', why: 'You also need to live somewhere.' });
+  for (const b of s.branches) runBranch(s, b);
+  if (s.insured) post(s, { label: 'Insurance', cash: -INSURANCE, profit: -INSURANCE, group: 'costs', flow: 'living', why: 'A small certain loss, so you never have a huge surprise one.' });
 
   for (const loan of s.loans) {
     const interest = Math.round((loan.balance * loan.rate) / 12);
     const principal = Math.min(loan.payment - interest, loan.balance);
     loan.balance -= principal;
-    post(s, { label: `Interest, ${loan.label}`, cash: -interest, profit: -interest, group: 'finance', why: `The cost of owing money: ${(loan.rate * 100).toFixed(1)}% a year.` });
-    post(s, { label: `Repaid, ${loan.label}`, cash: -principal, group: 'finance', why: "Paying back what you borrowed uses cash but isn't a cost. Your debt shrinks by the same amount." });
+    post(s, { label: `Interest, ${loan.label}`, cash: -interest, profit: -interest, group: 'finance', flow: 'bank', why: `The cost of owing money: ${(loan.rate * 100).toFixed(1)}% a year.` });
+    post(s, { label: `Repaid, ${loan.label}`, cash: -principal, group: 'finance', flow: 'bank', why: "Paying back what you borrowed uses cash but isn't a cost. Your debt shrinks by the same amount." });
   }
   s.loans = s.loans.filter((l) => l.balance > 0);
 
@@ -113,36 +116,47 @@ export function endMonth(s: State): Report {
   const profitSoFar = sumProfit(s);
   for (const p of profitSoFar > 0 ? s.partners : []) {
     const cut = Math.round(profitSoFar * p.share * 0.5), name = CAST[p.who].name.split(' ').at(p.who === 'rudy' ? -1 : 0)!;
-    post(s, { label: `${name}'s dividend`, cash: -cut, capital: -cut, group: 'finance', why: `${name} owns ${Math.round(p.share * 100)}% of the business. Half that share of the profit is paid out, for as long as they own it.` });
+    post(s, { label: `${name}'s dividend`, cash: -cut, capital: -cut, group: 'finance', flow: 'partners', why: `${name} owns ${Math.round(p.share * 100)}% of the business. Half that share of the profit is paid out, for as long as they own it.` });
   }
   s.taxable += s.ledger.filter((e) => e.group !== 'tax').reduce((a, e) => a + e.profit, 0);
 
-  scoreRival(s, yourSales, hisSales);
+  if (s.city === 'lowside') scoreRival(s, yourSales, hisSales);
   s.credit = clamp(s.credit + (s.cash >= 0 ? 1.2 : -8) - (debt(s) > 6 * Math.max(1000, yourMonthlySales(s)) ? 1 : 0), 0, 100);
 
   const report: Report = {
-    month: s.month, entries: s.ledger, opening: s.openingCash, closing: s.cash, profit: sumProfit(s), shops,
+    month: s.month, entries: s.ledger, opening: s.openingCash, closing: s.cash, profit: sumProfit(s), made: sumProfit(s) - before, shops,
     shocks: shocks.map((x) => x.result), marge: '',
   };
   report.marge = margeSays(report);
   s.report = report;
+  s.flows = moneyMap(s);
   s.ledger = [];
   s.openingCash = s.cash;
-  s.history.push({ month: s.month, cash: s.cash, profit: report.profit, netWorth: netWorth(s) });
+  s.history.push({ month: s.month, cash: s.cash, profit: report.profit, made: report.made, netWorth: netWorth(s) });
   s.phase = 'report';
   collectFirsts(s);
   return report;
 }
 
 const sumProfit = (s: State): number => s.ledger.reduce((a, e) => a + e.profit, 0);
-const yourMonthlySales = (s: State): number => s.shops.reduce((a, x) => a + (x.last?.sales ?? 0), 0);
+const yourMonthlySales = (s: State): number => allShops(s).reduce((a, x) => a + (x.last?.sales ?? 0), 0);
+const FLOWING: Exclude<FlowId, 'kept'>[] = ['customers', 'home', 'supplier', 'rent', 'wages', 'bank', 'living', 'partners'];
+/** The month's money by who it came from and who it went to. What is left is what you kept. */
+function moneyMap(s: State): Record<FlowId, number> {
+  const net = (id: FlowId): number => s.ledger.reduce((a, e) => a + (e.flow === id ? e.cash : 0), 0);
+  const [customers, home, supplier, rent, wages, bank, living, partners] = FLOWING.map(net) as [number, number, number, number, number, number, number, number];
+  return { customers, home, supplier: -supplier, rent: -rent, wages: -wages, bank: -bank, living: -living, partners: -partners, kept: customers + home + supplier + rent + wages + bank + living + partners };
+}
 
+function levelUp(s: State): void {
+  s.level += 1;
+  s.waits = goalMet(s);
+}
 /** Does something, and levels up on the spot if that is what completed the goal. */
 export function achieve(s: State, act: () => void): boolean {
-  const had = goalMet(s);
   act();
-  if (had || s.phase !== 'plan' || !goalMet(s)) return false;
-  s.level += 1;
+  if (s.waits || s.phase !== 'plan' || !goalMet(s)) return false;
+  levelUp(s);
   return true;
 }
 
@@ -157,8 +171,10 @@ export function nextMonth(s: State): void {
   s.month += 1;
   s.moves = MOVES;
   s.report = null;
+  for (const shop of allShops(s)) if (shop.shut !== null && s.month >= shop.shut) shop.shut = null;
   const broke = s.cash < 0, promoted = !broke && goalMet(s);
-  if (promoted) s.level += 1;
+  if (promoted) levelUp(s);
+  else s.waits = goalMet(s);
   turnMarket(s);
   dressUp(s);
   s.paper = printPaper(s, rivalMove(s));
@@ -189,9 +205,23 @@ export function callVisitor(s: State): void {
   if (s.event) s.phase = 'event';
 }
 
+/** When something goes wrong in a city you left, they call you. How often depends on who you left in charge. */
+function pickCall(s: State): string | null {
+  for (const b of s.branches) {
+    if (b.trouble || !chance(s, MANAGERS[b.deputy].trouble)) continue;
+    const ready = CALLS[b.city].filter((e) => (s.eventsSeen[e.id] ?? -Infinity) < s.month - CALL_AGAIN && e.when(s));
+    if (ready.length > 0) return pick(s, ready).id;
+  }
+  return null;
+}
+/** Months until the same thing can go wrong again. */
+const CALL_AGAIN = 12;
+
 function pickEvent(s: State): string | null {
   if (!isOpen(s, 'visitors')) return null;
-  const ready = EVENTS.filter((e) => (e.needs === undefined || isOpen(s, e.needs)) && s.eventsSeen[e.id] === undefined && e.when(s));
+  const call = pickCall(s);
+  if (call) return call;
+  const ready = EVENTS[s.city].filter((e) => (e.needs === undefined || isOpen(s, e.needs)) && s.eventsSeen[e.id] === undefined && e.when(s));
   const urgent = ready.filter((e) => e.followUp);
   if (urgent.length > 0) return urgent[0]!.id;
   const settled = Object.keys(s.eventsSeen).length > 2; // the first two visitors come straight away
@@ -205,7 +235,7 @@ const FULL_PURSE_HOURS = 24;
 export function collectOffline(s: State, now: number): number {
   const hours = (now - s.lastSeen) / 3_600_000;
   s.lastSeen = now;
-  const monthly = s.shops.filter((x) => x.manager).reduce((a, x) => a + (x.last?.profit ?? 0), 0);
+  const monthly = s.shops.filter((x) => x.manager).reduce((a, x) => a + (x.last?.profit ?? 0), 0) + s.branches.reduce((a, b) => a + b.sent, 0);
   const amount = Math.floor(Math.max(0, monthly) * clamp(hours / FULL_PURSE_HOURS, 0, 1));
   if (amount > 0) post(s, { label: 'Banked while you were away', cash: amount, profit: amount, group: 'sales', why: 'Your managers kept the lights on. This is profit after their costs, capped at one month.' });
   return amount;
