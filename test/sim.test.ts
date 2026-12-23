@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { State } from '../src/sim/types';
 import { choose, collectOffline, endMonth, newGame, startScene } from '../src/sim/game';
 import { FAIR, claim } from '../src/sim/scenes/tax';
-import { deal, fold, oddsNeeded, raise, see, sitDown, stakes, strength } from '../src/sim/scenes/poker';
+import { CHIPS, MOGULS, deal, fold, oddsNeeded, raise, see, sitDown, stakes, startPoker, strength } from '../src/sim/scenes/poker';
 import { canPitch } from '../src/sim/scenes/pitch';
 import { hasPartner, soldShare, MOST_SOLD } from '../src/sim/partners';
 import { netWorth } from '../src/sim/books';
-import { hire, hireManager, openShop, shopAt } from '../src/sim/actions';
+import { hire, hireManager, openShop, repay, shopAt, takeLoan } from '../src/sim/actions';
+import { trade } from '../src/sim/market';
+import type { ManagerId } from '../src/sim/types';
 import { random } from '../src/sim/rng';
 import { LEVELS, goalMet, isOpen } from '../src/content/levels';
 import { onTheWire } from '../src/sim/wire';
@@ -23,6 +25,12 @@ describe('the books', () => {
     const run = () => { const s = newGame(7, 0); for (let m = 0; m < 30; m++) audited(s, sensible); return JSON.stringify(s); };
     expect(run()).toBe(run());
   });
+  it('tell every loan apart, so paying one off never touches another', () => {
+    const s = newGame(1, 0);
+    for (let m = 0; m < 14; m++) audited(s, sensible);
+    audited(s, (x) => takeLoan(x, 1000));
+    audited(s, (x) => { const old = x.loans.find((l) => l.id.startsWith('bank'))!; takeLoan(x, 1000); repay(x, old.id, old.balance); takeLoan(x, 1000); expect(new Set(x.loans.map((l) => l.id)).size).toBe(x.loans.length); });
+  });
 });
 
 describe('balance', () => {
@@ -35,6 +43,17 @@ describe('balance', () => {
       expect(mid(good, (x) => x.worth)).toBeGreaterThan(mid(lazy, (x) => x.worth));
     }
   }, 20000);
+  it('lets five managed shops keep their income, however often Chip comes back', () => {
+    const bosses: ManagerId[] = ['priya', 'gus', 'dale', 'brenda'], years = [0, 0, 0, 0, 0];
+    for (let seed = 1; seed <= 4; seed++) {
+      const s = newGame(seed, 0); s.level = LEVELS.length + 1; s.cash = 400000;
+      audited(s, (x) => { (['station', 'plaza', 'stadium', 'diner'] as const).forEach((site, i) => { x.moves = 2; openShop(x, site); hireManager(x, site, bosses[i]!); }); for (const shop of x.shops) Object.assign(shop, { kitchen: 5, looks: 4, supplier: 'butcher' }); });
+      const best = (x: State): void => { const c = x.shops[0]!, at = (p: number): number => trade(x, c, [], p).profit; for (let p = 2.5; p < 12; p += 0.25) if (at(p) > at(c.price)) c.price = p; };
+      for (let m = 0; m < 60; m++) { audited(s, best); years[Math.floor(m / 12)]! += s.history.at(-1)!.profit; expect(Math.max(...Object.values(s.rival.reach))).toBeLessThanOrEqual(1); }
+    }
+    console.log('five managed shops, profit a month by year:', years.map((x) => Math.round(x / 48)).join(' '));
+    expect(years[4]).toBeGreaterThan(years[0]! / 2);
+  });
 });
 
 describe('the four scenes', () => {
@@ -53,6 +72,13 @@ describe('the four scenes', () => {
     console.log('poker, chips a night of 12: reading tells', good.toFixed(1), 'always raising', wild.toFixed(1));
     expect(good).toBeGreaterThan(0.5); expect(good).toBeGreaterThan(wild);
   }, 20000);
+  it('has a table limit, and only seats Chip while he is in town', () => {
+    const s = established(1), met = (): Set<string> => new Set(Array.from({ length: 80 }, () => startPoker(s).who));
+    s.cash = 1e9; expect(Math.max(...stakes(s).map((x) => x.chip * CHIPS))).toBeLessThanOrEqual(21000);
+    s.rival.reach.corner = 0; expect(met()).not.toContain('chip');
+    s.rival.reach.corner = 0.55; expect(met()).toContain('chip');
+    for (const price of [5, 9]) { s.rival.price = price; MOGULS.chip.repay(s); expect(s.rival.price).toBeGreaterThan(price); }
+  });
   it('never sells more than 49% of the company', () => { for (let seed = 1; seed <= 60; seed++) { const s = established(seed); for (let y = 0; y < 5; y++) { s.month += 12; if (canPitch(s)) { startScene(s, 'pitch'); playScene(s); } } expect(soldShare(s)).toBeLessThanOrEqual(MOST_SOLD); if (soldShare(s) > 0) expect(s.partners.every((p) => hasPartner(s, p.who))).toBe(true); } });
   it('can be escaped or lost when the truck comes', () => { let saved = 0; for (let seed = 1; seed <= 200; seed++) { const s = established(seed); s.cash = -900 - seed * 20; startScene(s, 'repo'); playScene(s); expect(s.cash).toBeGreaterThanOrEqual(0); saved += s.memories['repo-saved'] === s.month ? 1 : 0; } console.log('escaped the truck, choosing at random:', saved, 'of 200'); expect(saved).toBeGreaterThan(60); expect(saved).toBeLessThan(195); });
 });

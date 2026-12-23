@@ -57,7 +57,7 @@ export const LEVELS: Level[] = [
     opens: { id: 'poker', name: 'Poker night', pic: 'cards', what: 'The people who run this city play cards on Thursdays, and do their real business between hands. Morty\'s old chair is free.', how: 'Beat someone and they **owe you a favor**. You can only lose what you sit down with. Find it in the **Office**.' } },
   { text: 'Make $10,000 profit in a month', hint: 'Three shops earning well, or two earning very well.', need: 10000, now: profit, show: 'money',
     opens: { id: 'rival', name: 'A rival', pic: 'chip', what: 'Chip Worthington. His father took four shops from Morty, and he has just noticed you.', how: 'He copies whatever you do best. Tap his stand in the city to see what he charges.' } },
-  { text: 'Outsell Chip 3 months in a row', hint: 'Beat him on price or on quality. Being best at both is hard to copy.', need: 3, now: (s) => (s.rival.defeats > 0 ? 3 : s.rival.losingStreak), show: 'count',
+  { text: 'Outsell Chip 3 months in a row', hint: 'A month counts when you sell more than 8 for every 5 of his. Beat him on price or on quality.', need: 3, now: (s) => (s.rival.defeats > 0 ? 3 : s.rival.losingStreak), show: 'count',
     opens: { id: 'stadium', name: 'Stadium Stand', pic: 'key', what: 'The fourth of Morty\'s five. Roaring in season, a concrete desert out of it.', how: 'Its rent is due in the empty months too.' } },
   { text: 'Be worth $150,000', hint: 'Profit that goes back in earns its own profit.', need: 150000, now: worth, show: 'money',
     opens: { id: 'diner', name: 'Morty\'s Diner', pic: 'key', what: 'The last of Morty\'s five. A real door, real chairs, and his name still over it.', how: 'It\'s the biggest shop in the city, and the biggest rent.' } },

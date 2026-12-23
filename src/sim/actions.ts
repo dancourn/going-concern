@@ -201,8 +201,7 @@ export function takeLoan(s: State, amount: number): void {
   const offer = bankOffer(s);
   if (amount > offer.limit) throw new Error(`Bank limit is $${offer.limit}`);
   useMove(s);
-  const n = s.loans.filter((l) => l.id.startsWith('bank')).length + 1;
-  addLoan(s, { id: `bank-${s.month}-${n}`, label: 'Bank loan', balance: amount, rate: offer.rate, payment: paymentFor(amount, offer.rate, 24) }, "Borrowed money isn't profit. You got cash and an equal debt, so your net worth didn't change.");
+  addLoan(s, { id: `bank-${s.month}-${s.moves}`, label: 'Bank loan', balance: amount, rate: offer.rate, payment: paymentFor(amount, offer.rate, 24) }, "Borrowed money isn't profit. You got cash and an equal debt, so your net worth didn't change.");
   remember(s, 'took-loan');
 }
 

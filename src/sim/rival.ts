@@ -9,11 +9,11 @@ const MIN_PRICE = 3.75;
 /** Every strength costs him another: cheap means worse, better means dearer, loud isn't free. */
 const LESSONS: Record<RivalLesson, { apply: (s: State) => void; news: [string, string] }> = {
   price: {
-    apply: (s) => { s.rival.price = Math.max(MIN_PRICE, s.rival.price - 0.6); s.rival.quality = Math.max(35, s.rival.quality - 7); },
+    apply: (s) => { s.rival.price = Math.max(MIN_PRICE, s.rival.price - 0.6); s.rival.quality = Math.max(35, s.rival.quality - 10); },
     news: ['FRÄNK finds cheaper sausage, slashes prices', 'Chip Worthington, undercut by a cart, "will not be undercut by a cart".'],
   },
   quality: {
-    apply: (s) => { s.rival.quality = Math.min(92, s.rival.quality + 9); s.rival.price += 0.5; },
+    apply: (s) => { s.rival.quality = Math.min(92, s.rival.quality + 7); s.rival.price += 0.8; },
     news: ['FRÄNK poaches chef from restaurant with tablecloths', 'Worthington has been "tasting the competition". He finished it.'],
   },
   buzz: {
@@ -46,17 +46,17 @@ export function rivalMove(s: State): RivalNews {
   if (r.returnsOn !== null) {
     if (s.month < r.returnsOn) return null;
     r.returnsOn = null;
-    r.reach.corner = 0.6 + r.defeats * 0.15;
-    r.price = 4.9;
-    r.quality = Math.min(92, r.quality + 5);
-    return ['HE\'S BACK: FRÄNK reopens, cheaper and better', `Worthington kept a list of everything the cart did right. He has laminated it.`];
+    r.reach.corner = Math.min(1, 0.6 + r.defeats * 0.15);
+    r.price = 5.2;
+    r.quality = Math.min(76, r.quality + 5);
+    return ['HE\'S BACK: FRÄNK reopens on the Corner', `Worthington kept a list of everything the cart did right. He has laminated it.`];
   }
   if (openSites(s).length === 0) return null;
   if (r.losingStreak >= 5) {
     r.defeats += 1;
     r.grudge += 1;
     r.losingStreak = 0;
-    r.returnsOn = s.month + 4;
+    r.returnsOn = s.month + 4 + 2 * r.defeats;
     for (const site of openSites(s)) r.reach[site] = 0;
     return ['FRÄNK shutters stands after five bad months', 'Worthington seen carrying his own sign to a car. "This isn\'t over," he told the sign.'];
   }
@@ -64,7 +64,7 @@ export function rivalMove(s: State): RivalNews {
     const targets = s.shops.map((x) => x.site).filter((x) => r.reach[x] === 0);
     if (targets.length > 0) {
       const site = pick(s, targets);
-      r.reach[site] = 0.45 + r.grudge * 0.1;
+      r.reach[site] = Math.min(1, 0.45 + r.grudge * 0.1);
       return ['FRÄNK follows cart across town', 'Worthington denies "copying", asks reporter where the cart is going next.'];
     }
   }

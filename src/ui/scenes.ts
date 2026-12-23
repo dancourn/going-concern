@@ -19,7 +19,7 @@ const figures = (...xs: [string, string, string?][]): string => `<div class="sta
 const because = (title: string, text: string): string => `<p class="because"><b>${title}</b>${rich(text)}</p>`;
 
 // ---- tax season ----
-export function taxView(t: TaxScene): string {
+export function taxView(s: State, t: TaxScene): string {
   const who = plate(CAST.quill.name, CAST.quill.role), i = t.claims.length, r = t.pile[i];
   if (t.result) {
     const x = t.result;
@@ -27,7 +27,7 @@ export function taxView(t: TaxScene): string {
     return bubble(`${who}<h2>${x.fine > 0 ? 'He has questions' : 'Stamped and filed'}</h2><p class="speech">${rich(line)}</p>${figures(['Tax', money(x.bill)], ['Receipts saved you', money(x.saved), 'up'], x.fine > 0 ? ['Penalty', money(x.fine), 'down'] : ['Left unclaimed', money(x.missed)])}${x.plan > 0 ? `<p class="note">You were ${money(x.plan)} short, so it's now a payment plan at 8% a year. Setting aside a fifth of your profit avoids that.</p>` : ''}${button('leave', 'See him out')}`);
   }
   if (!r) throw new Error('No receipt to show');
-  return bubble(`${who}${i === 0 ? because("Why he's here", "It's April. Everyone who made a profit since last April gets a visit from the city.") : ''}<p class="speech">${i === 0 ? rich('"Good afternoon. A fifth of your profit is ours. Show me what you spent on the *business*, and we tax less of it."') : ['"Mm."', '"Interesting."', '"I see."', '"Do go on."', '"Take your time. I have all of it."'][i - 1]}</p>
+  return bubble(`${who}${i === 0 ? because("Why he's here", s.memories['tax'] === undefined ? "You've started making real money, so the city wants its share. After today, he only comes in **April**." : "It's April. Everyone who made a profit since last April gets a visit from the city.") : ''}<p class="speech">${i === 0 ? rich('"Good afternoon. A fifth of your profit is ours. Show me what you spent on the *business*, and we tax less of it."') : ['"Mm."', '"Interesting."', '"I see."', '"Do go on."', '"Take your time. I have all of it."'][i - 1]}</p>
 <div class="shoebox"><div class="slip" data-key="slip${i}"><small>Receipt ${i + 1} of ${t.pile.length}</small><b>${r.what}</b><span class="num">${money(r.amount)}</span></div></div>
 <div class="bill"><span>Your profit <b>${money(t.profit)}</b></span><span>Tax so far <b class="num" data-key="bill">${money(billSoFar(t))}</b></span></div>
 <div class="three">${button('claim:0', 'Personal', 'Leave it out', 'alt')}${button('claim:0.5', 'Half', `Saves ${money(r.amount * 0.1)}`, 'alt')}${button('claim:1', 'Business', `Saves ${money(r.amount * 0.2)}`)}</div>`, 'tax');

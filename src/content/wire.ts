@@ -49,7 +49,7 @@ export const WIRE: Record<string, Line[]> = {
   ],
   // Manipulation, and getting caught
   'inflated-numbers': [
-    () => 'HOT DOG BOSS DOUBLES PROFIT ON LIVE TV BY SAYING IT TWICE. AUDIENCE DOES THE MATH',
+    () => 'HOT DOG BOSS GETS CREATIVE WITH PROFIT ON LIVE TV. AUDIENCE DOES THE MATH',
     () => '"THOSE WERE VIBES, NOT FIGURES," SAYS CART OWNER AFTER DEEP END FACT-CHECK',
     () => 'ACCOUNTANT SEEN LEAVING STUDIO WITH A COAT OVER HER HEAD',
   ],

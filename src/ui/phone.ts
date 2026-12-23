@@ -24,7 +24,7 @@ const APPS: Joke[] = [
   { pic: 'bank', name: 'Reluctant', says: ['We noticed you opened the app. Is everything all right?', 'Your balance is private, even from you. Please call us.'] },
   { pic: 'paper', name: 'Daily Grind', says: ['LOCAL PERSON LOOKS AT PHONE. Experts: "Common."', 'You have read your 1 free headline this month.'] },
   { pic: 'eye', name: 'Synrgy', says: ['Zane went live: "Why I fired my chair."', 'Zane endorsed you for: Breathing.'] },
-  { pic: 'key', name: 'Lettr', says: ['Lorraine raised your rent to celebrate your birthday.', 'A cupboard near you is now a "studio".'] },
+  { pic: 'key', name: 'Lettr', says: ['Lorraine raised your rent to celebrate your birthday.', 'A closet near you is now a "studio".'] },
   { pic: 'butcher', name: 'Sal', says: ['Sal sent a photo of a pig. His name is Dennis.', 'Sal sent another photo. It is still Dennis.'] },
   { pic: 'lock', name: 'Willpower', says: ['Day 1 of not checking HotDogCoin. Again.'] },
 ];

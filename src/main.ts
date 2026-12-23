@@ -25,7 +25,7 @@ import { unpackPeople } from './render/figures';
 import type { Menu } from './content/guide';
 import { buzz, saveSettings, settings } from './settings';
 import { store } from './store';
-import { brief, money, signed } from './ui/format';
+import { brief, signed } from './ui/format';
 import { openSave } from './sim/save';
 import { payday, type Payday } from './sim/payday';
 
@@ -240,8 +240,8 @@ class Game {
       case 'workhere': return this.did('stamp', () => act.workAt(s, here()));
       case 'manager': return this.did('open', () => act.hireManager(s, here(), arg as ManagerId), 'jackpot', 'confetti');
       case 'dismiss': return this.did('bad', () => act.dismissManager(s, here()));
-      case 'openshop': act.openShop(s, here()); this.sheet = null; return this.did('open', () => {});
-      case 'closeshop': act.closeShop(s, here()); this.sheet = null; this.city.home(s); return this.did('bad', () => {});
+      case 'openshop': this.sheet = null; return this.did('open', () => act.openShop(s, here()));
+      case 'closeshop': this.sheet = null; this.city.home(s); return this.did('bad', () => act.closeShop(s, here()));
       case 'borrow': this.did('coin', () => act.takeLoan(s, this.draft.borrow)); return this.seal('Approved');
       case 'repay': return this.did('stamp', () => act.repay(s, arg, Number(args[1])));
       case 'buyback': return this.did('stamp', () => act.buyBack(s, arg as CharacterId), 'sparks', 'confetti');
@@ -295,7 +295,7 @@ class Game {
 
   // ---- moving between scenes ----
   private toTitle(): void {
-    this.atTitle = true; this.sheet = null; this.cards = [];
+    this.atTitle = true; this.sheet = null; this.cards = []; this.reached = false;
     this.city.leave(this.s); this.city.morning();
     this.city.lay(this.saved);
     this.city.sync(this.s, false); this.city.hidePins();
@@ -502,7 +502,7 @@ class Game {
     if (s.phase === 'report') return view.reportSheet(s, this.draft);
     if (s.phase === 'event') return view.eventCard(s);
     switch (s.scene?.kind) {
-      case 'tax': return scene.taxView(s.scene);
+      case 'tax': return scene.taxView(s, s.scene);
       case 'poker': return scene.pokerView(s, s.scene);
       case 'pitch': return scene.pitchView(s, s.scene);
       case 'repo': return scene.repoView(s, s.scene);
@@ -571,7 +571,7 @@ class Game {
       if (this.counted.has(el)) continue;
       this.counted.add(el);
       if (settings.calm) continue;
-      const to = Number(el.dataset['count']), show = 'plus' in el.dataset ? signed : money, start = performance.now() + 200;
+      const to = Number(el.dataset['count']), show = 'plus' in el.dataset ? signed : brief, start = performance.now() + 200;
       const step = (now: number): void => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (now - start) / 700)); el.textContent = show(to * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
@@ -587,7 +587,7 @@ const phone = framed ? new Phone() : null;
 await phone?.launched();
 await squeeze(0.2, 'Finding the good napkins');
 await Promise.all(['20px "Bagel Fat One"', '20px "Alfa Slab One"', '600 16px "Instrument Sans Variable"'].map((f) => document.fonts.load(f)));
-await squeeze(0.35, 'Waking up the neighbours');
+await squeeze(0.35, 'Waking up the neighbors');
 await unpackPeople();
 await squeeze(0.5, 'Paving the streets');
 const city = new Stage($('city'), $('pins'));
