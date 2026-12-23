@@ -15,7 +15,7 @@ export const QUEUE: Record<SiteId, [x: number, z: number, dx: number, dz: number
   corner: [1.9, 0.6, 0, -1], station: [1.9, 0.6, 0, -1], stadium: [1.9, 0.6, 0, -1], plaza: [2.6, -0.6, 0.25, -1], diner: [2.6, -0.6, 0.25, -1],
   boardwalk: [1.9, 0.6, 0, -1], sands: [2.6, -0.6, 0.25, -1], port: [-2.4, 1.2, -1, 0], hotel: [2.6, -0.6, 0.1, -1], pier: [2.6, -0.6, 0.1, -1],
 };
-/** Chip has never left Lowside. */
+/** FRÄNK only has shops in Lowside. */
 export type RivalSite = 'corner' | 'station' | 'diner' | 'plaza' | 'stadium';
 export const RIVAL_SPOT: Record<RivalSite, { x: number; z: number; face: number }> = {
   corner: { x: -4.2, z: 8.2, face: 0.25 }, station: { x: 8.4, z: -34.5, face: 1.3 }, diner: { x: 24.6, z: 8, face: 0.25 }, plaza: { x: -33.5, z: 8.2, face: 0.25 }, stadium: { x: -20.9, z: -38.6, face: 1.3 },

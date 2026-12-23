@@ -27,6 +27,32 @@ export const WIRE: Record<string, Line[]> = {
     (a) => `${place(a)} SHUTS. MANAGEMENT CALLS IT "STRATEGIC," PIGEONS CALL IT A TRAGEDY`,
     (a) => `"WE'RE NOT RETREATING, WE'RE EXPANDING BACKWARDS," SAYS HOT DOG BOSS AS ${place(a)} CLOSES`,
   ],
+  // The other city
+  sailed: [
+    (a) => `HOT DOG BOSS SEEN BOARDING SHIP TO ${a} WITH ONE SUITCASE AND ONE SPATULA`,
+    (a) => `CART OWNER SAILS FOR ${a}. DEPUTY ALREADY SITTING IN THE CHAIR`,
+    (a) => `${a} "NOT READY," SAYS ${a}`,
+  ],
+  'shut-for-winter': [
+    (a) => `${place(a)} CLOSES FOR THE SEASON. GULLS DEMAND TO SPEAK TO SOMEONE`,
+    (a) => `SHUTTERS DOWN AT ${place(a)}. OWNER CALLS IT "SLEEPING, NOT DYING"`,
+    () => 'HALF THE RENT, NONE OF THE CUSTOMERS: LOCAL CLOSURE "MAKES HORRIBLE SENSE"',
+  ],
+  'read-it-all': [
+    () => 'TENANT READS ENTIRE LEASE. LANDLORD "NEEDS A MOMENT"',
+    () => 'WORTHINGTON SEEN FINISHING LUNCH ALONE. FIVE CLAUSES FOUND UNDER THE TABLE',
+  ],
+  'like-morty': [
+    () => 'PIER LEASE SIGNED IN RECORD TIME. "JUST LIKE HIS UNCLE," SAYS DELIGHTED LANDLORD',
+    () => 'WORTHINGTON HOLDINGS UPGRADES OWN SMILE TO "BUY"',
+  ],
+  'sterling-left': [
+    () => 'TALKS OVER OLD PIER COLLAPSE. SO DID A SMALL PART OF THE PIER',
+    () => 'LANDLORD LEAVES LUNCH EARLY. SHRIMP COUNT UNCONFIRMED',
+  ],
+  'pier-fund': [
+    () => 'ONE BULB LIT ON OLD PIER. TOWN CALLS IT "THE SHOW OF THE YEAR"',
+  ],
   // Mergers and money
   'opened-shop': [
     (a) => `HOT DOG EMPIRE REACHES ${place(a)}. ANALYSTS UPGRADE LUNCH TO "BUY"`,

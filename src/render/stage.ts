@@ -229,12 +229,12 @@ export class Stage {
   async voyage(s: State, from: CityId): Promise<void> {
     this.clearPins(); this.moveId++; this.drifting = false; await dress(s.outfit);
     if (this.crossing) { this.world.remove(this.crossing.root); this.crossing.dispose(); }
-    const trip = (this.crossing = new Voyage({ from, to: s.city, outfit: s.outfit, style: FLEET[s.outfit] }, this.sea)); this.world.add(trip.root); this.travelling = true;
+    const trip = (this.crossing = new Voyage({ from, to: s.city, outfit: s.outfit, style: FLEET[s.outfit] }, this.sea)); this.world.add(trip.root); this.travelling = true; this.rushing = 1; await this.prepare(this.world);
     await trip.sail({
       look: (shot) => { this.shot = { ...shot, at: shot.at.clone() }; this.stir = 0.3; }, now: () => this.shot, rest: () => this.wide(), swap: () => this.raise(s), tween: (seconds, step) => this.tween(seconds, step),
       hour: (h) => { this.hour = h; }, haze: (k) => { this.haze = k; }, shade: (spot) => { if (spot) this.sky.frame(spot.x, spot.z, spot.radius); else this.settle(); }, cue: (sound) => this.onCue(sound),
     });
-    this.travelling = false; this.pinSites(s);
+    this.travelling = false; this.rushing = 0; this.pinSites(s);
   }
   /** Where a shop is on the screen, in pixels. */
   spot(site: SiteId): { x: number; y: number } { const p = SPOT[site], v = V(p.x, 3, p.z).project(this.cam); return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight }; }
@@ -333,7 +333,9 @@ export class Stage {
   endChase(): void { this.world.remove(this.truck.root); this.traffic.root.visible = true; this.hour = AFTERNOON; }
   morning(): void { this.hour = AFTERNOON; }
   /** Finishes whatever is playing right now. */
-  hurry(): void { for (const t of this.tweens) t.t = t.dur; }
+  hurry(): void { if (this.rushing) this.rushing = 5; else for (const t of this.tweens) t.t = t.dur; }
+  /** How fast the crossing plays, and 0 when you aren't on it. Skipping would look like a cut, so a tap makes it hurry instead. */
+  private rushing = 0;
   celebrate(site: SiteId, kind: Burst): void { const p = SPOT[site]; this.burst(V(p.x, 3, p.z), kind, { coins: 10, jackpot: 60, dust: 30, sparks: 40 }[kind]); }
   jolt(): void { if (!this.calm) this.shake = 0.6; }
 
@@ -376,7 +378,7 @@ export class Stage {
   // ---- every frame ----
   private tick(dt: number): void {
     this.time += dt; this.pace(dt);
-    const step = Math.min(dt, 0.05); for (const t of [...this.tweens]) { t.t += step; const k = Math.min(1, t.t / t.dur); t.step(k); if (k === 1) { this.tweens.splice(this.tweens.indexOf(t), 1); t.done(); } }
+    const step = Math.min(dt, 0.05) * Math.max(1, this.rushing); for (const t of [...this.tweens]) { t.t += step; const k = Math.min(1, t.t / t.dur); t.step(k); if (k === 1) { this.tweens.splice(this.tweens.indexOf(t), 1); t.done(); } }
     const ease = 1 - Math.exp(-dt * 3.2); this.vision += (this.visionGoal - this.vision) * ease; this.gloom += (this.gloomGoal - this.gloom) * ease * 0.5; this.wet += ((this.gloomGoal === 1 ? 1 : 0) - this.wet) * ease * 0.5; this.shake *= Math.exp(-dt * 5); this.flash *= Math.exp(-dt * 6);
     const { w, h } = this, u = this.grade.uniforms; u['time']!.value = this.time % 10; u['flash']!.value = this.flash;
     let lift: number;

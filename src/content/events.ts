@@ -25,11 +25,11 @@ export interface GameEvent {
   choices: Choice[];
 }
 
-const lean = (s: State, t: Trait, n = 1): void => { s.traits[t] += n; };
-const since = (s: State, key: string): number => (s.memories[key] === undefined ? -1 : s.month - s.memories[key]);
-const after = (key: string, months: number) => (s: State): boolean => since(s, key) >= months;
-const rep = (s: State, n: number): void => { for (const x of s.shops) x.reputation = clamp(x.reputation + n, 0, 100); };
-const buzz = (s: State, n: number): void => { for (const x of s.shops) x.buzz = Math.min(2.2, x.buzz + n); };
+export const lean = (s: State, t: Trait, n = 1): void => { s.traits[t] += n; };
+export const since = (s: State, key: string): number => (s.memories[key] === undefined ? -1 : s.month - s.memories[key]);
+export const after = (key: string, months: number) => (s: State): boolean => since(s, key) >= months;
+export const rep = (s: State, n: number): void => { for (const x of s.shops) x.reputation = clamp(x.reputation + n, 0, 100); };
+export const buzz = (s: State, n: number): void => { for (const x of s.shops) x.buzz = Math.min(2.2, x.buzz + n); };
 const rivalOpen = (s: State): boolean => s.rival.reach.corner > 0;
 const staffed = (s: State): boolean => s.shops.some((x) => x.staff > 0);
 /** The shops you run yourself. Managers decide on prices and crew at the others. */
