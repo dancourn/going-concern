@@ -22,8 +22,9 @@ import { HOME, StageSet, type SetId } from './sets';
 import { MarketWeather } from './weather';
 import { TowTruck } from './truck';
 import { Sky, type Light } from './sky';
-import { EmptyLot, PlayerStall, QUEUE, RivalStall, SPOT, Stall, type RivalSite } from './stalls';
+import { EmptyLot, FORM, PlayerStall, QUEUE, RivalStall, SPOT, Stall, type RivalSite } from './stalls';
 import { Crowd, PITCH, Traffic, atOnce, type CityModel } from './city';
+import { BeachStall } from './beachstalls';
 import { PLACES, blockAt, type Place } from './places';
 import { Sea } from './sea';
 import { Voyage, type Helm, type Shot, type Style } from './voyage';
@@ -249,21 +250,21 @@ export class Stage {
     const paint = s.memories['rebranded'] !== undefined;
     for (const site of sitesIn(s.city)) {
       if (!siteOpen(s, site)) { const old = this.shops.get(site); if (old) { this.clear(old.view); this.shops.delete(site); } continue; }
-      const shop = s.shops.find((x) => x.site === site), key = shop ? `${shop.kitchen} ${shop.looks} ${shop.staff} ${shop.supplier} ${s.insured} ${paint}` : 'empty', old = this.shops.get(site);
-      if (old?.key !== key) { if (old) this.clear(old.view); const view = shop ? new PlayerStall(shop, paint, s.insured) : new EmptyLot(site); view.root.userData = { tap: { kind: 'site', site } }; this.world.add(view.root); this.shops.set(site, { key, view }); if (celebrate && old && shop) this.arrive(view.root, old.key === 'empty', site); }
+      const shop = s.shops.find((x) => x.site === site), key = shop ? `${shop.kitchen} ${shop.looks} ${shop.staff} ${shop.supplier} ${shop.shut} ${s.insured} ${paint}` : 'empty', old = this.shops.get(site);
+      if (old?.key !== key) { if (old) this.clear(old.view); const view = shop ? new (s.city === 'costa' ? BeachStall : PlayerStall)(shop, paint, s.insured) : new EmptyLot(site); view.root.userData = { tap: { kind: 'site', site } }; this.world.add(view.root); this.shops.set(site, { key, view }); if (celebrate && old && shop) this.arrive(view.root, old.key === 'empty', site); }
       const open = s.rival.reach[site] > 0, rival = this.rivals.get(site);
       if (open && !rival) { const v = new RivalStall(site as RivalSite); v.root.userData = { tap: { kind: 'rival' } }; this.world.add(v.root); this.rivals.set(site, v); if (celebrate) this.arrive(v.root, true, null); }
       if (!open && rival) { this.rivals.delete(site); void this.tween(1.1, (k) => { rival.root.rotation.z = k * k * 0.5; rival.root.position.y = 0.2 - k * k * 4.6; }).then(() => { this.clear(rival); }); }
     }
-    const key = JSON.stringify(s.shops.map((x) => [x.site, x.last?.sold, x.last?.turnedAway, x.price]));
+    const key = JSON.stringify(s.shops.map((x) => [x.site, x.shut, x.last?.sold, x.last?.turnedAway, x.price]));
     if (key !== this.queueSync) { this.queueSync = key; this.crowd.setQueues(s.shops.map((x) => this.queueOf(s, x))); }
-    this.crowd.setRushers(s.shops.map((x) => ({ x: SPOT[x.site].x, z: SPOT[x.site].z, n: Math.min(22, Math.round((x.buzz - 1) * 26) + (s.market.mood === 'boom' ? 8 : 0)) })).filter((x) => x.n > 0));
+    this.crowd.setRushers(s.shops.map((x) => ({ x: SPOT[x.site].x, z: SPOT[x.site].z, n: x.shut !== null ? 0 : Math.min(22, Math.round((x.buzz - 1) * 26) + (s.market.mood === 'boom' ? 8 : 0)) })).filter((x) => x.n > 0));
     this.drawFlows(s); this.pinSites(s); this.stir = Math.max(this.stir, celebrate ? 1.6 : 0.2);
   }
   /** The beach fills up or empties out. The cruise ship needs a while to leave, and its shadow with it. */
   private fill(busy: number): void { if (busy === this.busy) return; this.stir = Math.max(this.stir, busy > DOCKED !== this.busy > DOCKED ? 8 : 2.5); this.busy = busy; this.city.season(busy); }
   private queueOf(s: State, shop: Shop): { x: number; z: number; dx: number; dz: number; n: number } {
-    const m = shop.last ?? trade(s, shop, []), p = SPOT[shop.site], n = Math.min(12, 1 + Math.round(m.sold / 420) + Math.round((m.turnedAway / Math.max(1, m.capacity)) * 6));
+    const m = shop.last ?? trade(s, shop, []), p = SPOT[shop.site], n = shop.shut !== null ? 0 : Math.min(12, 1 + Math.round(m.sold / 420) + Math.round((m.turnedAway / Math.max(1, m.capacity)) * 6));
     const [x, z, dx, dz] = QUEUE[shop.site]; return { x: p.x + x, z: p.z + z, dx, dz, n };
   }
 
@@ -308,7 +309,7 @@ export class Stage {
   get inside(): boolean { return this.set !== null; }
 
   /** Swoops down to the pavement in front of a shop. */
-  focus(site: SiteId): void { const p = SPOT[site], big = this.place.big.includes(site); this.clearPins(); this.move({ at: V(p.x, big ? 2.6 : 1.9, p.z), turn: Math.PI / 4 + 0.16, pitch: 0.17, dist: big ? 27 : 19, fov: 36, lift: 0.265 }, 1.25); }
+  focus(site: SiteId): void { const p = SPOT[site], [y, dist, fov] = FORM[site].look; this.clearPins(); this.move({ at: V(p.x, y, p.z), turn: Math.PI / 4 + 0.16, pitch: 0.17, dist, fov, lift: 0.265 }, 1.25); }
   home(s: State): void { this.move(this.wide(), 1.2); this.pinSites(s); }
   /** The slow drift behind the start screen. */
   opening(): void { this.shot = { ...this.wide(), turn: 0.35, pitch: 0.58, dist: this.wide().dist * 0.96, lift: -0.05 }; this.drifting = true; }

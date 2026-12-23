@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { SITES } from '../content/sites';
 import type { Shop, SiteId } from '../sim/types';
+import { fullMonth } from '../ui/format';
 import { canvas, lettering, texture, wood } from './textures';
 
 /** Every shop stands on the front corner of its own block, where the camera can see it. */
@@ -52,20 +54,38 @@ export class Stall {
   setLamps(on: number): void { for (const m of this.glowing) m.emissiveIntensity = (0.25 + on * 0.95) * (m.userData['power'] as number); }
 }
 
-const stripes = (a: string, b: string, n: number): THREE.CanvasTexture => texture(canvas(512, 256, (c, w, h) => { for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? b : a; c.fillRect((i * w) / n, 0, w / n + 1, h); } const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,.2)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,20,10,.28)'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 1600; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }), true);
+export const stripes = (a: string, b: string, n: number): THREE.CanvasTexture => texture(canvas(512, 256, (c, w, h) => { for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? b : a; c.fillRect((i * w) / n, 0, w / n + 1, h); } const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,.2)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,20,10,.28)'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 1600; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }), true);
+
+/** How big each shop is: its scale, how far out the racks and the crew stand, its roof, how wide the string lights hang and how far in front, the opening a shutter has to cover (width, height, middle, front), and how the camera frames it (height, distance, lens). */
+interface Form { look: [y: number, dist: number, fov: number]; scale: number; side: number; back: number; tall: number; wide: number; front: number; open: [w: number, h: number, y: number, z: number] }
+const KIOSK: Form = { look: [1.9, 19, 36], scale: SIZE, side: 2, back: -0.45, tall: 3.2, wide: 1.9, front: 1.5, open: [2.5, 1.1, 1.55, 0.8] };
+export const FORM: Record<SiteId, Form> = {
+  corner: { ...KIOSK, side: 1.75, tall: 2.5, wide: 1.6 }, station: KIOSK, stadium: KIOSK, plaza: { ...KIOSK, scale: 1.15, side: 3, tall: 3, wide: 2.6 }, diner: { ...KIOSK, look: [2.6, 27, 36], scale: 1.15, side: 5.7, back: -1, tall: 3.6, wide: 5.4, front: 3 },
+  boardwalk: { ...KIOSK, look: [2.7, 19, 46], side: 2.3, tall: 3.9, wide: 2.2, front: 1.9, open: [2.8, 1.35, 1.75, 0.86] }, sands: { ...KIOSK, look: [2.9, 23, 40], side: 2.75, tall: 4.2, wide: 2.5, front: 2.1, open: [2.84, 1.1, 1.85, 0.8] }, port: { ...KIOSK, look: [3.1, 18.5, 48], side: 2.75, tall: 3.45, wide: 2.5, front: 1.8, open: [2.55, 1.15, 1.62, 0.98] },
+  hotel: { ...KIOSK, look: [3.4, 18.5, 52], side: 2.75, tall: 4.9, wide: 2.5, front: 2.3, open: [2.3, 1.4, 1.9, 1.62] }, pier: { ...KIOSK, look: [5.2, 36, 42], scale: 1.6, side: 3.1, tall: 6.9, wide: 2.9, front: 2.9, open: [2.5, 1.55, 2.1, 1.76] },
+};
 
 export class PlayerStall extends Stall {
   constructor(shop: Shop, rebranded: boolean, insured: boolean) {
     super();
-    const spot = SPOT[shop.site]; this.root.position.set(spot.x, 0.2, spot.z); this.root.rotation.y = spot.face; this.root.scale.setScalar(shop.site === 'diner' || shop.site === 'plaza' ? 1.15 : SIZE);
+    const spot = SPOT[shop.site]; this.root.position.set(spot.x, 0.2, spot.z); this.root.rotation.y = spot.face; this.root.scale.setScalar(FORM[shop.site].scale);
     const hue = rebranded ? 0x1a9a86 : 0xe0412c, paint = rebranded ? '#1a9a86' : '#e0412c';
+    this.body(shop, hue, paint, rebranded); this.dress(shop); this.invest(shop, insured); if (shop.shut !== null) this.shutter(shop.site, shop.shut); this.fuse();
+  }
+  /** Asleep until its month comes round: a shutter over the counter, and a board that says when. */
+  private shutter(site: SiteId, until: number): void {
+    const [w, h, y, z] = FORM[site].open, slats = std({ color: 0x9aa6b4, roughness: 0.5, metalness: 0.4 }), n = Math.round(h / 0.16);
+    for (let i = 0; i < n; i++) this.add(new THREE.BoxGeometry(w, 0.125, 0.07), slats, 0, y - h / 2 + (i + 0.5) * (h / n), z);
+    this.add(new THREE.BoxGeometry(1.76, 0.72, 0.06), this.iron, 0, y, z + 0.08); this.sign('CLOSED UNTIL', 1.66, 0.28, '#ffd9a0', '#c7301c', 0, y + 0.17, z + 0.12, 1.2); this.sign(fullMonth(until).toUpperCase(), 1.66, 0.36, '#fff3dc', '#c7301c', 0, y - 0.15, z + 0.12, 1.2);
+    for (const m of this.glowing) m.userData['power'] *= 0.14;
+  }
+  protected body(shop: Shop, hue: number, paint: string, rebranded: boolean): void {
     if (shop.site === 'corner') this.cart(hue, paint, rebranded); else if (shop.site === 'plaza') this.truck(hue, paint); else if (shop.site === 'diner') this.diner(hue, paint); else this.kiosk(hue, paint, shop.site === 'station' ? 'Next dog: now' : 'Half-Time Dogs');
-    this.dress(shop); this.invest(shop, insured); this.fuse();
   }
   private readonly leds: THREE.MeshBasicMaterial[] = [0x4affa0, 0xffc040, 0x5ab4ff].map((c) => new THREE.MeshBasicMaterial({ color: c }));
   /** Everything you paid for, standing where people can see it. */
   private invest(shop: Shop, insured: boolean): void {
-    const side = { corner: 1.75, station: 2, plaza: 3, stadium: 2, diner: 5.7, boardwalk: 2, sands: 2, port: 2, hotel: 2, pier: 2 }[shop.site], back = shop.site === 'diner' ? -1 : -0.45, n = Math.min(4, shop.kitchen - 1);
+    const { side, back } = FORM[shop.site], n = Math.min(4, shop.kitchen - 1);
     // A faster kitchen runs on more computers than a hot dog should need.
     for (let i = 0; i < n; i++) {
       const g = new THREE.Group(); g.position.set(-side - i * 0.66, 0, back); this.root.add(g);
@@ -76,14 +96,14 @@ export class PlayerStall extends Stall {
     if (n > 0) { const pipe = this.add(new THREE.CylinderGeometry(0.05, 0.05, side + n * 0.6 - 0.6, 10), this.rubber, -(side + n * 0.6 - 0.6) / 2 - 0.4, 0.12, back + 0.1); pipe.rotation.z = Math.PI / 2; }
     // The crew, in paper hats.
     const red = std({ color: 0xe0321f, roughness: 0.7 }), white = std({ color: 0xfffaf0, roughness: 0.8 }), skin = [0xf0b890, 0x9a6040, 0xffd0ac, 0x6b4028].map((c) => std({ color: c, roughness: 0.55 }));
-    for (let i = 0; i < Math.min(4, shop.staff); i++) { const x = side - 0.1 + i * 0.55, z = back + (i % 2) * 0.5; this.add(new THREE.CapsuleGeometry(0.2, 0.62, 4, 12), red, x, 0.62, z); this.add(new THREE.BoxGeometry(0.28, 0.5, 0.06), white, x, 0.6, z + 0.19); this.add(new THREE.SphereGeometry(0.23, 18, 14), skin[i % 4]!, x, 1.32, z); this.add(new THREE.BoxGeometry(0.34, 0.14, 0.2), white, x, 1.55, z); }
+    for (let i = 0; i < (shop.shut === null ? Math.min(4, shop.staff) : 0); i++) { const x = side - 0.1 + i * 0.55, z = back + (i % 2) * 0.5; this.add(new THREE.CapsuleGeometry(0.2, 0.62, 4, 12), red, x, 0.62, z); this.add(new THREE.BoxGeometry(0.28, 0.5, 0.06), white, x, 0.6, z + 0.19); this.add(new THREE.SphereGeometry(0.23, 18, 14), skin[i % 4]!, x, 1.32, z); this.add(new THREE.BoxGeometry(0.34, 0.14, 0.2), white, x, 1.55, z); }
     // Good sausages arrive in crates that say so.
     if (shop.supplier !== 'standard') { const crate = std({ color: shop.supplier === 'butcher' ? 0xb9784a : 0x8a94a4, roughness: 0.9 }); for (const [x, y, r] of [[0, 0.22, 0], [0.56, 0.22, 0.2], [0.24, 0.64, -0.15]] as const) this.add(new THREE.BoxGeometry(0.5, 0.42, 0.42), crate, side + 0.1 + x, y, 0.75).rotation.y = r; }
     if (insured) { this.add(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 18), red, -side + 0.42, 0.26, 0.72); this.add(new THREE.CylinderGeometry(0.05, 0.08, 0.14, 12), this.iron, -side + 0.42, 0.57, 0.72); }
   }
   /** The racks hum, and their lights chatter. */
   hum(t: number): void { this.leds.forEach((m, i) => { m.color.setHex([0x4affa0, 0xffc040, 0x5ab4ff][i]!).multiplyScalar(1.3 + Math.sin(t * (3.1 + i * 1.7) + i) * 1.1); }); }
-  private sausages(x: number, y: number, z: number, n: number): void { const meat = std({ color: 0x7a2c18, roughness: 0.32 }); for (let i = 0; i < n; i++) { const s = this.add(new THREE.CapsuleGeometry(0.032, 0.2, 6, 12), meat, x + i * 0.085, y, z); s.rotation.x = Math.PI / 2; } }
+  protected sausages(x: number, y: number, z: number, n: number): void { const meat = std({ color: 0x7a2c18, roughness: 0.32 }); for (let i = 0; i < n; i++) { const s = this.add(new THREE.CapsuleGeometry(0.032, 0.2, 6, 12), meat, x + i * 0.085, y, z); s.rotation.x = Math.PI / 2; } }
   private umbrella(x: number, y: number, z: number, r: number, a: string): void {
     this.add(new THREE.CylinderGeometry(0.028, 0.028, y - 0.9, 12), this.steel, x, (y + 0.9) / 2, z);
     const cloth = std({ map: stripes(a, '#fff3dc', 16), roughness: 0.9, side: THREE.DoubleSide });
@@ -109,7 +129,7 @@ export class PlayerStall extends Stall {
     this.add(new THREE.BoxGeometry(w + 0.1, 0.06, d + 0.36), this.steel, 0, y0 + 1.03, 0.14); this.sausages(-w * 0.3, y0 + 1.1, d / 2 + 0.05, 8);
     for (let i = 0; i < 3; i++) this.add(new THREE.SphereGeometry(0.055, 12, 10), this.bulb, -w * 0.3 + i * w * 0.3, y0 + 1.94, 0.15).castShadow = false;
   }
-  private awning(w: number, y: number, z: number, a: string): void { const o = this.add(new THREE.BoxGeometry(w, 0.05, 1.1), std({ map: stripes(a, '#fff3dc', 14), roughness: 0.92 }), 0, y, z); o.rotation.x = 0.38; }
+  protected awning(w: number, y: number, z: number, a: string): void { const o = this.add(new THREE.BoxGeometry(w, 0.05, 1.1), std({ map: stripes(a, '#fff3dc', 14), roughness: 0.92 }), 0, y, z); o.rotation.x = 0.38; }
   private kiosk(hue: number, paint: string, name: string): void { this.counter(2.7, 2.7, 1.5, hue, 0); this.awning(2.9, 2.2, 1.2, paint); this.sign(name, 2.5, 0.5, '#f6e2b4', '#15110e', 0, 2.98, 0.76, 1.6); this.add(new THREE.BoxGeometry(2.6, 0.56, 0.1), this.iron, 0, 2.98, 0.69); }
   private truck(hue: number, paint: string): void {
     this.counter(4.6, 2.35, 2, hue, 0.5); this.awning(3.2, 2.72, 1.42, paint);
@@ -125,11 +145,11 @@ export class PlayerStall extends Stall {
     this.sign("Morty's", 5.4, 1.5, '#ffd9a0', null, -0.4, 4.1, 0.6, 3.4); void paint;
   }
   private dress(shop: Shop): void {
-    const tall = { corner: 2.5, station: 3.2, plaza: 3, stadium: 3.2, diner: 3.6, boardwalk: 3.2, sands: 3.2, port: 3.2, hotel: 3.2, pier: 3.2 }[shop.site], wide = { corner: 1.6, station: 1.9, plaza: 2.6, stadium: 1.9, diner: 5.4, boardwalk: 1.9, sands: 1.9, port: 1.9, hotel: 1.9, pier: 1.9 }[shop.site];
+    const { tall, wide, front } = FORM[shop.site];
     for (let i = 1; i < Math.min(shop.kitchen, 5); i++) this.add(new THREE.CylinderGeometry(0.055, 0.055, 0.7 + i * 0.1, 14), this.steel, 0.4 + i * 0.16, (shop.site === 'corner' ? 1.7 : tall) + 0.2, -0.32);
     if (shop.looks >= 1) {
-      const zs = shop.site === 'diner' ? 3 : 1.5; for (const s of [-1, 1]) this.add(new THREE.CylinderGeometry(0.03, 0.035, 3.2, 8), this.iron, s * wide, 1.6, zs);
-      for (let i = 0; i <= 14; i++) { const t = i / 7 - 1; this.add(new THREE.SphereGeometry(0.045, 10, 8), this.bulb, t * wide, 2.72 + t * t * 0.45, zs).castShadow = false; }
+      for (const s of [-1, 1]) this.add(new THREE.CylinderGeometry(0.03, 0.035, 3.2, 8), this.iron, s * wide, 1.6, front);
+      for (let i = 0; i <= 14; i++) { const t = i / 7 - 1; this.add(new THREE.SphereGeometry(0.045, 10, 8), this.bulb, t * wide, 2.72 + t * t * 0.45, front).castShadow = false; }
     }
     if (shop.looks >= 2) { this.add(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 8), this.iron, 0, tall + 0.6, -0.2); this.sign('HOT', 1.1, 0.46, '#ff8a5a', null, -0.05, tall + 1.45, -0.12, 4.2); this.sign('Dogs', 1.5, 0.6, '#ffe0a0', null, 0.05, tall + 0.98, -0.12, 3.6); }
   }
@@ -150,7 +170,7 @@ export class EmptyLot extends Stall {
     super(); const s = SPOT[site]; this.root.position.set(s.x, 0.2, s.z); this.root.rotation.y = s.face; this.root.scale.setScalar(SIZE);
     const board = std({ map: texture(wood('#4a3626', '#8a6a48', 5), true), roughness: 0.9 });
     this.add(new THREE.BoxGeometry(2.1, 1.3, 0.07), board, 0, 1.75, 0); for (const x of [-0.8, 0.8]) this.add(new THREE.BoxGeometry(0.09, 2.3, 0.09), board, x, 1.1, -0.05);
-    this.sign('For Lease', 1.9, 0.62, '#2a120c', '#e6dabf', 0, 1.95, 0.04); this.sign('Pike Homes', 1.9, 0.36, '#8e2a1e', '#e6dabf', 0, 1.42, 0.04, 1, '700 "Instrument Sans Variable"');
+    this.sign('For Lease', 1.9, 0.62, '#2a120c', '#e6dabf', 0, 1.95, 0.04); this.sign(SITES[site].city === 'costa' ? 'Worthington Holdings' : 'Pike Homes', 1.9, 0.36, '#8e2a1e', '#e6dabf', 0, 1.42, 0.04, 1, '700 "Instrument Sans Variable"');
     for (const x of [-1.5, 1.5]) { this.add(new THREE.ConeGeometry(0.16, 0.5, 16), std({ color: 0xc4501c, roughness: 0.8 }), x, 0.26, 0.5); this.add(new THREE.BoxGeometry(0.36, 0.03, 0.36), std({ color: 0xc4501c, roughness: 0.8 }), x, 0.02, 0.5); }
   }
 }
