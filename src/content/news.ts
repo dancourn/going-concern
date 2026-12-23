@@ -1,11 +1,15 @@
-import type { SiteId } from '../sim/types';
+import type { CityId, SiteId } from '../sim/types';
+import { COSTA_ADS, COSTA_DECOYS, COSTA_LEADS, COSTA_PICTURED, COSTA_SHOCKS } from './costa/news';
 
 export interface Shock {
   id: string; clues: string[]; result: string; season?: number[];
+  /** Only happens here. Without it, it can happen anywhere. */
+  city?: CityId;
   traffic?: Partial<Record<SiteId, number>> | number; ingredients?: number; wages?: number;
 }
 
 export const SHOCKS: Shock[] = [
+  ...COSTA_SHOCKS,
   { id: 'festival', clues: ['Council quietly orders 60 portable toilets for the Corner', 'Accordion rentals sold out across Upper Lowside'], result: 'A street festival packed the Corner.', traffic: { corner: 1.5, diner: 1.2 } },
   { id: 'pork', clues: ['Pig farmers "not returning calls" from wholesalers', 'Refrigerated trucks spotted leaving city, empty'], result: 'A sausage shortage pushed up ingredient prices.', ingredients: 1.4 },
   { id: 'glut', clues: ['Meat wholesaler rents second freezer, then a third', 'Sausage warehouse "running out of places to put sausages"'], result: 'A sausage glut made ingredients cheap.', ingredients: 0.72 },
@@ -20,7 +24,7 @@ export const SHOCKS: Shock[] = [
 ];
 
 /** Sounds like market news. Means nothing. */
-export const DECOYS = [
+const LOWSIDE_DECOYS = [
   'Experts predict hot dogs to be "over" by Tuesday', 'Mustard futures SOAR, says man selling mustard futures',
   'Is ketchup the new gold? Our lifestyle desk thinks so', 'Psychic warns of "bun-related turbulence"',
   'Economy could go up or down, reveals economist', 'Sources say massive crowds coming, sources decline to say where',
@@ -29,7 +33,7 @@ export const DECOYS = [
   'Trend alert: nobody is eating lunch any more', 'Rumor: city to ban wheels',
 ];
 
-export const LEADS: [string, string][] = [
+const LOWSIDE_LEADS: [string, string][] = [
   ['Startup raises $40M to reinvent the bench', 'Synrgy founder Zane Blockwell calls sitting "a legacy workflow".'],
   ['Landlord unveils "exciting community update"', 'Residents braced. The update was, again, rent.'],
   ['Mayor cuts ribbon on slightly shorter ribbon', 'Savings to be reinvested in scissors.'],
@@ -44,15 +48,20 @@ export const LEADS: [string, string][] = [
   ['Parking space sells for more than car', 'The car is said to be hurt.'],
 ];
 
-export const ADS = [
+const LOWSIDE_ADS = [
   "LAST RESORT CAPITAL. Rates so high you'll get a nosebleed.", 'FOR SALE: treadmill, never used. Also: motivation, same.',
   'Dale Pike, freelance nephew. References available from aunt.', 'LOST: one business plan. Sentimental value only.',
   'Gil Fenwick Insurance. Something will happen. It always does.', 'WANTED: investor. Must have money. No further questions.',
   'Zane Blockwell is speaking at Zane Blockwell Con.', "Edna's Knitting Circle. Bring wool, leave opinions.",
 ];
 
+export const DECOYS: Record<CityId, string[]> = { lowside: LOWSIDE_DECOYS, costa: COSTA_DECOYS };
+export const LEADS: Record<CityId, [string, string][]> = { lowside: LOWSIDE_LEADS, costa: COSTA_LEADS };
+export const ADS: Record<CityId, string[]> = { lowside: LOWSIDE_ADS, costa: COSTA_ADS };
+
 /** Whose face, or which object, goes on the front page. First match wins. */
 export const PICTURED: [RegExp, string][] = [
+  ...COSTA_PICTURED,
   [/FRÄNK|Worthington/, 'chip'], [/Zane/, 'zane'], [/Landlord/, 'lorraine'], [/Bank/, 'penelope'], [/Morty/, 'hotdog'], [/Influencer/, 'kiki'], [/Consultant/, 'dale'],
   [/Local man/, 'rudy'], [/Mayor|council/, 'gil'], [/cat|Parking/, 'key'], [/Pigeon/, 'edna'], [/Gym/, 'gus'],
 ];

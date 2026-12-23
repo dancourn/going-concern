@@ -2,9 +2,13 @@ import type { CharacterId } from '../content/cast';
 
 export type Trait = 'shark' | 'builder' | 'gambler' | 'champion';
 export type SupplierId = 'mystery' | 'standard' | 'butcher';
-export type SiteId = 'corner' | 'station' | 'plaza' | 'stadium' | 'diner';
-export type ManagerId = 'brenda' | 'gus' | 'priya' | 'dale';
+export type CityId = 'lowside' | 'costa';
+export type SiteId = 'corner' | 'station' | 'plaza' | 'stadium' | 'diner' | 'boardwalk' | 'sands' | 'port' | 'hotel' | 'pier';
+export type ManagerId = 'brenda' | 'gus' | 'priya' | 'dale' | 'nell' | 'skip' | 'coco';
 export type RivalLesson = 'price' | 'quality' | 'buzz';
+
+/** Who money comes from and goes to on the money map. `home` is what your other city sends. */
+export type FlowId = 'customers' | 'home' | 'supplier' | 'rent' | 'wages' | 'bank' | 'living' | 'partners' | 'kept';
 
 /**
  * Every movement of value goes through one of these.
@@ -16,7 +20,9 @@ export interface Entry {
   profit: number;
   capital: number;
   why: string;
-  group: 'sales' | 'costs' | 'finance' | 'investing' | 'tax' | 'other';
+  group: 'sales' | 'costs' | 'finance' | 'investing' | 'tax' | 'other' | 'away';
+  /** Its line on the money map. One-off things aren't on it. */
+  flow: FlowId | null;
 }
 
 export interface Loan { id: string; label: string; balance: number; rate: number; payment: number }
@@ -53,7 +59,25 @@ export interface Shop {
   rent: number;
   equipment: number;
   manager: ManagerId | null;
+  /** The month it opens again, while it's closed for the season. */
+  shut: number | null;
+  /** Everything it has ever sold. */
+  served: number;
   last: ShopMonth | null;
+}
+
+/** Something wrong in a city you left. It eats part of the sales there until you go back. */
+export interface Trouble { what: string; cut: number }
+/** A city you own and aren't in. A deputy runs it, keeps a share, and sends you the rest. */
+export interface Branch {
+  city: CityId;
+  shops: Shop[];
+  deputy: ManagerId;
+  /** What reached you last month. */
+  sent: number;
+  /** Months since you left. */
+  months: number;
+  trouble: Trouble | null;
 }
 
 export interface Rival {
@@ -81,6 +105,8 @@ export interface Report {
   opening: number;
   closing: number;
   profit: number;
+  /** The part of the profit that came in with the month end. Tax, visitors and poker had already happened. */
+  made: number;
   shops: { site: SiteId; result: ShopMonth }[];
   shocks: string[];
   marge: string;
@@ -118,18 +144,23 @@ export type Scene = TaxScene | PokerScene | PitchScene | RepoScene;
 export type Mood = 'calm' | 'boom' | 'crash';
 export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored';
 
-export interface History { month: number; cash: number; profit: number; netWorth: number }
+export interface History { month: number; cash: number; profit: number; made: number; netWorth: number }
 
 export interface State {
-  version: 3;
+  version: 4;
   /** One goal per level. Reaching it opens one new thing. */
   level: number;
+  /** The goal was met before this month began, so it pays out at the end of it. */
+  waits: boolean;
   rng: number;
   month: number;
   phase: 'event' | 'scene' | 'plan' | 'report';
   moves: number;
   cash: number;
   openingCash: number;
+  /** Where you are. `shops` are the ones here. */
+  city: CityId;
+  branches: Branch[];
   shops: Shop[];
   ownerAt: SiteId;
   loans: Loan[];
@@ -155,6 +186,8 @@ export interface State {
   rival: Rival;
   paper: Paper;
   ledger: Entry[];
+  /** Last month on the money map. */
+  flows: Record<FlowId, number> | null;
   report: Report | null;
   history: History[];
   firsts: Record<string, number>;

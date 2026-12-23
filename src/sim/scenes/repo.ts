@@ -18,7 +18,7 @@ const strip = (s: State, shop: Shop, share: number, label: string): number => {
   post(s, { label, cash: got, profit: got - book, group: 'investing', why: 'Selling in a hurry gets you about half of what things are worth. Needing the money today is what costs you the rest.' });
   return got;
 };
-const biggest = (s: State): Shop => s.shops.filter((x) => x.site !== 'corner').sort((a, b) => b.equipment - a.equipment)[0]!;
+const biggest = (s: State): Shop => s.shops.slice(1).sort((a, b) => b.equipment - a.equipment)[0]!;
 
 export const WAYS: Way[] = [
   { id: 'grill', label: 'Sell the good grill', hint: (s) => `${dollars(Math.round(corner(s).equipment * 0.2))} now. You'll serve fewer people`, can: (s) => corner(s).kitchen > 1, run: (s) => { corner(s).kitchen -= 1; return `A man takes it away on a skateboard. ${dollars(strip(s, corner(s), 0.4, 'Sold the good grill'))}, in fives.`; } },
@@ -36,13 +36,17 @@ export const WAYS: Way[] = [
   { id: 'shop', label: 'Close your biggest branch', hint: (s) => `${dollars(Math.round(biggest(s).equipment / 2))} for the ${SITES[biggest(s).site].name}`, can: (s) => s.shops.length > 1, run: (s) => { const shop = biggest(s), got = sellUp(s, shop); return `You hand over the keys to the ${SITES[shop.site].name}. ${dollars(got)}. It took you months to open and nine minutes to close.`; } },
 ];
 
-/** Sells a whole branch at half price. */
-function sellUp(s: State, shop: Shop): number {
+function fireSale(s: State, shop: Shop): number {
   const price = Math.round(shop.equipment / 2);
   post(s, { label: `Fire sale: ${SITES[shop.site].name}`, cash: price, profit: price - shop.equipment, group: 'investing', why: 'Selling in a hurry gets you about half of what things are worth.' });
+  return price;
+}
+/** Sells a whole branch at half price. */
+function sellUp(s: State, shop: Shop): number {
+  const price = fireSale(s, shop);
   s.shops = s.shops.filter((x) => x !== shop);
   s.rival.reach[shop.site] = 0;
-  if (s.ownerAt === shop.site) s.ownerAt = 'corner';
+  if (s.ownerAt === shop.site) s.ownerAt = s.shops[0]!.site;
   return price;
 }
 
@@ -69,9 +73,10 @@ export function scramble(s: State, id: string): void {
   offerWays(s, r);
 }
 
-/** The truck got there: everything but the cart goes at half price, then lenders take a loss on the rest. */
+/** The truck got there: everything but the first shop in each city goes at half price, then lenders take a loss on the rest. */
 function restructure(s: State): void {
-  for (const shop of s.shops.filter((x) => x.site !== 'corner')) sellUp(s, shop);
+  for (const shop of s.shops.slice(1)) sellUp(s, shop);
+  for (const b of s.branches) { for (const shop of b.shops.slice(1)) fireSale(s, shop); b.shops = b.shops.slice(0, 1); }
   const owed = debt(s), forgiven = Math.round(owed * 0.3), bridge = Math.max(0, 1500 - s.cash);
   s.loans = [];
   post(s, { label: 'Lenders write off part of your debt', profit: forgiven, group: 'finance', why: "They'd rather recover 70% of something than 100% of nothing." });

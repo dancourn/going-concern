@@ -1,10 +1,10 @@
-import type { Entry, Loan, State } from './types';
+import type { Entry, Loan, Shop, State } from './types';
 
-type Posting = Pick<Entry, 'label' | 'why' | 'group'> & Partial<Pick<Entry, 'cash' | 'profit' | 'capital'>>;
+type Posting = Pick<Entry, 'label' | 'why' | 'group'> & Partial<Pick<Entry, 'cash' | 'profit' | 'capital' | 'flow'>>;
 
 /** The only function allowed to change cash. */
 export function post(s: State, p: Posting): void {
-  const entry: Entry = { cash: 0, profit: 0, capital: 0, ...p };
+  const entry: Entry = { cash: 0, profit: 0, capital: 0, flow: null, ...p };
   for (const v of [entry.cash, entry.profit, entry.capital]) {
     if (!Number.isInteger(v)) throw new Error(`Ledger entry "${p.label}" is not whole dollars: ${v}`);
   }
@@ -29,7 +29,9 @@ const sum = <T>(items: T[], f: (t: T) => number): number => items.reduce((a, t) 
 
 export const debt = (s: State): number => sum(s.loans, (l) => l.balance);
 export const owedToYou = (s: State): number => sum(s.receivables, (r) => r.amount);
-export const equipment = (s: State): number => sum(s.shops, (x) => x.equipment);
+/** Your shops here and in the cities you left. */
+export const allShops = (s: State): Shop[] => [...s.shops, ...s.branches.flatMap((b) => b.shops)];
+export const equipment = (s: State): number => sum(allShops(s), (x) => x.equipment);
 export const holdings = (s: State): number => sum(s.holdings, (h) => h.book);
 
 /** Everything owned minus everything owed. */

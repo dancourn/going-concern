@@ -37,7 +37,7 @@ function biggestThreat(s: State): RivalLesson {
 /** Runs once at the start of each month. Returns front-page news when he does something. */
 export function rivalMove(s: State): RivalNews {
   const r = s.rival;
-  if (!isOpen(s, 'rival')) return null;
+  if (!isOpen(s, 'rival') || s.city !== 'lowside') return null; // he has never left town
   if (s.memories['chip-arrived'] === undefined) {
     remember(s, 'chip-arrived');
     r.reach.corner = 0.55;
@@ -79,6 +79,6 @@ export function rivalMove(s: State): RivalNews {
 
 /** Called after trading: did he lose to you this month? */
 export function scoreRival(s: State, yourSales: number, hisSales: number): void {
-  if (openSites(s).length === 0) return;
+  if (openSites(s).length === 0 || s.city !== 'lowside') return;
   s.rival.losingStreak = yourSales > hisSales * 1.6 ? s.rival.losingStreak + 1 : 0;
 }

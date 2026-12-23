@@ -2,7 +2,7 @@ import { MANAGERS, SITES, SUPPLIERS } from '../content/sites';
 import { SHOCKS, type Shock } from '../content/news';
 import { moodShock } from './market-mood';
 import { hasPartner } from './partners';
-import type { Rival, Shop, ShopMonth, SiteId, State } from './types';
+import type { ManagerId, Rival, Shop, ShopMonth, SiteId, State } from './types';
 
 export const WAGE = 1700;
 export const calendarMonth = (month: number): number => (month + 1) % 12; // month 1 is March (index 2)
@@ -44,6 +44,8 @@ const trafficMult = (shock: Shock, site: SiteId): number =>
 
 const product = (xs: number[]): number => xs.reduce((a, b) => a * b, 1);
 
+/** Closed for the season, a shop sells nothing, pays nobody, and owes this part of the rent. */
+export const SHUT_RENT = 0.5;
 /** One month of trading for one shop. Pure: reads the state, changes nothing. */
 export function trade(s: State, shop: Shop, shocks: Shock[], price = shop.price, staff = shop.staff): ShopMonth {
   const site = SITES[shop.site];
@@ -53,6 +55,7 @@ export function trade(s: State, shop: Shop, shocks: Shock[], price = shop.price,
     ...shocks.filter((x) => trafficMult(x, shop.site) !== 1).map((x) => ({ label: x.result, mult: trafficMult(x, shop.site) })),
   ];
   const passers = Math.round(site.traffic * product(factors.map((f) => f.mult)));
+  if (shop.shut !== null) { const rent = Math.round(rentOf(s, shop) * SHUT_RENT); return { passers, factors, wanted: 0, rivalTook: 0, capacity: 0, sold: 0, turnedAway: 0, price, unitCost: unitCost(s, shop), sales: 0, ingredients: 0, wages: 0, managerPay: 0, rent, profit: -rent }; }
 
   const you = appeal(fairPrice(shop.reputation, shop.site), price);
   const them = s.rival.reach[shop.site] * appeal(fairPrice(s.rival.quality, shop.site), s.rival.price);
@@ -75,17 +78,16 @@ export function trade(s: State, shop: Shop, shocks: Shock[], price = shop.price,
   };
 }
 
-/** Managers set price and staffing for a normal month. They don't read the paper. */
-export function managerPlan(s: State, shop: Shop): { price: number; staff: number } {
-  if (!shop.manager) throw new Error(`No manager at ${shop.site}`);
+/** Whoever is in charge sets price and staffing for a normal month. They don't read the paper. */
+export function managerPlan(s: State, shop: Shop, boss: ManagerId): { price: number; staff: number } {
   let best = { price: shop.price, staff: shop.staff, profit: -Infinity };
-  for (let staff = 0; staff <= 9; staff++) {
-    for (let price = 2.5; price <= 14; price += 0.25) {
+  for (let staff = 0; staff <= 14; staff++) {
+    for (let price = 2.5; price <= 18; price += 0.25) {
       const { profit } = trade(s, shop, [], price, staff);
       if (profit > best.profit) best = { price, staff, profit };
     }
   }
-  return { price: best.price + MANAGERS[shop.manager].priceNudge, staff: best.staff };
+  return { price: best.price + MANAGERS[boss].priceNudge, staff: best.staff };
 }
 
 export function driftReputation(shop: Shop, m: ShopMonth): void {
