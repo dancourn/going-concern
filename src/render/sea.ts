@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { seeded } from './textures';
 
-/** The waves repeat after this many metres, so moving the world by whole periods changes nothing at all. */
-export const PERIOD = 120;
 /** How high the water stands. Land is at 0. */
 export const LEVEL = -1.1;
 
@@ -33,13 +31,13 @@ vec2 lean = ( ( swell.rg - .5 ) * WIDE * 60. + ( chop.rg - .5 ) * FINE * 13. ) *
 float froth = 0.;
 if ( wake.x > 0. ) {
   vec2 q = vSea.xz - keel.xy; float back = - dot( q, keel.zw ), side = dot( q, vec2( keel.w, - keel.z ) ), b = max( back, 0. ); side -= b * b * ( wake.z + wake.w * b );
-  float far_ = back + 6.6, on = step( 0., far_ ) * smoothstep( wake.y + 6., wake.y - 6., back ) * wake.x, wing = abs( side ) - ( .5 + max( far_, 0. ) * .3 - .0009 * far_ * far_ ), wide = .5 + max( far_, 0. ) * .035;
-  float arm = exp( - wing * wing / ( wide * wide ) ) * exp( - far_ * .022 ) * on, tail = smoothstep( 2.3 + b * .035, 1. + b * .02, abs( side ) ) * smoothstep( 5., 8., back ) * exp( - b * .02 ) * on;
+  float far_ = back + 6.6, on = step( 0., far_ ) * ( 1. - smoothstep( wake.y - 6., wake.y + 6., back ) ) * wake.x, wing = abs( side ) - ( .5 + max( far_, 0. ) * .3 - .0009 * far_ * far_ ), wide = .5 + max( far_, 0. ) * .035;
+  float arm = exp( - wing * wing / ( wide * wide ) ) * exp( - far_ * .022 ) * on, tail = ( 1. - smoothstep( 1. + b * .02, 2.3 + b * .035, abs( side ) ) ) * smoothstep( 5., 8., back ) * exp( - b * .02 ) * on;
   froth = max( arm * 1.25 * smoothstep( 0., 3., far_ + 1. ), tail * 1.1 );
-  lean += vec2( keel.w, - keel.z ) * sign( side ) * ( - wing / wide * arm * .55 + sin( wing * 1.7 ) * .16 * on * exp( - far_ * .03 ) * smoothstep( .5, -1.5, wing ) );
+  lean += vec2( keel.w, - keel.z ) * sign( side ) * ( - wing / wide * arm * .55 + sin( wing * 1.7 ) * .16 * on * exp( - far_ * .03 ) * ( 1. - smoothstep( -1.5, .5, wing ) ) );
   froth = smoothstep( .5, .85, froth * .72 + chop.a * .55 - .06 ) * min( froth * 2.4, 1. );
 }
-froth = max( froth, smoothstep( .74, .8, chop.a * .55 + swell.a * .5 ) * out_ * .7 * smoothstep( 160., 40., away ) );
+froth = max( froth, smoothstep( .74, .8, chop.a * .55 + swell.a * .5 ) * out_ * .7 * ( 1. - smoothstep( 40., 160., away ) ) );
 vec3 up = normalize( vec3( - lean.x, 1., - lean.y ) );
 diffuseColor.rgb = mix( mix( vec3( .03, .55, .53 ), vec3( .012, .17, .34 ), out_ ), vec3( .32, .88, .8 ), pow( swell.b * chop.b, 1.5 ) * .5 * ( 1. - out_ * .75 ) + max( lean.x + lean.y, 0. ) * .2 );
 diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .92, .97, 1. ), froth );`;
@@ -56,7 +54,7 @@ export class Sea {
   /** Who is ploughing it: where (x, z) and which way (x, z). */
   readonly keel = new THREE.Vector4(0, 0, 0, 1);
   /** How hard it ploughs (0 is not at all), how far back the trail goes, and how the trail bends. */
-  readonly wake = new THREE.Vector4();
+  readonly wake = new THREE.Vector4(0, 0, 0, 0);
   private readonly clock = { value: 0 };
   private readonly map = water();
 
