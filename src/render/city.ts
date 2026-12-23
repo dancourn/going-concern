@@ -67,7 +67,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   const pond = std({ color: 0x2f9fc0, roughness: 0.06, metalness: 0.3 });
 
   // Ground
-  const a = asphalt(), p = paving();
+  const a = asphalt(); yield; const p = paving(); yield;
   const road = std({ color: 0xb8bcc8, map: texture(a.map, true, 26, 26), roughnessMap: texture(a.rough, false, 12, 12), normalMap: texture(a.normal, false, 26, 26) });
   const walk = std({ map: texture(p.map, true, 0.2, 0.2), roughnessMap: texture(p.rough, false, 0.2, 0.2), normalMap: texture(p.normal, false, 0.2, 0.2) });
   const soil = std({ color: 0xb98d62, roughness: 0.95 });
