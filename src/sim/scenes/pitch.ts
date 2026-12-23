@@ -12,7 +12,7 @@ export const QUESTIONS: Record<Investor, { ask: (s: State) => string; answers: A
   delphine: { ask: () => '"What did you *actually* make last month?"', answers: [
     { say: 'Give the exact number', mood: { delphine: 0.15, lorraine: 0.08 } },
     { say: 'Double it, confidently', mood: { delphine: 0.3, lorraine: 0.25, zane: 0.2 }, risk: 0.55 },
-    { say: '"We\'re pre-profit. Spiritually"', mood: { delphine: -0.3, lorraine: -0.15, zane: 0.2 } }] },
+    { say: '"We\'re pre-profit. Spiritually"', mood: { delphine: -0.3, lorraine: -0.15, zane: 0.2 }, risk: 0.5 }] },
   lorraine: { ask: () => '"And what would you *do* with my money, sweetheart?"', answers: [
     { say: 'Open the next shop. Here\'s the address', mood: { lorraine: 0.2, delphine: 0.1 } },
     { say: 'Pay off old debts', mood: { lorraine: -0.12, delphine: -0.05 } },
@@ -41,7 +41,7 @@ export const implied = (p: PitchScene): number => Math.round(p.cash / (p.share /
 export function setAsk(s: State, cash: number, share: number): void {
   const p = stage(s);
   if (p.at !== -1) throw new Error('The ask is already made');
-  p.cash = Math.min(tidy(p.worth), Math.max(tidy(p.worth * 0.03), tidy(cash)));
+  p.cash = Math.min(tidy(p.worth / 2), Math.max(tidy(p.worth * 0.03), tidy(cash)));
   p.share = Math.min(mostOffered(s), Math.max(5, share));
 }
 export function makeAsk(s: State): void { const p = stage(s); if (p.at !== -1) throw new Error('The ask is already made'); p.at = 0; }
@@ -49,15 +49,15 @@ export function makeAsk(s: State): void { const p = stage(s); if (p.at !== -1) t
 export function answer(s: State, index: number): void {
   const p = stage(s), who = p.panel[p.at], a = who && QUESTIONS[who].answers[index];
   if (!a) throw new Error(`No answer ${index}`);
-  if (a.risk !== undefined && chance(s, a.risk)) { p.caught = true; remember(s, 'inflated-numbers'); for (const x of SHARKS) p.mood[x] -= 0.3; }
+  if (a.risk !== undefined && chance(s, a.risk)) { p.caught = true; remember(s, 'inflated-numbers'); for (const x of SHARKS) p.mood[x] -= 0.5; }
   else for (const x of SHARKS) p.mood[x] += a.mood[x] ?? 0;
   p.at += 1;
   if (p.at === p.panel.length) p.offers = p.panel.map((x) => offer(s, p, x));
 }
 
-/** Each shark has their own idea of the price. Ask for more than that and they want a bigger slice. */
+/** Each shark has their own idea of the price, and charm only stretches it so far. Ask for more than that and they want a bigger slice. */
 function offer(s: State, p: PitchScene, who: Investor): PitchScene['offers'][number] {
-  const thinks = p.worth * INVESTORS[who].taste * (1 + p.mood[who]), share = Math.max(p.share, Math.ceil((p.cash / thinks) * 100));
+  const thinks = p.worth * INVESTORS[who].taste * (1 + Math.min(0.4, p.mood[who])), share = Math.max(p.share, Math.ceil((p.cash / thinks) * 100));
   return { who, share: share / 100, out: share / 100 > MOST_SOLD - soldShare(s) || share > p.share * 2.6 };
 }
 

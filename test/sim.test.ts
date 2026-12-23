@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { State } from '../src/sim/types';
 import { achieve, choose, collectOffline, endMonth, endScene, newGame, nextMonth, startScene } from '../src/sim/game';
 import { FAIR, claim } from '../src/sim/scenes/tax';
-import { deal, fold, oddsNeeded, raise, see, sitDown, stakes, strength } from '../src/sim/scenes/poker';
+import { CHIPS, MOGULS, deal, fold, oddsNeeded, raise, see, sitDown, stakes, startPoker, strength } from '../src/sim/scenes/poker';
 import { answer, canPitch, makeAsk, setAsk, shake } from '../src/sim/scenes/pitch';
 import { scramble } from '../src/sim/scenes/repo';
 import { hasPartner, soldShare, MOST_SOLD } from '../src/sim/partners';
@@ -138,6 +138,13 @@ describe('the four scenes', () => {
     console.log('poker, chips a night of 12: reading tells', good.toFixed(1), 'always raising', wild.toFixed(1));
     expect(good).toBeGreaterThan(0.5); expect(good).toBeGreaterThan(wild);
   }, 20000);
+  it('has a table limit, and only seats Chip while he is in town', () => {
+    const s = established(1), met = (): Set<string> => new Set(Array.from({ length: 80 }, () => startPoker(s).who));
+    s.cash = 1e9; expect(Math.max(...stakes(s).map((x) => x.chip * CHIPS))).toBeLessThanOrEqual(21000);
+    s.rival.reach.corner = 0; expect(met()).not.toContain('chip');
+    s.rival.reach.corner = 0.55; expect(met()).toContain('chip');
+    for (const price of [5, 9]) { s.rival.price = price; MOGULS.chip.repay(s); expect(s.rival.price).toBeGreaterThan(price); }
+  });
   it('never sells more than 49% of the company', () => { for (let seed = 1; seed <= 60; seed++) { const s = established(seed); for (let y = 0; y < 5; y++) { s.month += 12; if (canPitch(s)) { startScene(s, 'pitch'); playScene(s); } } expect(soldShare(s)).toBeLessThanOrEqual(MOST_SOLD); if (soldShare(s) > 0) expect(s.partners.every((p) => hasPartner(s, p.who))).toBe(true); } });
   it('can be escaped or lost when the truck comes', () => { let saved = 0; for (let seed = 1; seed <= 200; seed++) { const s = established(seed); s.cash = -900 - seed * 20; startScene(s, 'repo'); playScene(s); expect(s.cash).toBeGreaterThanOrEqual(0); saved += s.memories['repo-saved'] === s.month ? 1 : 0; } console.log('escaped the truck, choosing at random:', saved, 'of 200'); expect(saved).toBeGreaterThan(60); expect(saved).toBeLessThan(195); });
 });
