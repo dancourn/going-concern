@@ -25,7 +25,7 @@ import { COIN } from './curtain';
 import { framed } from './phone';
 import { pic } from './pictures';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 
 /** What the player is weighing up and hasn't done yet. `pick` is a choice that will cost a move once it's locked in; `flow` is the payment they asked about on the money map. */
 export interface Draft { borrow: number; helping: boolean; hint: boolean; pick: string | null; flow: FlowId | null }
