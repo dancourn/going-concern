@@ -1,0 +1,237 @@
+/* How things arrive. Everything comes in the way it would in real life, so no two do it alike.
+   - Where a thing ends up is style.css's business. Animations here only fill backwards, so once they're over nothing of them is left.
+   - Menus used every month can be read and tapped within 350ms, celebrations within 900ms. Flourishes may run on, as long as nothing waits for them.
+   - Only transform, opacity and clip-path move, so it stays smooth on a phone. Nothing here ever blocks a tap.
+   - An entrance plays when its element is new. morph() keeps what stays on screen, so a redraw never replays one, as long as `animation` doesn't change on an element that stays.
+   - How things leave is in morph.ts. */
+
+/* Whatever is drawn behind the curtain waits for it to open, so nobody misses it. */
+#app:has(> #curtain.shut) #overlay :not(.title, .title *), #app:has(> #curtain.shut) #overlay :not(.title, .title *)::before, #app:has(> #curtain.shut) #overlay :not(.title, .title *)::after { animation-play-state: paused !important; }
+
+/* ---- shared moves ---- */
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes grow { from { transform: scaleX(0); } }
+/* A rubber stamp: falls, hits, gives a little. */
+@keyframes stamp { from { opacity: 0; transform: rotate(-16deg) scale(3.2); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 52% { opacity: 1; } 60% { transform: rotate(-3deg) scale(.88); } }
+/* The world feels it when something heavy lands. Drawn slightly larger, so the edges never show. */
+@keyframes thud { from { transform: translateY(8px) scale(1.022); } 30% { transform: translate(-3px, -6px) scale(1.02); } 55% { transform: translate(3px, 4px) scale(1.016); } 78% { transform: translate(-1px, -2px) scale(1.008); } }
+/* Light catching an edge, once: a broad stripe with a thin one behind it. */
+@keyframes glint { from { opacity: 1; clip-path: polygon(-30% 0, -12% 0, -42% 100%, -60% 100%, -30% 0, -8% 0, -4% 0, -34% 100%, -38% 100%, -8% 0); } to { opacity: 1; clip-path: polygon(142% 0, 160% 0, 130% 100%, 112% 100%, 142% 0, 164% 0, 168% 0, 138% 100%, 134% 100%, 164% 0); } }
+
+/* ---- menus ---- */
+.scrim { animation: fade .2s backwards; }
+.object { animation: up .32s var(--ease) backwards; }
+
+/* A shop: the awning rolls down with a clatter, and the counter comes up behind it. */
+.object.shop { animation: fade .1s backwards; }
+.shop > .awning { transform-origin: 50% 0; animation: unroll .32s backwards; } .shop .board { transform-origin: 50% -10px; animation: swing .8s var(--ease) .1s backwards; }
+.shop > .sheet { animation: up .3s var(--ease) .04s backwards; }
+@keyframes unroll { from { transform: translateY(-100%); clip-path: inset(100% 0 -24px); animation-timing-function: cubic-bezier(.4, 0, .8, .7); } 46% { transform: none; clip-path: inset(0 0 -24px); } 62% { transform: scaleY(1.1); } 80% { transform: scaleY(.97); clip-path: inset(0 0 -24px); } }
+@keyframes swing { from { transform: rotate(-9deg) translateY(-24px); } 30% { transform: rotate(5deg); } 60% { transform: rotate(-2.5deg); } 82% { transform: rotate(1deg); } }
+/* Some shops have their own way of opening. A train pulls in at the station, the truck lifts its hatch, the stadium does the wave, the diner has a real door. */
+.object.at-station { animation: pullin .36s backwards; } .at-station > .awning, .at-station > .sheet { animation: none; }
+@keyframes pullin { from { transform: translateX(100%); animation-timing-function: cubic-bezier(.1, .7, .4, 1); } 74% { transform: translateX(-10px) skewX(1.6deg); } 88% { transform: translateX(3px) skewX(-.5deg); } }
+.at-plaza > .awning { animation-name: hatch; } @keyframes hatch { from { transform: perspective(640px) rotateX(-92deg); animation-timing-function: cubic-bezier(.3, 0, .5, 1); } 60% { transform: perspective(640px) rotateX(14deg); } 82% { transform: perspective(640px) rotateX(-5deg); } }
+.at-stadium > .sheet > * { animation: wave .34s var(--ease) backwards; } .at-stadium > .sheet > :nth-child(2) { animation-delay: .05s; } .at-stadium > .sheet > :nth-child(3) { animation-delay: .1s; } .at-stadium > .sheet > :nth-child(n+4) { animation-delay: .15s; } @keyframes wave { from { transform: translateY(70px); } 55% { transform: translateY(-14px); } 80% { transform: translateY(3px); } }
+.at-diner > .sheet { transform-origin: 0 50%; animation: door .36s backwards; } @keyframes door { from { opacity: 0; transform: perspective(1100px) rotateY(-86deg); animation-timing-function: cubic-bezier(.3, .2, .3, 1); } 20% { opacity: 1; } 70% { transform: perspective(1100px) rotateY(7deg); } 88% { transform: perspective(1100px) rotateY(-2deg); } }
+
+/* An empty lot: the metal shutter rattles up on what could be yours. */
+.lease > .awning { animation: none; } .lease > .sheet { animation: none; }
+.lease > .sheet::after { content: ''; position: absolute; inset: calc(44px + var(--m) * 2) 0 0; pointer-events: none; opacity: 0; background: repeating-linear-gradient(#aab2ca 0 5px, #8d96b2 5px 19px, #646d8c 19px 22px); animation: shutter .38s backwards; }
+@keyframes shutter { from { opacity: 1; transform: none; clip-path: inset(0); animation-timing-function: steps(2); } 26% { transform: translateY(-9%); clip-path: inset(9% 0 0); animation-timing-function: steps(9); } to { opacity: 1; transform: translateY(-100%); clip-path: inset(100% 0 0); } }
+
+/* Chip: a hard cut, a slash of his own green, and he slams in at an angle. Him from the left, you from the right. */
+.scrim:has(+ .rival) { animation: none; } .scrim:has(+ .rival)::after { content: ''; position: absolute; left: -30%; right: -30%; top: 16%; height: 150px; opacity: 0; background: linear-gradient(#0d1024 0 14px, #12968a 14px 120px, #fff7e6 120px 128px, #0d1024 128px); animation: slash .36s linear backwards; }
+@keyframes slash { from { opacity: 1; transform: rotate(-15deg) translateX(-100%); animation-timing-function: cubic-bezier(.1, .8, .3, 1); } 46% { transform: rotate(-15deg); clip-path: inset(0); } to { opacity: 1; transform: rotate(-15deg); clip-path: inset(0 0 0 100%); } }
+.object.rival { transform-origin: 100% 100%; animation: hardcut .36s backwards; } .rival > .awning, .rival > .sheet { animation: none; } .rival .sheet { overflow-x: hidden; }
+@keyframes hardcut { from { opacity: 0; transform: translate(26%, -10%) rotate(-13deg) scale(1.3); animation-timing-function: step-end; } 18% { opacity: 1; transform: translate(26%, -10%) rotate(-13deg) scale(1.3); animation-timing-function: cubic-bezier(.7, 0, 1, .8); } 52% { transform: rotate(2.4deg); } 74% { transform: rotate(-1deg); } }
+.rival .sheet > section { animation: himleft .2s cubic-bezier(.1, .9, .3, 1) .16s backwards; } .rival .sheet > section ~ section { animation-name: youright; } @keyframes himleft { from { transform: translateX(-104%) skewX(-14deg); } } @keyframes youright { from { transform: translateX(104%) skewX(-14deg); } }
+
+/* The newspaper: spins in from far away like an old film, and slaps down. Every other month the paperboy throws it instead. */
+.object.news { transform-origin: 50% 40%; animation: headline .46s backwards; } .object.news.v1 { animation-name: thrown; }
+@keyframes headline { from { opacity: 0; transform: scale(.03) rotate(-640deg); animation-timing-function: cubic-bezier(.4, .3, .8, .8); } 7% { opacity: 1; } 60% { transform: scale(1.12) rotate(-3deg); animation-timing-function: ease-in; } 72% { transform: scale(.985); } 84% { transform: scale(1.012) rotate(.5deg); } }
+@keyframes thrown { from { transform: translate(120%, 56%) rotate(210deg) scale(.4); animation-timing-function: cubic-bezier(.2, .5, .6, 1); } 42% { transform: translate(24%, -26%) rotate(38deg) scale(.8); animation-timing-function: cubic-bezier(.6, 0, 1, .8); } 72% { transform: rotate(-1.4deg); } 86% { transform: translateY(-6px) rotate(.7deg); } }
+.verdict { animation: stamp .3s backwards; }
+
+/* The safe: dropped from a great height. The wheel spins, the door swings, and it's all in there. */
+.object.safe { animation: safefall .38s backwards; }
+@keyframes safefall { from { transform: translateY(-125%); animation-timing-function: cubic-bezier(.5, .1, 1, .8); } 58% { transform: none; animation-timing-function: ease-out; } 74% { transform: translateY(-11px); animation-timing-function: ease-in; } 90% { transform: none; } 95% { transform: translateY(-2px); } }
+.wheel { animation: wheel .5s cubic-bezier(.5, 0, .3, 1) .2s backwards; } .door { animation: open .5s cubic-bezier(.45, 0, .3, 1) .62s backwards; } .loot img { animation: land .32s var(--pop) .84s backwards; } .loot img:nth-child(3n) { animation-delay: .92s; } .loot img:nth-child(3n+1) { animation-delay: 1s; }
+@keyframes wheel { from { transform: rotate(-420deg); } } @keyframes open { from { transform: none; } } @keyframes land { from { opacity: 0; transform: translateY(-90px); } }
+.scale span { transform-origin: 0 50%; animation: grow .5s var(--ease) .3s backwards; } .spark { animation: plot .7s var(--ease) .35s backwards; } @keyframes plot { from { clip-path: inset(0 100% 0 0); } }
+
+/* The office: a bare desk, and then things land on it, one after another. */
+.object.desk { animation: up .22s var(--ease) backwards; } .wallpaper > img { transform-origin: 50% 100%; animation: popup .3s var(--pop) .14s backwards; } @keyframes popup { from { transform: translateY(100%); } }
+.desk .sheet > section, .desk .sheet > .help { transform-origin: 50% 100%; animation: plop .24s backwards .06s; } .desk .sheet > section:nth-of-type(2) { animation-delay: .11s; } .desk .sheet > section:nth-of-type(3) { animation-delay: .16s; } .desk .sheet > section:nth-of-type(n+4) { animation-delay: .21s; }
+@keyframes plop { from { opacity: 0; transform: translateY(-64px) rotate(-2.4deg); animation-timing-function: cubic-bezier(.5, 0, 1, .8); } 30% { opacity: 1; } 55% { transform: scale(1.02, .94); } 76% { transform: translateY(-4px) rotate(.5deg); } }
+.bars b { transform-origin: 0 50%; animation: grow .5s var(--ease) .3s backwards; }
+
+/* The receipt: the till drops in, and the month prints out of its slot, line by line. Then the stamp. A losing month jams first. */
+.object.receipt { animation: none; } .slot { animation: tilldown .2s var(--ease) backwards; } @keyframes tilldown { from { opacity: 0; transform: translateY(-48px); } } .receipt .foot { animation: rise .22s var(--ease) .1s backwards; }
+.receipt > .sheet { animation: print .4s steps(12) .08s backwards, tug .2s .72s; } .receipt.jam > .sheet { animation: jam .52s .08s backwards, tug .2s .72s; }
+@keyframes print { from { transform: translateY(-100%); clip-path: inset(100% 0 0); } to { transform: none; clip-path: inset(0); } }
+@keyframes jam { from { transform: translateY(-100%); clip-path: inset(100% 0 0); animation-timing-function: steps(5); } 34% { transform: translateY(-62%); clip-path: inset(62% 0 0); } 42% { transform: translateY(-66%); clip-path: inset(66% 0 0); } 50% { transform: translateY(-61%); clip-path: inset(61% 0 0); } 58% { transform: translateY(-65%); clip-path: inset(65% 0 0); } 68% { transform: translateY(-62%); clip-path: inset(62% 0 0); animation-timing-function: steps(5); } to { transform: none; clip-path: inset(0); } }
+@keyframes tug { from { transform: translateY(5px) rotate(.4deg); } 50% { transform: translateY(-2px) rotate(-.2deg); } }
+.stamp { animation: stamp .26s .58s backwards; } .sheet .track i { animation: grow .6s var(--ease) .4s backwards; }
+
+/* Settings, how to play and credits: quiet. One rises, one opens like a booklet, one rolls like the end of a film. */
+.settings .sheet > * { animation: ripple .24s var(--ease) .06s backwards; } .settings .sheet > :nth-child(2) { animation-delay: .09s; } .settings .sheet > :nth-child(n+3) { animation-delay: .12s; } @keyframes ripple { from { opacity: 0; transform: translateY(26px); } }
+.object.info { transform-origin: 50% 100%; animation: booklet .34s var(--ease) backwards; } @keyframes booklet { from { opacity: 0; transform: perspective(900px) rotateX(-78deg); } 30% { opacity: 1; } }
+.info .brief li { animation: ripple .2s var(--ease) .12s backwards; } .info .brief li:nth-child(2) { animation-delay: .15s; } .info .brief li:nth-child(3) { animation-delay: .18s; } .info .brief li:nth-child(4) { animation-delay: .21s; }
+.object.credits { animation-duration: .26s; } .credits .sheet > * { animation: roll .5s cubic-bezier(.2, .7, .3, 1) backwards; } @keyframes roll { from { transform: translateY(320px); } }
+
+/* ---- cards: whoever is at the door comes in the way they would ---- */
+.bubble { transform-origin: 30% 0; animation: pop .4s var(--pop) backwards; } .plate { animation: tagged .34s var(--pop) .14s backwards; } @keyframes tagged { from { opacity: 0; transform: rotate(-14deg) scale(.5); } }
+/* First the person, then what they say, then what you can do about it. `--from` is where the answers come from. */
+.bubble[class*=who-] { --from: translateY(20px); } .bubble[class*=who-] > :is(h2, .speech, .note, .caught) { animation: say .24s var(--ease) .34s backwards; } .bubble[class*=who-] > .speech { animation-delay: .4s; }
+.bubble[class*=who-] .opt { animation: answer .28s var(--pop) .46s backwards; } .bubble[class*=who-] .opt:nth-child(2) { animation-delay: .52s; } .bubble[class*=who-] .opt:nth-child(3) { animation-delay: .58s; } .bubble[class*=who-] .opt:nth-child(4) { animation-delay: .62s; }
+@keyframes say { from { opacity: 0; transform: translateY(12px); } } @keyframes answer { from { opacity: 0; transform: var(--from); } }
+
+/* Marge walks in, calmly. */
+.bubble.who-marge { animation: stroll .46s linear .06s backwards; } @keyframes stroll { from { transform: translateX(-112%); } 25% { transform: translate(-72%, -9px) rotate(-.8deg); } 50% { transform: translate(-36%, 0); } 75% { transform: translate(-11%, -6px) rotate(.6deg); } }
+/* Penelope glides. */
+.bubble.who-penelope { --from: translateX(20px); animation: glide .56s cubic-bezier(.16, .8, .3, 1) .04s backwards; } @keyframes glide { from { opacity: 0; transform: translateX(46%); } }
+/* Lorraine sweeps in, as if she owns the place. She does. */
+.bubble.who-lorraine { --from: rotate(-7deg) translateX(-30px); transform-origin: 0 100%; animation: sweep .5s .04s backwards; } @keyframes sweep { from { transform: rotate(-96deg); animation-timing-function: cubic-bezier(.3, .1, .4, 1); } 64% { transform: rotate(3deg); } 84% { transform: rotate(-1deg); } }
+/* Zane is a slide deck: zoom, and then the bullets fly in. */
+.bubble.who-zane { --from: translateX(110%); transform-origin: 50% 40%; animation: zoom .34s .04s backwards; } @keyframes zoom { from { opacity: 0; transform: scale(3.4); animation-timing-function: cubic-bezier(.1, .8, .3, 1); } 40% { opacity: 1; } 74% { transform: scale(.94); } } .bubble.who-zane .opt { animation-timing-function: cubic-bezier(.1, .8, .2, 1); }
+/* Chip slides in a little too smoothly, with a shine. */
+.bubble.who-chip { --from: translateX(-24px) skewX(-10deg); animation: slick .52s cubic-bezier(.1, .9, .15, 1) .04s backwards; } @keyframes slick { from { transform: translateX(112%) skewX(-12deg); } } .bubble.who-chip::after, .bubble.who-sterling::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: #ffffffb3; animation: glint .5s ease-in-out .38s backwards; }
+/* Sal comes in off the meat hook. */
+.bubble.who-sal { --from: translateY(-24px); transform-origin: 50% -190px; animation: hook .72s .02s backwards; } @keyframes hook { from { transform: translateY(-40%) rotate(46deg); animation-timing-function: cubic-bezier(.4, 0, .7, 1); } 34% { transform: rotate(-11deg); } 58% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
+/* Toni shouts. */
+.bubble.who-toni { --from: scale(1.25); transform-origin: 50% 0; animation: shout .5s .04s backwards; } @keyframes shout { from { opacity: 0; transform: scale(.3); } 22% { opacity: 1; transform: scale(1.1); } 36% { transform: scale(.95); } 50% { transform: scale(1.07) rotate(-1deg); } 64% { transform: scale(.97); } 78% { transform: scale(1.04) rotate(.8deg); } 90% { transform: scale(.99); } }
+/* Inspector Bloom is stamped down, and so is her name. */
+.bubble.who-bloom { --from: scale(1.5) rotate(-5deg); transform-origin: 50% 50%; animation: pressed .32s .06s backwards; } @keyframes pressed { from { opacity: 0; transform: scale(2.2) rotate(7deg); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 60% { opacity: 1; transform: scale(.95) rotate(-.6deg); } } .bubble.who-bloom .plate { animation: stamp .28s .34s backwards; }
+/* Kiki is a notification. Bzz. */
+.bubble.who-kiki { --from: scale(.4); transform-origin: 50% 0; animation: notify .56s .04s backwards; } @keyframes notify { from { opacity: 0; transform: translateY(-46cqh) scale(.5); animation-timing-function: cubic-bezier(.2, .8, .3, 1); } 40% { opacity: 1; transform: translateY(8px) scale(1.02); } 52% { transform: translateX(-7px) rotate(-1deg); } 60% { transform: translateX(7px) rotate(1deg); } 68% { transform: translateX(-6px) rotate(-.8deg); } 76% { transform: translateX(5px) rotate(.6deg); } 86% { transform: translateX(-2px); } }
+/* Dev flips it like a burger. */
+.bubble.who-dev { --from: perspective(600px) rotateX(-90deg); transform-origin: 50% 50%; animation: burger .54s .04s backwards; } @keyframes burger { from { transform: perspective(1200px) translateY(80%) rotateX(-400deg) scale(.7); animation-timing-function: cubic-bezier(.2, .5, .5, 1); } 48% { transform: perspective(1200px) translateY(-24%) rotateX(-150deg) scale(.85); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 78% { transform: perspective(1200px) scale(1.03, .95); } 90% { transform: perspective(1200px) scale(.99, 1.02); } }
+/* Rudy trips over the doorstep. */
+.bubble.who-rudy { --from: rotate(12deg) translateY(-30px); transform-origin: 100% 100%; animation: trip .62s .02s backwards; } @keyframes trip { from { transform: translateX(-112%) rotate(-3deg); animation-timing-function: cubic-bezier(.2, .4, .8, 1); } 34% { transform: translateX(-8%) rotate(-2deg); animation-timing-function: cubic-bezier(.6, 0, 1, .6); } 56% { transform: translate(5%, 26px) rotate(15deg); } 68% { transform: translate(3%, 12px) rotate(9deg); } 84% { transform: rotate(-3deg); } }
+/* Edna shuffles. Every step is a step. */
+.bubble.who-edna { --from: translateX(14px); animation: shuffle .74s ease-in-out .02s backwards; } @keyframes shuffle { from { transform: translateX(108%); } 14%, 22% { transform: translateX(72%) rotate(1.2deg); } 36%, 44% { transform: translateX(44%) rotate(-1deg); } 58%, 66% { transform: translateX(19%) rotate(.9deg); } 82%, 88% { transform: translateX(3%) rotate(-.5deg); } }
+/* Gil looks round the corner first. It could be dangerous. */
+.bubble.who-gil { --from: translateX(-20px); animation: peek .64s .02s backwards; } @keyframes peek { from { transform: translateX(-112%); animation-timing-function: cubic-bezier(.2, .8, .4, 1); } 26%, 38% { transform: translateX(-76%) rotate(5deg); } 54% { transform: translateX(-92%) rotate(2deg); animation-timing-function: cubic-bezier(.3, 0, .2, 1); } }
+/* Morty is no longer with us, and drifts through the floor. */
+.bubble.who-morty { --from: translateY(-16px); animation: haunt .74s ease-in-out .02s backwards; } @keyframes haunt { from { opacity: 0; transform: translateY(46%) scale(1.06); } 34% { opacity: .5; transform: translate(-12px, 24%) scale(1.03) rotate(-1.6deg); } 67% { opacity: .75; transform: translate(9px, 8%) rotate(1.1deg); } }
+/* Brenda doesn't knock. */
+.bubble.who-brenda { --from: translateX(-60px) skewX(14deg); transform-origin: 50% 100%; animation: barge .36s .04s backwards; } @keyframes barge { from { transform: translateX(-116%) skewX(-18deg); animation-timing-function: cubic-bezier(.5, 0, .9, .8); } 54% { transform: translateX(3%) skewX(11deg); } 74% { transform: translateX(-1%) skewX(-4deg); } }
+/* Gus arrives as a hug. */
+.bubble.who-gus { --from: scale(.7); transform-origin: 50% 60%; animation: hug .52s .04s backwards; } @keyframes hug { from { opacity: 0; transform: scale(1.5, .3); } 30% { opacity: 1; transform: scale(1.12, .92); } 54% { transform: scale(.92, 1.05); } 76% { transform: scale(1.03, .99); } }
+/* Priya arrives in a grid, on time. */
+.bubble.who-priya { --from: translateY(16px); animation: columns .4s steps(5) .06s backwards; } @keyframes columns { from { clip-path: inset(-30px 100% -8px -4px); } to { clip-path: inset(-30px -4px -8px); } }
+/* Dale gets halfway up and has a rest. */
+.bubble.who-dale { --from: translateY(30px); animation: slouch .84s .02s backwards; } @keyframes slouch { from { transform: translateY(116%); animation-timing-function: cubic-bezier(.2, .6, .4, 1); } 34% { transform: translateY(46%) rotate(-3deg); } 62% { transform: translateY(53%) rotate(-4deg); animation-timing-function: cubic-bezier(.4, 0, .3, 1); } }
+/* Quill is simply there. You didn't hear the door. */
+.bubble.who-quill, .bubble.tax { --from: none; animation: fade .4s linear .02s backwards; } .bubble.who-quill .plate, .bubble.tax > .plate { animation: none; }
+/* Delphine cuts straight through. */
+.bubble.who-delphine { --from: translateX(40px); animation: blade .36s cubic-bezier(.7, 0, .2, 1) .06s backwards; } @keyframes blade { from { clip-path: polygon(-20% -60px, -20% -60px, -60% 120%, -60% 120%); transform: translateX(26px); } to { clip-path: polygon(-20% -60px, 170% -60px, 130% 120%, -60% 120%); } }
+/* The Costa Plenty crowd: a captain on a swell, a surfer on a wave, a note under the door, and a man who is unveiled. */
+.bubble.who-nell { --from: rotate(-3deg) translateY(20px); transform-origin: 50% 160%; animation: swell .72s ease-in-out .02s backwards; } @keyframes swell { from { transform: translateY(112%) rotate(-9deg); } 36% { transform: translateY(-3%) rotate(6deg); } 60% { transform: translateY(2%) rotate(-3.4deg); } 82% { transform: translateY(-1%) rotate(1.3deg); } }
+.bubble.who-skip { --from: translate(40px, 20px) rotate(6deg); transform-origin: 0 100%; animation: surf .62s .02s backwards; } @keyframes surf { from { transform: translate(-112%, 34%) rotate(-24deg); animation-timing-function: cubic-bezier(.3, .3, .6, 1); } 48% { transform: translate(-14%, -9%) rotate(9deg); animation-timing-function: ease-in-out; } 74% { transform: translate(5%, 2%) rotate(-3deg); } }
+.bubble.who-coco { --from: translateY(-14px); transform-origin: 50% 100%; animation: undoor .5s .04s backwards; } @keyframes undoor { from { transform: perspective(900px) translateY(70%) rotateX(78deg); animation-timing-function: cubic-bezier(.2, .8, .4, 1); } 46% { transform: perspective(900px) translateY(6%) rotateX(68deg); animation-timing-function: cubic-bezier(.4, 0, .3, 1.2); } 82% { transform: perspective(900px) rotateX(-5deg); } }
+.bubble.who-sterling { --from: scale(.94); animation: unveil .5s cubic-bezier(.6, 0, .2, 1) .04s backwards; } @keyframes unveil { from { clip-path: inset(-30px 50% -20px); } to { clip-path: inset(-30px -10px -20px); } } .bubble.who-sterling::after { background: #ffd96ecc; }
+
+/* What came of it. Good news springs up, a small price turns over like a card, and a big one comes down hard. */
+.bubble.outcome { transform-origin: 50% 50%; animation: turnover .42s backwards; } .outcome > .speech { animation: say .24s var(--ease) .18s backwards; } .outcome > .go { animation: rise .24s var(--ease) .34s backwards; } .chips span { animation: pop .3s var(--pop) .26s backwards; } .chips span + span { animation-delay: .36s; } .chips span + span + span { animation-delay: .46s; }
+@keyframes turnover { from { opacity: 0; transform: perspective(1100px) rotateY(100deg) scale(.86); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 12% { opacity: 1; } 64% { transform: perspective(1100px) rotateY(-9deg); } 84% { transform: perspective(1100px) rotateY(3deg); } }
+.outcome:has(.up) { transform-origin: 50% 100%; animation-name: springs; animation-duration: .56s; } @keyframes springs { from { transform: translateY(112%) scale(.9, 1.1); animation-timing-function: cubic-bezier(.2, .6, .4, 1); } 40% { transform: translateY(-34px) scale(.98, 1.04); animation-timing-function: ease-in; } 60% { transform: scale(1.04, .92); animation-timing-function: ease-out; } 78% { transform: translateY(-9px) scale(.995, 1.01); animation-timing-function: ease-in; } 91% { transform: scale(1.01, .98); } }
+.outcome:has(.steep) { transform-origin: 50% 100%; animation-name: crash; animation-duration: .5s; } @keyframes crash { from { transform: translateY(-96cqh) rotate(-5deg); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 42% { transform: rotate(-3.4deg) scale(1.02, .95); animation-timing-function: ease-out; } 60% { transform: translateY(-10px) rotate(1.6deg); animation-timing-function: ease-in; } 78% { transform: rotate(-.8deg); } 90% { transform: rotate(.3deg); } }
+.outcome .steep { animation: stamp .28s .4s backwards; }
+
+/* While you were out: the safe is so full that coins hop out of it, like a block you bumped from below. */
+.bubble.windfall { transform-origin: 50% 100%; animation: bumped .5s backwards; } @keyframes bumped { from { opacity: 0; transform: translateY(60px) scale(.8); } 34% { opacity: 1; transform: translateY(-16px) scale(1.03); } 56% { transform: translateY(4px) scale(1.01, .97); } 78% { transform: translateY(-3px); } }
+.haul { position: relative; } .haul > i { position: absolute; left: 50%; bottom: 24px; width: 48px; height: 48px; margin-left: 4px; opacity: 0; pointer-events: none; animation: coinhop .52s .3s backwards; } .haul > i + i { animation-delay: .46s; margin-left: 28px; } .haul > i + i + i { animation-delay: .62s; margin-left: -20px; } .haul > i svg { width: 100%; height: 100%; }
+@keyframes coinhop { from { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.2, .7, .5, 1); } 45% { transform: translateY(-120px) rotateY(540deg); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 80% { opacity: 1; } to { opacity: 0; transform: translateY(-20px) rotateY(1080deg); } }
+.windfall > h2 { animation: say .24s var(--ease) .2s backwards; } .windfall > .num { animation: pop .34s var(--pop) .36s backwards; } .windfall > .speech { animation: say .24s var(--ease) .46s backwards; } .windfall > .go { animation: rise .24s var(--ease) .56s backwards; }
+
+/* New clothes: a flash of light, a spin, and a new you. */
+.evolve { position: absolute; inset: 0; opacity: 0; background: repeating-conic-gradient(from 4deg at 50% 38%, #fff 0 12deg, #ffeeb0 12deg 24deg); } #overlay > .evolve { pointer-events: none; animation: evolve .7s .06s backwards; }
+@keyframes evolve { from { opacity: 1; clip-path: circle(0% at 50% 38%); animation-timing-function: cubic-bezier(.5, 0, 1, .6); } 34% { opacity: 1; clip-path: circle(95% at 50% 38%); } 46% { opacity: 1; } to { opacity: 0; clip-path: circle(95% at 50% 38%); } }
+.bubble.evolved { transform-origin: 50% 50%; animation: twirl .58s .28s backwards; } @keyframes twirl { from { opacity: 0; transform: perspective(1200px) translateY(-30%) rotateY(-720deg) scale(.2); animation-timing-function: cubic-bezier(.2, .7, .3, 1); } 14% { opacity: 1; } 76% { transform: perspective(1200px) rotateY(12deg) scale(1.03); } 90% { transform: perspective(1200px) rotateY(-4deg); } } .evolved .plate { animation-delay: .62s; animation-duration: .26s; }
+
+/* Settling up for good: a worried shake of the head. */
+.bubble.sure { transform-origin: 50% 50%; animation: worried .52s backwards; } @keyframes worried { from { opacity: 0; transform: scale(.7); } 26% { opacity: 1; transform: scale(1.03); } 40% { transform: translateX(-11px) rotate(-2.2deg); } 54% { transform: translateX(9px) rotate(1.8deg); } 68% { transform: translateX(-6px) rotate(-1.2deg); } 82% { transform: translateX(3px) rotate(.6deg); } }
+/* The lights went out: they flicker back on. */
+.bubble.lights { animation: flicker .5s steps(1) backwards; } @keyframes flicker { from { opacity: 0; } 18% { opacity: .7; } 26% { opacity: 0; } 46% { opacity: .85; } 52% { opacity: .2; } 66% { opacity: 1; } 74% { opacity: .5; } 82% { opacity: 1; } }
+
+/* ---- the big moments ---- */
+/* A first: the spotlight finds a medal, which turns over until it catches the light. The lesson is on the back of a gold card. */
+.first { animation: fade .2s backwards; } .first.trophy { animation: spotlit .34s cubic-bezier(.5, 0, .3, 1) backwards; } @keyframes spotlit { from { clip-path: circle(0% at 50% 30%); } 50% { clip-path: circle(30% at 50% 30%); } to { clip-path: circle(110% at 50% 30%); } }
+.coin .medal { position: relative; animation: flipped .66s .08s backwards; } @keyframes flipped { from { opacity: 0; transform: translateY(70%) rotateY(-900deg) scale(.4); animation-timing-function: cubic-bezier(.2, .6, .5, 1); } 12% { opacity: 1; } 58% { transform: translateY(-16%) rotateY(-150deg) scale(1.12); animation-timing-function: cubic-bezier(.4, 0, .7, 1); } 82% { transform: rotateY(18deg) scale(1.02, .97); } }
+.coin .medal::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; background: #ffffffcc; animation: glint .55s ease-in-out .62s backwards; }
+.trophy h2 { animation: pop .3s var(--pop) .3s backwards; } .trophy h2 + p { animation: say .24s var(--ease) .38s backwards; } .trophy .lesson { position: relative; animation: cardflip .42s .4s backwards; } @keyframes cardflip { from { opacity: 0; transform: perspective(1000px) rotateY(-180deg) translateY(-24px); animation-timing-function: cubic-bezier(.3, .2, .4, 1); } 10% { opacity: 1; } 78% { transform: perspective(1000px) rotateY(10deg); } }
+.trophy .lesson::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none; background: repeating-linear-gradient(45deg, #ffc531 0 10px, #ffd96e 10px 20px); animation: goldback .42s .4s steps(1) backwards; } @keyframes goldback { from { opacity: 1; } 36% { opacity: 0; } to { opacity: 0; } }
+.trophy .go { animation: rise .22s var(--ease) .66s backwards; }
+
+/* A level: something lands, rattles, bursts, and the prize flies up out of it and lands with a squash. */
+.first.level { animation: outofgoal .3s cubic-bezier(.4, 0, .3, 1) backwards; } @keyframes outofgoal { from { clip-path: circle(0% at 50% 12%); } to { clip-path: circle(105% at 50% 12%); } }
+.level .rays { animation: rays 40s linear infinite, flare .4s var(--ease) .46s backwards; } @keyframes flare { from { opacity: 0; scale: .1; } } .rank { animation: pop .34s var(--pop) .1s backwards; }
+.box { position: absolute; inset: -4%; pointer-events: none; transform-origin: 50% 88%; animation: boxed .46s .02s backwards; } .box svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; } .box .bed { transform-origin: 50% 88%; animation: bedout .72s .02s backwards; } .box .cap { animation: capoff .82s .02s backwards; }
+@keyframes boxed { from { transform: translateY(-190%) rotate(-10deg); animation-timing-function: cubic-bezier(.5, 0, 1, .7); } 32% { transform: scale(1.14, .82); } 44% { transform: scale(.97, 1.04); } 53% { transform: rotate(-7deg); } 62% { transform: rotate(7deg) scale(1.02); } 71% { transform: rotate(-8deg) scale(1.05); } 80% { transform: rotate(8deg) scale(1.08); } 90% { transform: scale(1.16, .8); } to { transform: scale(.92, 1.16); } }
+@keyframes bedout { from, 66% { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(12%) scale(1.3, .5); } } @keyframes capoff { from, 55% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.1, .7, .4, 1); } 86% { opacity: 1; } to { opacity: 0; transform: translate(58%, -104%) rotate(96deg); } }
+.gift img { animation: prize .44s .45s backwards; } @keyframes prize { from { opacity: 0; transform: translateY(16%) scale(.1); animation-timing-function: cubic-bezier(.1, .8, .4, 1); } 12% { opacity: 1; } 46% { transform: translateY(-36%) scale(1.16) rotate(9deg); animation-timing-function: cubic-bezier(.6, 0, .9, .6); } 74% { transform: scale(1.16, .82); } 88% { transform: translateY(-4%) scale(.97, 1.04); } }
+.level h2 { animation: pop .3s var(--pop) .56s backwards; } .level .lesson { animation: say .22s var(--ease) .62s backwards; } .level .go { animation: rise .2s var(--ease) .68s backwards; } .level .skip { animation: fade .2s .72s backwards; }
+/* A goal with nothing new behind it: a coin jumps out of the block. */
+.level .coin .medal { animation: block .56s .04s backwards; } @keyframes block { from { opacity: 0; transform: translateY(110%) scale(.5); animation-timing-function: cubic-bezier(.1, .7, .4, 1); } 10% { opacity: 1; } 48% { transform: translateY(-54%) rotateY(1080deg); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 78% { transform: rotateY(1440deg) scale(1.1, .86); } 90% { transform: translateY(-5%) rotateY(1440deg) scale(.98, 1.03); } to { transform: rotateY(1440deg); } }
+
+/* A letter from Morty: the envelope's fold drops in, then it opens a third at a time. The flaps are blank paper, and are gone once the real letter shows. */
+.chapter .rank { animation-delay: .05s; } .chapter h2 { animation: say .26s var(--ease) .1s backwards; } .chapter h2 + p { animation: say .26s var(--ease) .16s backwards; } .chapter .go { animation: rise .22s var(--ease) .66s backwards; }
+.unfold { position: relative; animation: posted .32s .02s backwards; } @keyframes posted { from { opacity: 0; transform: translateY(-110cqh) rotate(-14deg); animation-timing-function: cubic-bezier(.4, .1, .8, .8); } 10% { opacity: 1; } 72% { transform: translateY(6px) rotate(1.6deg); } 88% { transform: translateY(-3px) rotate(-.6deg); } }
+.letter { animation: opened .62s steps(1) backwards; } @keyframes opened { from { clip-path: inset(33.3% 0); } 74% { clip-path: inset(-40px -40px 33.3%); } }
+.unfold::before, .unfold > s { content: ''; position: absolute; left: 0; right: 0; height: calc((100% - var(--s6)) / 3); opacity: 0; pointer-events: none; background: linear-gradient(#f6efe0, #fffaf0); border-radius: 4px; }
+.unfold::before { top: var(--s6); transform-origin: 50% 100%; animation: flapup .46s backwards; } .unfold > s { bottom: 0; transform-origin: 50% 0; animation: flapdown .62s backwards; }
+@keyframes flapup { from, 60% { opacity: 1; transform: perspective(900px) rotateX(-180deg); animation-timing-function: cubic-bezier(.5, 0, .7, 1); } to { opacity: 1; transform: perspective(900px); } } @keyframes flapdown { from, 72% { opacity: 1; transform: perspective(900px) rotateX(180deg); animation-timing-function: cubic-bezier(.5, 0, .7, 1); } to { opacity: 1; transform: perspective(900px); } }
+
+/* What the month made: a nod, a cheer, a jackpot, or a drop. */
+.payoff.small > * { animation: rise .35s var(--ease) backwards; }
+.payoff.good > * { animation: pop .45s var(--pop) backwards; } .payoff.good > .num { animation-delay: .1s; } .payoff.good > small { animation-delay: .22s; }
+.payoff.huge b { animation: chaching .6s cubic-bezier(.2, 1.5, .4, 1) backwards; } .payoff.huge .num { animation: chaching .6s cubic-bezier(.2, 1.5, .4, 1) .26s backwards, throb .4s ease-in-out .9s 3; } @keyframes chaching { from { opacity: 0; transform: scale(3.2) rotate(-9deg); } 55% { opacity: 1; } } @keyframes throb { 50% { transform: scale(1.07); } }
+.payoff.loss > * { animation: sinks .5s backwards; } .payoff.loss > .num { animation-delay: .14s; } .payoff.loss > small { animation-delay: .3s; } @keyframes sinks { from { opacity: 0; transform: translateY(-70px); animation-timing-function: cubic-bezier(.6, 0, 1, .8); } 40% { opacity: 1; transform: scale(1.06, .84); } 58% { transform: rotate(3deg); } 76% { transform: rotate(-1.4deg); } }
+.sealed { animation: sealed 1.3s backwards; } @keyframes sealed { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-26deg) scale(3); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 14% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(.92); } 20%, 80% { opacity: 1; transform: translate(-50%, -50%) rotate(-10deg); } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(-10deg) scale(1.1); } }
+
+/* ---- the scenes ---- */
+/* Tax: he puts his forms down in silence, and every receipt slides out of the shoebox. Then the verdict: filed with one clean stamp, or questioned, line by line. */
+.tax .shoebox { animation: say .3s var(--ease) .1s backwards; } .slip { animation: slip .4s var(--pop) .14s backwards; } @keyframes slip { from { transform: translateY(130px) rotate(5deg); } }
+.bubble.filed { animation: slidein .34s cubic-bezier(.2, .8, .3, 1) backwards; } @keyframes slidein { from { opacity: 0; transform: translateY(-18%); } } .filed > h2 { transform-origin: 40% 50%; animation: stamp .28s .3s backwards; } .filed > .stats > div { animation: rise .24s var(--ease) .44s backwards; } .filed > .stats > div + div { animation-delay: .5s; } .filed > .stats > div + div + div { animation-delay: .56s; }
+.bubble.fined { animation: itemized .62s steps(7) backwards; } @keyframes itemized { from { clip-path: inset(-30px -20px 100%); } to { clip-path: inset(-30px -20px -20px); } } .fined .stats .down { animation: stamp .28s .62s backwards; }
+
+/* Poker: a slow rise out of the dark, the choices are dealt, the felt rolls out, and the chips stack themselves. You rake it in, or your pockets turn out. */
+.bubble.stake { animation: saunter .5s cubic-bezier(.2, .9, .3, 1) .04s backwards; } @keyframes saunter { from { opacity: 0; transform: translateY(38%) rotate(2deg); } } .stake .opt { animation: dealt .34s var(--ease) .3s backwards; } .stake .opt:nth-child(2) { animation-delay: .38s; } .stake .opt:nth-child(3) { animation-delay: .46s; } .stake .opt:nth-child(4) { animation-delay: .54s; } @keyframes dealt { from { opacity: 0; transform: translateY(-120px) rotate(-30deg) scale(.7); } }
+.bubble.felt { animation: rollout .4s cubic-bezier(.3, .1, .3, 1) backwards; } @keyframes rollout { from { clip-path: inset(-34px 100% -20px -20px); transform: translateX(-14px); } to { clip-path: inset(-34px -20px -20px); } } .playcard { animation: dealt .34s var(--ease) calc(.16s + var(--i) * .1s) backwards; } .stack i { animation: chipdrop .2s cubic-bezier(.5, 0, 1, .8) calc(.2s + var(--n) * .025s) backwards; } @keyframes chipdrop { from { opacity: 0; transform: translateY(-34px); } }
+.bubble.raked { transform-origin: 50% 100%; animation: raked .5s backwards; } @keyframes raked { from { transform: translateY(-34%) scale(.8); opacity: 0; animation-timing-function: cubic-bezier(.4, 0, .8, .8); } 46% { opacity: 1; transform: translateY(12px) scale(1.05, .93); } 70% { transform: translateY(-6px) scale(.99, 1.01); } } .raked .num.big, .busted .num.big { animation: pop .34s var(--pop) .32s backwards; }
+.bubble.busted { transform-origin: 50% 0; animation: emptied .66s backwards; } @keyframes emptied { from { transform: translateY(-70cqh) rotate(172deg); animation-timing-function: cubic-bezier(.3, 0, .7, 1); } 48% { transform: rotate(-9deg); } 68% { transform: rotate(5deg); } 86% { transform: rotate(-1.6deg); } }
+
+/* The pitch: a spotlight looks for you, the doors open on three offers, and a deal is shaken on. */
+.bubble.ask-me { animation: searchlight .74s backwards; } @keyframes searchlight { from { clip-path: circle(64px at 0% 90%); animation-timing-function: ease-in-out; } 34% { clip-path: circle(72px at 88% 52%); animation-timing-function: ease-in-out; } 62% { clip-path: circle(84px at 24% 10%); animation-timing-function: cubic-bezier(.5, 0, .7, 1); } to { clip-path: circle(150% at 24% 10%); } }
+.bubble.table { animation: doors .4s cubic-bezier(.6, 0, .3, 1) .04s backwards; } @keyframes doors { from { clip-path: inset(-30px 50% -30px); } to { clip-path: inset(-30px -20px -30px); } } .offer { transform-origin: 50% 100%; animation: stepup .34s var(--pop) .28s backwards; } .offer:nth-child(2) { animation-delay: .38s; } .offer:nth-child(3) { animation-delay: .48s; } @keyframes stepup { from { opacity: 0; transform: translateY(24px) scale(.8); } }
+.bubble.deal { transform-origin: 50% 50%; animation: shaken .62s backwards; } @keyframes shaken { from { transform: translateX(110%) rotate(8deg); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 34% { transform: rotate(-1deg); } 46% { transform: translateY(-20px) rotate(-1.6deg); } 58% { transform: translateY(13px) rotate(1deg); } 70% { transform: translateY(-11px) rotate(-.8deg); } 82% { transform: translateY(6px); } 92% { transform: translateY(-2px); } }
+
+/* The repo run: a truck brakes hard, and slides. Then it either drives on, or the hook goes in and it's lifted, pull by pull. */
+.bubble.chase { transform-origin: 50% 100%; animation: skid .56s .02s backwards; } @keyframes skid { from { transform: translateX(118%) skewX(12deg); animation-timing-function: cubic-bezier(.1, .7, .4, 1); } 52% { transform: translateX(-3.4%) skewX(-10deg); } 72% { transform: translateX(1.4%) skewX(5deg); } 88% { transform: skewX(-1.6deg); } } .chase .opt { animation: answer .26s var(--pop) .34s backwards; --from: translateX(40px) skewX(-10deg); } .chase .opt + .opt { animation-delay: .4s; } .chase .opt + .opt + .opt { animation-delay: .46s; }
+.bubble.spared { transform-origin: 50% 100%; animation: relief .72s ease-in-out backwards; } @keyframes relief { from { opacity: 0; transform: scale(.94, .8); } 36% { opacity: 1; transform: scale(1.02, 1.07); } 74% { transform: scale(1.005, .985); } }
+.bubble.towed { transform-origin: 82% 0; animation: hoisted .8s backwards; } @keyframes hoisted { from { transform: translateY(116%) rotate(-9deg); } 24%, 32% { transform: translateY(66%) rotate(-7deg); } 48%, 56% { transform: translateY(30%) rotate(-8deg); } 74% { transform: translateY(-10px) rotate(-4deg); } 88% { transform: rotate(1.4deg); } }
+
+/* ---- small things ---- */
+/* The lock-in bar snaps up like a latch. */
+.lock { transform-origin: 50% 100%; animation: latch .24s backwards; } @keyframes latch { from { transform: translateY(100%); animation-timing-function: cubic-bezier(.6, 0, 1, .8); } 58% { transform: scaleY(1.12); } 80% { transform: scaleY(.98); } } .lock[data-leaving] { position: absolute; left: 0; right: 0; bottom: 0; }
+/* The goal unrolls what it means. */
+.hint { transform-origin: 50% 0; animation: unscroll .28s cubic-bezier(.3, 0, .2, 1) backwards; } @keyframes unscroll { from { clip-path: inset(0 0 100%); transform: translateY(-12px); } to { clip-path: inset(0); } }
+/* Marge leans in with help, and hops up with a tip. */
+.help { transform-origin: 100% 100%; animation: leanin .3s cubic-bezier(.2, 1.3, .4, 1) backwards; } @keyframes leanin { from { opacity: 0; transform: translateX(46%) rotate(9deg); } }
+.tip { transform-origin: 12% 100%; animation: hop .5s .3s backwards; } @keyframes hop { from { opacity: 0; transform: translateY(80px) scale(.9); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 38% { opacity: 1; transform: translateY(-16px) rotate(-1.2deg); animation-timing-function: ease-in; } 58% { transform: scale(1.02, .94); animation-timing-function: ease-out; } 76% { transform: translateY(-7px); animation-timing-function: ease-in; } }
+.coach > img { animation: hopin .46s backwards, nod 3s ease-in-out .46s infinite; } @keyframes hopin { from { transform: translateX(-130%); } 26% { transform: translate(-62%, -26px) rotate(-6deg); } 46% { transform: translateX(-28%) scale(1.04, .94); } 70% { transform: translate(-8%, -16px) rotate(4deg); } 88% { transform: scale(1.04, .94); } } .say { transform-origin: 0 88%; animation: speak .34s var(--pop) .16s backwards; } @keyframes speak { from { opacity: 0; transform: scale(.2) rotate(-6deg); } } .coach:has(ul) .say { transform-origin: 50% 100%; }
+/* The money map is a hologram: it scans in from the floor. */
+.tip.map { animation: hologram .42s steps(9) backwards; } @keyframes hologram { from { opacity: .3; clip-path: inset(96% 0 0); } 30% { opacity: 1; } 44% { opacity: .4; } 58% { opacity: 1; } 70% { opacity: .6; } to { opacity: 1; clip-path: inset(-40px -40px -40px); } }
+/* The news ticker switches on like an old television. */
+.wire { animation: switchon .42s backwards; } @keyframes switchon { from { transform: scale(0, .06); animation-timing-function: cubic-bezier(.2, .8, .3, 1); } 46% { transform: scale(1, .06); animation-timing-function: cubic-bezier(.3, 0, .2, 1.4); } }
+/* Small news at the top: a medal rolls in and its story opens out of it. Everything else drops in on a spring. */
+.toast { animation: dropin .5s backwards; } @keyframes dropin { from { transform: translateY(-160%); animation-timing-function: cubic-bezier(.2, .6, .5, 1); } 46% { transform: translateY(14px) scale(.99, 1.03); } 72% { transform: translateY(-5px); } }
+.toast.won { animation: openout .52s .3s cubic-bezier(.3, 0, .2, 1) backwards; } @keyframes openout { from { clip-path: inset(0 calc(100% - 68px) 0 0 round 34px); } to { clip-path: inset(0 0 0 0 round 18px); } } .toast.won .medal { animation: rollin .42s cubic-bezier(.2, .7, .3, 1) backwards; } @keyframes rollin { from { transform: translateX(-100cqw) rotate(-720deg); } } .toast.won > p { animation: say .24s var(--ease) .5s backwards; }
+
+/* ---- the world feels it ---- */
+#app:has(> #overlay > .news) > :is(#city, #ui) { animation: thud .26s .31s; } #app:has(> #overlay > .safe) > :is(#city, #ui) { animation: thud .34s .21s; } #app:has(> #overlay > .outcome .steep) > :is(#city, #ui) { animation: thud .36s .2s; } #app:has(> #overlay > .rival) > :is(#city, #ui) { animation: thud .26s .18s; }
+
+/* Less motion: morph.ts fades everything in instead, and a stamp stays just long enough to be read. */
+.calm .sealed { animation: held 1.2s !important; } @keyframes held { from, to { opacity: 0; transform: translate(-50%, -50%) rotate(-10deg); } 15%, 80% { opacity: 1; transform: translate(-50%, -50%) rotate(-10deg); } }

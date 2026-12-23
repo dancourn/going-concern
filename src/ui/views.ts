@@ -33,8 +33,8 @@ const face = (id: CharacterId): string => pic(id, 'face');
 const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
 const head = (title: string, sub: string): string => `<header><h2>${title}</h2><p>${rich(sub)}</p></header>`;
 const help = (menu: Menu, d: Draft): string => (d.helping ? `<div class="help">${face('marge')}<p>${rich(HELP[menu])}</p></div>` : '');
-/** Every menu is an object: a lid that stays put, and an inside that scrolls. */
-const object = (kind: string, lid: string, inner: string, foot = ''): string => `<div class="scrim" data-leave="fade" data-do="close"></div><div class="object ${kind} col" data-key="${kind}" data-leave="drop">${lid}<div class="sheet">${inner}</div>${foot}</div>`;
+/** Every menu is an object: a lid that stays put, and an inside that scrolls. What kind it is decides how it arrives (entrances.css), and `leave` how it goes (morph.ts). */
+const object = (kind: string, lid: string, inner: string, foot = '', leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="close"></div><div class="object ${kind} col" data-key="${kind}" data-leave="${leave}">${lid}<div class="sheet">${inner}</div>${foot}</div>`;
 const part = (title: string, inner: string, aside = '', id = ''): string => `<section data-part="${id}"><h3>${title}${aside ? `<span>${aside}</span>` : ''}</h3>${inner}</section>`;
 const count = (n: number, plus = false): string => `<span class="num ${tone(n)}" data-count="${n}" ${plus ? 'data-plus' : ''}>${plus ? signed(n) : money(n)}</span>`;
 const stat = (label: string, value: string, cls = ''): string => `<div><small>${label}</small><span class="num ${cls}">${value}</span></div>`;
@@ -48,7 +48,7 @@ class Offers {
   /** The strip along the bottom while something is picked up. */
   get foot(): string {
     const o = this.all.find((x) => x.act === this.d.pick && !x.off);
-    return o ? `<div class="lock" data-key="lock"><p><strong>${o.title}${o.price ? ` <span>${o.price}</span>` : ''}</strong><small>${rich(o.change)}</small></p><button class="go" data-do="lock" ${this.s.moves < 1 ? 'disabled' : ''}>${this.s.moves < 1 ? 'No moves left this month' : 'Lock it in · 1 move'}</button></div>` : '';
+    return o ? `<div class="lock" data-key="lock" data-leave="unlatch"><p><strong>${o.title}${o.price ? ` <span>${o.price}</span>` : ''}</strong><small>${rich(o.change)}</small></p><button class="go" data-do="lock" ${this.s.moves < 1 ? 'disabled' : ''}>${this.s.moves < 1 ? 'No moves left this month' : 'Lock it in · 1 move'}</button></div>` : '';
   }
 }
 export const row = (o: Choice): string => `<button class="opt ${o.on ? 'on' : ''} ${o.pic ? 'pictured' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}>${o.pic ?? ''}<span><strong>${o.title}</strong><small>${rich(o.note)}</small></span>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
@@ -89,7 +89,7 @@ export function mapNote(s: State, id: FlowId | null): string {
 
 export function deck(s: State, tip: Tip | null, paperRead: boolean, map: string): string {
   const nav = (what: string, art: string, name: string, dot = false): string => `<button class="nav" data-key="${what}" data-do="open:${what}">${pic(art)}${name}${dot ? '<i></i>' : ''}</button>`;
-  return `<div class="deck col">${map}${tip ? `<div class="tip" data-key="${tip.id}" data-leave="fade">${face('marge')}<p><strong>${tip.title}</strong>${rich(tip.text)}</p><button class="round" data-do="heard:${tip.id}" aria-label="Got it">${ICON.close}</button></div>` : ''}
+  return `<div class="deck col">${map}${tip ? `<div class="tip" data-key="${tip.id}" data-leave="file">${face('marge')}<p><strong>${tip.title}</strong>${rich(tip.text)}</p><button class="round" data-do="heard:${tip.id}" aria-label="Got it">${ICON.close}</button></div>` : ''}
 <nav class="bar">${isOpen(s, 'paper') ? nav('paper', 'paper', 'Paper', !paperRead) : ''}${isOpen(s, 'bank') ? nav('money', 'cash', 'Money') : ''}${isOpen(s, 'visitors') ? nav('office', s.outfit, 'Office') : ''}
 <button class="go" data-key="end" data-do="end" ${s.phase === 'plan' ? '' : 'disabled'}><span>End ${fullMonth(s.month)}</span>${isOpen(s, 'crew') ? pips(s) : ''}</button></nav></div>`;
 }
@@ -124,29 +124,29 @@ export function siteSheet(s: State, site: SiteId, d: Draft): string {
   const upgrades = isOpen(s, 'upgrades') ? part('Upgrades', `<div class="cards">${buy('upgrade:kitchen', 'grill', `Grill, level ${shop.kitchen + 1}`, 'Everyone serves more. **Lasts.**', kitchenCost(shop))}${buy('upgrade:looks', 'sign', `Sign, level ${shop.looks + 1}`, '10% more passers-by. **Lasts.**', looksCost(shop))}${ads}</div>`, '', 'upgrades') : '';
   const boss = isOpen(s, 'managers') ? part(managed ? 'Manager' : 'Hire a manager', managers, '', 'managers') : '';
   const moves = isOpen(s, 'crew') ? `<div class="moves ${idle ? 'none' : ''}"><span>${idle ? 'No moves left. End the month to get three more.' : `${s.moves} ${s.moves === 1 ? 'move' : 'moves'} left this month`}</span>${pips(s)}</div>` : '';
-  return object('shop', awning(def.name), `${help('shop', d)}${dial}${last}${moves}${crew}${upgrades}${suppliers}${boss}
+  return object(`shop at-${site}`, awning(def.name), `${help('shop', d)}${dial}${last}${moves}${crew}${upgrades}${suppliers}${boss}
 ${site === 'corner' ? '' : part('Give up the lease', `<div class="opts">${row(pick({ act: 'closeshop', pic: pic('lock'), title: `Close ${def.name}`, note: 'Sell the equipment for half its value', price: `+${money(resale(shop))}` }, 'You stop paying rent here. The shop and its reputation are gone.'))}</div>`)}`, offers.foot);
 }
 
 function leaseSheet(s: State, site: SiteId, d: Draft): string {
   const x = SITES[site], short = x.openCost - s.cash;
-  return object('shop', awning(x.name, 'vacant'), `${help('lease', d)}<div class="lot">${pic('key')}<p>${x.blurb}</p></div><div class="stats">${stat('People a month', x.traffic.toLocaleString())}${stat('Rent', money(x.rent))}${stat('To open', money(x.openCost))}</div>
+  return object('shop lease', awning(x.name, 'vacant'), `${help('lease', d)}<div class="lot">${pic('key')}<p>${x.blurb}</p></div><div class="stats">${stat('People a month', x.traffic.toLocaleString())}${stat('Rent', money(x.rent))}${stat('To open', money(x.openCost))}</div>
 <p class="note">${x.willingness > 0.5 ? `People here will pay about $${x.willingness.toFixed(2)} more than at the Corner.` : 'People here pay about the same as at the Corner.'} It opens with one employee, and you can't be in two places, so plan for a manager.</p>
 <button class="go" data-do="openshop" ${short > 0 || s.moves < 1 ? 'disabled' : ''}>${short > 0 ? `${money(short)} short` : `Open it for ${money(x.openCost)} · 1 move`}</button>`);
 }
 
 export function rivalSheet(s: State, d: Draft): string {
   const r = s.rival, c = shopAt(s, 'corner'), learned = r.lessons.at(-1);
-  return object('shop', awning('FRÄNK', 'frank'), `${help('rival', d)}${quote('chip', r.grudge >= 2 ? '"I think about you constantly. As a business."' : r.grudge === 1 ? '"I\'ve made a list. You\'re on it."' : '"Oh, the cart. How sweet."', learned ? `He last copied your ${learned === 'price' ? 'low prices' : learned === 'quality' ? 'quality' : 'marketing'}. It cost him something elsewhere.` : 'He watches what you do best, then copies it.')}
-${part('Him', `<div class="stats">${stat('Price', `$${r.price.toFixed(2)}`)}${stat('Quality', String(Math.round(r.quality)))}${stat('Took from you', (c.last?.rivalTook ?? 0).toLocaleString())}</div>`)}${part('You', `<div class="stats">${stat('Price', `$${c.price.toFixed(2)}`)}${stat('Reputation', String(Math.round(c.reputation)))}${stat('Times you won', String(r.defeats))}</div>`)}`);
+  return object('shop rival', awning('FRÄNK', 'frank'), `${help('rival', d)}${quote('chip', r.grudge >= 2 ? '"I think about you constantly. As a business."' : r.grudge === 1 ? '"I\'ve made a list. You\'re on it."' : '"Oh, the cart. How sweet."', learned ? `He last copied your ${learned === 'price' ? 'low prices' : learned === 'quality' ? 'quality' : 'marketing'}. It cost him something elsewhere.` : 'He watches what you do best, then copies it.')}
+${part('Him', `<div class="stats">${stat('Price', `$${r.price.toFixed(2)}`)}${stat('Quality', String(Math.round(r.quality)))}${stat('Took from you', (c.last?.rivalTook ?? 0).toLocaleString())}</div>`)}${part('You', `<div class="stats">${stat('Price', `$${c.price.toFixed(2)}`)}${stat('Reputation', String(Math.round(c.reputation)))}${stat('Times you won', String(r.defeats))}</div>`)}`, '', 'cut');
 }
 
 export function paperSheet(s: State, d: Draft): string {
   const p = s.paper, picture = PICTURED.find(([match]) => match.test(p.lead) || match.test(p.leadBody));
   if (!picture) throw new Error(`No picture for "${p.lead}"`);
-  return object('news', `<div class="mast"><div class="lid"><h2>The Daily Grind</h2>${tools()}</div><p><span>${fullMonth(s.month)}, year ${yearOf(s.month)}</span><span>Some of it is true</span></p></div>`, `${help('paper', d)}<h3 class="lead">${p.lead}</h3><div class="front"><div class="photo">${pic(picture[1])}</div><p>${rich(p.leadBody)}</p></div>
+  return object(`news v${s.month % 2}`, `<div class="mast"><div class="lid"><h2>The Daily Grind</h2>${tools()}</div><p><span>${fullMonth(s.month)}, year ${yearOf(s.month)}</span><span>Some of it is true</span></p></div>`, `${help('paper', d)}<h3 class="lead">${p.lead}</h3><div class="front"><div class="photo">${pic(picture[1])}</div><p>${rich(p.leadBody)}</p></div>
 <div class="inside"><h4>Also today</h4>${p.headlines.map((h, i) => `<div class="item"><p><strong>${h.text}</strong><small>By ${h.byline}</small></p>${h.checked ? `<b class="verdict ${h.shock !== null}">${h.shock ? 'Solid' : 'Hogwash'}</b>` : `<button class="check" data-do="investigate:${i}" ${s.moves < 1 ? 'disabled' : ''}>Check it<small>1 move</small></button>`}</div>`).join('')}</div>
-<p class="ad">${p.ad}</p>`);
+<p class="ad">${p.ad}</p>`, '', 'toss');
 }
 
 /** The door turns its wheel, swings open, and shows roughly how much is really in there. */
@@ -210,29 +210,30 @@ ${part('What the city says you are', `<div><p class="title-is">${title}</p><p cl
 ${part("Marge's notebook", notebook.length ? `<div class="notes">${notebook.map((t) => `<details><summary>${t.title}</summary><p>${rich(t.text)}</p></details>`).join('')}</div>` : '<p class="note">Empty for now. Every tip I give you ends up here.</p>')}`);
 }
 
-export const lostCard = (): string => `<div class="scrim"></div>${bubble('<h2>The lights went out</h2><p class="speech">Your browser stopped drawing the city. Your game is saved, exactly where you were. It comes back with simpler graphics, which you can change in Settings.</p><button class="go">Turn them back on</button>')}`;
-export const plate = (name: string, role: string): string => `<div class="plate"><b>${name}</b><span>${role}</span></div>`;
-export const bubble = (inner: string, cls = ''): string => `<div class="bubble col ${cls}" data-leave="fade">${inner}</div>`;
+export const lostCard = (): string => `<div class="scrim"></div>${bubble('<h2>The lights went out</h2><p class="speech">Your browser stopped drawing the city. Your game is saved, exactly where you were. It comes back with simpler graphics, which you can change in Settings.</p><button class="go">Turn them back on</button>', 'lights')}`;
+export const plate = (name: string, role: string): string => `<div class="plate" data-key="${name}"><b>${name}</b><span>${role}</span></div>`;
+/** `kind` is also its key, so a different kind of card is a new card, with its own way in. */
+export const bubble = (inner: string, kind: string, leave = 'tuck'): string => `<div class="bubble col ${kind}" data-key="${kind}" data-leave="${leave}">${inner}</div>`;
 
 export function eventCard(s: State): string {
   const e = EVENTS.find((x) => x.id === s.event);
   if (!e) throw new Error(`No event "${s.event}"`);
-  return bubble(`${plate(CAST[e.who].name, CAST[e.who].role)}<h2>${e.title}</h2><p class="speech">${rich(e.text)}</p><div class="opts">${e.choices.map((c, i) => { const off = c.cost !== undefined && s.cash < c.cost; return row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off }); }).join('')}</div>`);
+  return bubble(`${plate(CAST[e.who].name, CAST[e.who].role)}<h2>${e.title}</h2><p class="speech">${rich(e.text)}</p><div class="opts">${e.choices.map((c, i) => { const off = c.cost !== undefined && s.cash < c.cost; return row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off }); }).join('')}</div>`, `visitor who-${e.who}`, 'flick');
 }
 
 export function outcomeCard(who: CharacterId, text: string, chips: string[]): string {
-  return bubble(`${plate(CAST[who].name, CAST[who].role)}<p class="speech large">${rich(text)}</p>${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}<button class="go" data-do="continue">Continue</button>`);
+  return bubble(`${plate(CAST[who].name, CAST[who].role)}<p class="speech large">${rich(text)}</p>${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}<button class="go" data-do="continue">Continue</button>`, 'outcome');
 }
 
 export function firstCard(id: string): string {
   const f = FIRSTS.find((x) => x.id === id);
   if (!f) throw new Error(`No memento "${id}"`);
-  return `<div class="first" data-leave="fade"><div class="rays"></div><div class="col"><div class="coin"><div class="medal">${glyph(f.glyph)}</div></div><h2>${f.title}</h2><p>${f.story}</p><div class="lesson"><b>${f.concept}</b><p>${f.lesson}</p></div><button class="go" data-do="continue">Put it on the shelf</button></div></div>`;
+  return `<div class="first trophy" data-key="trophy" data-leave="shelve"><div class="rays"></div><div class="col"><div class="coin"><div class="medal">${glyph(f.glyph)}</div></div><h2>${f.title}</h2><p>${f.story}</p><div class="lesson"><b>${f.concept}</b><p>${f.lesson}</p></div><button class="go" data-do="continue">Put it on the shelf</button></div></div>`;
 }
 
 export function awayCard(s: State, amount: number): string {
   const id = s.shops.find((x) => x.manager)!.manager!;
-  return bubble(`${plate(MANAGERS[id].name, 'Kept the lights on')}<div class="haul">${face(id)}${pic('cash')}</div><h2>You were out. We weren't.</h2><span class="num big up" data-count="${amount}" data-plus>${signed(amount)}</span><p class="speech">Profit from your managed shops, after their costs. The safe holds one month's worth, and fills in a day.</p><button class="go" data-do="continue">Empty the safe</button>`);
+  return bubble(`${plate(MANAGERS[id].name, 'Kept the lights on')}<div class="haul">${face(id)}${pic('cash')}<i>${COIN}</i><i>${COIN}</i><i>${COIN}</i></div><h2>You were out. We weren't.</h2><span class="num big up" data-count="${amount}" data-plus>${signed(amount)}</span><p class="speech">Profit from your managed shops, after their costs. The safe holds one month's worth, and fills in a day.</p><button class="go" data-do="continue">Empty the safe</button>`, 'windfall');
 }
 
 export function reportSheet(s: State, d: Draft): string {
@@ -242,41 +243,48 @@ export function reportSheet(s: State, d: Draft): string {
   const line = (e: Entry, v: number): string => `<details><summary><span>${e.label}</span><b class="${tone(v)}">${signed(v)}</b></summary><p>${explain(e.why)}</p></details>`;
   const block = (title: string, xs: Entry[], v: (e: Entry) => number): string => (xs.length ? `<section class="lines"><h3>${title}<span>${signed(xs.reduce((a, e) => a + v(e), 0))}</span></h3>${xs.map((e) => line(e, v(e))).join('')}</section>` : '');
   const by = (g: Entry['group']): Entry[] => r.entries.filter((e) => e.group === g && e.profit !== 0), profit = (e: Entry): number => e.profit;
-  return object('receipt', `<div class="slot lid"><h2><small>Year ${yearOf(r.month)}</small>${fullMonth(r.month)}</h2><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button></div>`, `${help('report', d)}${goal(s, false)}${r.shocks.length ? `<p class="shock">${r.shocks.join('<br>')}</p>` : ''}
+  return object(r.profit < 0 ? 'receipt jam' : 'receipt', `<div class="slot lid"><h2><small>Year ${yearOf(r.month)}</small>${fullMonth(r.month)}</h2><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button></div>`, `${help('report', d)}${goal(s, false)}${r.shocks.length ? `<p class="shock">${r.shocks.join('<br>')}</p>` : ''}
 <div class="totals"><div><small>Profit</small>${count(r.profit, true)}</div><div><small>Cash change</small>${count(cash, true)}</div><b class="stamp ${r.profit >= 0 ? 'good' : 'poor'}">${r.profit >= 0 ? 'Profit' : 'Loss'}</b></div>
 <div class="quote">${face('marge')}<p>${r.marge}</p></div><p class="note">Tap any line to see why.</p>
-${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), profit)}${block('Everything else', by('other'), profit)}${block('Tax', by('tax'), profit)}${block('Cost of money', by('finance'), profit)}${block('Bought and sold', by('investing'), profit)}${block('Cash vs profit', r.entries.filter((e) => e.cash !== e.profit), (e) => e.cash - e.profit)}`, `<div class="foot"><button class="go" data-do="next">${s.cash < 0 ? 'Go outside. Quickly' : `${goalOf(s).now(s) >= goalOf(s).need ? 'Collect and go on to' : 'On to'} ${fullMonth(r.month + 1)}`}</button></div>`);
+${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), profit)}${block('Everything else', by('other'), profit)}${block('Tax', by('tax'), profit)}${block('Cost of money', by('finance'), profit)}${block('Bought and sold', by('investing'), profit)}${block('Cash vs profit', r.entries.filter((e) => e.cash !== e.profit), (e) => e.cash - e.profit)}`, `<div class="foot"><button class="go" data-do="next">${s.cash < 0 ? 'Go outside. Quickly' : `${goalOf(s).now(s) >= goalOf(s).need ? 'Collect and go on to' : 'On to'} ${fullMonth(r.month + 1)}`}</button></div>`, 'tear');
 }
 
 /** A whole screen for the moment something opens. */
 /** A letter from Morty, and the start of the next part of the story. */
 export function chapterCard(n: number): string {
   const c = CHAPTERS[n]!;
-  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="letter"><i>${COIN}</i><small>Letter ${n + 1} of ${CHAPTERS.length}, from your uncle</small><p>${rich(c.letter)}</p><b>Morty</b></div><button class="go" data-do="continue">${n === 0 ? 'Start' : 'Fold it away'}</button></div></div>`;
+  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1} of ${CHAPTERS.length}, from your uncle</small><p>${rich(c.letter)}</p><b>Morty</b></div><s></s></div><button class="go" data-do="continue">${n === 0 ? 'Start' : 'Fold it away'}</button></div></div>`;
 }
 export function outfitCard(s: State): string {
   const o = OUTFITS.find((x) => x.id === s.outfit)!;
-  return bubble(`${plate('You', `Worth ${money(netWorth(s))}`)}<h2>${o.name}</h2><p class="speech">${o.line}</p><button class="go" data-do="continue">Looking good</button>`);
+  return `<div class="evolve"></div>${bubble(`${plate('You', `Worth ${money(netWorth(s))}`)}<h2>${o.name}</h2><p class="speech">${o.line}</p><button class="go" data-do="continue">Looking good</button>`, 'evolved')}`;
 }
+/** What the prize is packed in: a chest, a present, or a serving dome. Each has a bed that stays and a cap that flies off. They take turns, level by level. */
+const packed = (bed: string, cap: string): string => `<svg class="bed" viewBox="0 0 200 200">${bed}</svg><svg class="cap" viewBox="0 0 200 200">${cap}</svg>`;
+const BOXES = [
+  packed('<rect x="36" y="100" width="128" height="80" rx="10" fill="#b06a30" stroke="#5a2d0e" stroke-width="6"/><path d="M36 128h128M36 154h128" stroke="#7e4518" stroke-width="4"/><path d="M58 100v80M142 100v80" stroke="#ffc531" stroke-width="15"/><rect x="30" y="94" width="140" height="17" rx="7" fill="#ffc531" stroke="#a86400" stroke-width="5"/>', '<path d="M34 102V84q0-42 46-42h40q46 0 46 42v18z" fill="#c98242" stroke="#5a2d0e" stroke-width="6"/><path d="M58 100V50M142 100V50" stroke="#ffc531" stroke-width="15"/><rect x="84" y="80" width="32" height="38" rx="8" fill="#ffe07e" stroke="#a86400" stroke-width="5"/><path d="M100 94v11" stroke="#5a2d0e" stroke-width="8" stroke-linecap="round"/>'),
+  packed('<rect x="40" y="92" width="120" height="88" rx="9" fill="#f0452e" stroke="#8e1d0c" stroke-width="6"/><path d="M100 95v82" stroke="#ffc531" stroke-width="24"/>', '<path d="M100 72Q58 74 56 48q8-26 44 24 36-50 44-24-2 26-44 24z" fill="#ffc531" stroke="#a86400" stroke-width="6" stroke-linejoin="round"/><rect x="30" y="70" width="140" height="34" rx="9" fill="#ff6a4a" stroke="#8e1d0c" stroke-width="6"/><path d="M100 73v28" stroke="#ffc531" stroke-width="24"/>'),
+  packed('<ellipse cx="100" cy="170" rx="92" ry="15" fill="#cfd6e6" stroke="#6a7490" stroke-width="6"/>', '<circle cx="100" cy="52" r="13" fill="#ffc531" stroke="#a86400" stroke-width="6"/><path d="M26 166q0-100 74-100t74 100z" fill="#e6ecf8" stroke="#6a7490" stroke-width="6" stroke-linejoin="round"/><path d="M46 148q4-54 40-64" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>'),
+];
 export function levelCard(level: number): string {
   const x = openedAt(level);
-  if (!x) return `<div class="first level" data-leave="fade"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="coin"><div class="medal">${glyph('crown')}</div></div><h2>Goal met</h2><p>There's always another one.</p><button class="go" data-do="continue">Keep going</button></div></div>`;
-  return `<div class="first level" data-leave="fade"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="gift">${pic(x.pic)}</div><h2>${x.name}</h2><div class="lesson"><p>${x.what}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
+  if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>Goal met</h2><p>There's always another one.</p><button class="go" data-do="continue">Keep going</button></div></div>`;
+  return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="gift" data-lands="460">${pic(x.pic)}<div class="box">${BOXES[level % BOXES.length]!}</div></div><h2>${x.name}</h2><div class="lesson"><p>${x.what}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
 }
-export const medal = (id: string): string => { const f = FIRSTS.find((x) => x.id === id); if (!f) throw new Error(`No memento "${id}"`); return `<div class="toast col"><div class="medal">${glyph(f.glyph)}</div><p><b>${f.title}</b><small>New medal: ${f.concept.toLowerCase()}</small></p></div>`; };
+export const medal = (id: string): string => { const f = FIRSTS.find((x) => x.id === id); if (!f) throw new Error(`No memento "${id}"`); return `<div class="toast won col" data-leave="up"><div class="medal">${glyph(f.glyph)}</div><p><b>${f.title}</b><small>New medal: ${f.concept.toLowerCase()}</small></p></div>`; };
 
 export function titleScreen(saved: State | null): string {
   return `<div class="title col" data-leave="fade"><div class="logo"><h1><span>Going</span><span>Concern</span></h1><p class="sub">From one hot dog cart to the whole city.</p></div><div class="acts">${saved ? `<button class="go" data-do="resume">Continue<small>${fullMonth(saved.month)}, year ${yearOf(saved.month)}. Level ${saved.level}.</small></button><button class="go alt" data-do="new">New game</button>` : '<button class="go" data-do="new">Play</button>'}<div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="settings">${ICON.gear}Settings</button></div></div></div>`;
 }
 
-const panel = (id: string, title: string, inner: string): string => `<div class="scrim" data-leave="fade" data-do="shut"></div><div class="object panel col" data-key="${id}" data-leave="drop"><div class="lid"><h2>${title}</h2><button class="round x" data-do="shut" aria-label="Close">${ICON.close}</button></div><div class="sheet">${inner}</div></div>`;
+const panel = (id: string, title: string, inner: string, leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="shut"></div><div class="object panel ${id} col" data-key="${id}" data-leave="${leave}"><div class="lid"><h2>${title}</h2><button class="round x" data-do="shut" aria-label="Close">${ICON.close}</button></div><div class="sheet">${inner}</div></div>`;
 const slide = (id: 'music' | 'effects', name: string): string => `<label class="set"><span>${name}</span><input type="range" data-set="${id}" min="0" max="1" step="0.05" value="${settings[id]}"></label>`;
 const flip = (id: 'calm' | 'saver' | 'buzz', name: string, note: string): string => `<button class="set" role="switch" aria-checked="${settings[id]}" data-do="toggle:${id}"><span>${name}<small>${note}</small></span><i></i></button>`;
 
 /** How the picture is being made. If the browser isn't using the graphics card, that is the first thing to fix. */
 export interface Running { speed: number; card: string; unaided: boolean }
 const HELPLESS = 'This browser is drawing the city **without your graphics card**, which is slow on any computer. Turn on graphics acceleration in the browser\'s settings, then restart it.';
-export const slowNote = (): string => `<div class="toast col">${pic('eye')}<p><b>Running without your graphics card</b><small>Settings says how to fix it</small></p></div>`;
+export const slowNote = (): string => `<div class="toast col" data-leave="up">${pic('eye')}<p><b>Running without your graphics card</b><small>Settings says how to fix it</small></p></div>`;
 
 export function settingsPanel(playing: boolean, how: Running): string {
   return panel('settings', 'Settings', `<section>${slide('music', 'Music')}${slide('effects', 'Sound effects')}</section><section>${'vibrate' in navigator && !framed ? flip('buzz', 'Vibration', 'A small tap when something lands') : ''}${flip('calm', 'Less motion', 'Shorter, gentler animations')}${flip('saver', 'Simple graphics', 'Smoother, and easier on the battery')}</section>
@@ -284,11 +292,11 @@ export function settingsPanel(playing: boolean, how: Running): string {
 }
 
 export function infoPanel(): string {
-  return panel('info', 'How to play', `<ul class="brief">${BRIEF.map(([id, line]) => `<li>${pic(id)}<span>${rich(line)}</span></li>`).join('')}</ul>${part('Good to know', `<div class="notes"><details><summary>What are moves?</summary><p>From level 2, you get three moves a month. Hiring, buying and switching suppliers each use one. Tap a choice to weigh it up, and <b>lock it in</b> when you mean it. Looking is free, and so is changing a price.</p></details><details><summary>What if I run out of cash?</summary><p>A tow truck sets off. You get five tries to raise the money before it reaches the cart. If it does, you keep the corner, lose everything else, and start climbing again.</p></details><details><summary>Why did I make a profit but lose cash?</summary><p>Paying back a loan or buying equipment uses cash, but neither is a loss. The bottom of the receipt shows the difference.</p></details><details><summary>Does it ever end?</summary><p>No. After the last unlock, each goal is worth twice the one before.</p></details></div>`)}<p class="note">Stuck in a menu? Tap the <b>?</b> in its corner.</p>`);
+  return panel('info', 'How to play', `<ul class="brief">${BRIEF.map(([id, line]) => `<li>${pic(id)}<span>${rich(line)}</span></li>`).join('')}</ul>${part('Good to know', `<div class="notes"><details><summary>What are moves?</summary><p>From level 2, you get three moves a month. Hiring, buying and switching suppliers each use one. Tap a choice to weigh it up, and <b>lock it in</b> when you mean it. Looking is free, and so is changing a price.</p></details><details><summary>What if I run out of cash?</summary><p>A tow truck sets off. You get five tries to raise the money before it reaches the cart. If it does, you keep the corner, lose everything else, and start climbing again.</p></details><details><summary>Why did I make a profit but lose cash?</summary><p>Paying back a loan or buying equipment uses cash, but neither is a loss. The bottom of the receipt shows the difference.</p></details><details><summary>Does it ever end?</summary><p>No. After the last unlock, each goal is worth twice the one before.</p></details></div>`)}<p class="note">Stuck in a menu? Tap the <b>?</b> in its corner.</p>`, 'shut');
 }
 
 export function creditsPanel(): string {
-  return panel('credits', 'Credits', `<div class="mark">${COIN}</div><section class="center"><h3>Going Concern</h3><p>Version ${VERSION}</p></section>${part('Made with', '<div class="keys"><div class="key"><span>Character shapes</span><b>MakeHuman, CC0</b></div><div class="key"><span>3D engine</span><b>three.js, MIT</b></div><div class="key"><span>Lettering</span><b>Bagel Fat One, OFL</b></div><div class="key"><span>Headlines</span><b>Alfa Slab One, OFL</b></div><div class="key"><span>Text</span><b>Instrument Sans, OFL</b></div></div>')}${part('Your privacy', '<p>No account, no ads, no tracking. Your game is stored on this device and never leaves it.</p>')}<p class="note">Any resemblance to real moguls is their own fault.</p>`);
+  return panel('credits', 'Credits', `<div class="mark">${COIN}</div><section class="center"><h3>Going Concern</h3><p>Version ${VERSION}</p></section>${part('Made with', '<div class="keys"><div class="key"><span>Character shapes</span><b>MakeHuman, CC0</b></div><div class="key"><span>3D engine</span><b>three.js, MIT</b></div><div class="key"><span>Lettering</span><b>Bagel Fat One, OFL</b></div><div class="key"><span>Headlines</span><b>Alfa Slab One, OFL</b></div><div class="key"><span>Text</span><b>Instrument Sans, OFL</b></div></div>')}${part('Your privacy', '<p>No account, no ads, no tracking. Your game is stored on this device and never leaves it.</p>')}<p class="note">Any resemblance to real moguls is their own fault.</p>`, 'scroll');
 }
 
 export function confirmPanel(): string {

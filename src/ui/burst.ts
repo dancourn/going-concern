@@ -15,7 +15,8 @@ export class Bursts {
   private flights: Flight[] = [];
   constructor(private readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext('2d')!; }
 
-  from(el: Element, pop: Pop): void { const r = boxOf(el); this.at(r.left + r.width / 2, r.top + r.height / 2, pop); }
+  /** Goes off once the thing is there: `data-lands` says how many milliseconds its entrance takes. */
+  from(el: Element, pop: Pop): void { setTimeout(() => { const r = boxOf(el); this.at(r.left + r.width / 2, r.top + r.height / 2, pop); }, Number(el.getAttribute('data-lands'))); }
   at(x: number, y: number, pop: Pop): void {
     if (settings.calm) return;
     const f = FORCE[pop]; this.wake();

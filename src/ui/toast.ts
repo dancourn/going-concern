@@ -1,6 +1,8 @@
-import { settings } from '../settings';
+import { arrive, retire } from './morph';
 
-/** Small news that never interrupts: slides in at the top, one at a time, and leaves by itself. */
+const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** Small news that never interrupts: arrives at the top, one at a time, and leaves by itself. */
 export class Toasts {
   private readonly waiting: string[] = [];
   private showing = false;
@@ -10,9 +12,10 @@ export class Toasts {
     this.showing = true;
     for (let html = this.waiting.shift(); html !== undefined; html = this.waiting.shift()) {
       this.host.innerHTML = html;
-      const el = this.host.firstElementChild!, away = { transform: 'translateY(-140%)' }, here = { transform: 'none' };
-      await el.animate([away, here, { ...here, offset: 0.92 }, away].map((k, i) => (i === 1 ? { ...k, offset: 0.09 } : k)), { duration: 3400, easing: settings.calm ? 'step-end' : 'cubic-bezier(.2,.9,.25,1)' }).finished;
-      this.host.replaceChildren();
+      const el = this.host.firstElementChild!;
+      arrive(el);
+      await wait(3180);
+      await retire(el);
     }
     this.showing = false;
   }
