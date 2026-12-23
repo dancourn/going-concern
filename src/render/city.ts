@@ -170,7 +170,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
     pond.roughness = 0.07 + Math.sin(time * 1.7) * 0.03;
     const ba = time * 0.045 + 1.9; blimp.position.set(-8 + Math.cos(ba) * 34, 38 + Math.sin(time * 0.6) * 0.5, -12 + Math.sin(ba) * 30); blimp.rotation.set(0, -ba - Math.PI / 2, Math.sin(time * 0.4) * 0.03);
     const fa = time * 0.22; for (let i = 0; i < birds.count; i++) { const row = Math.ceil(i / 2) * (i % 2 ? 1 : -1), a = fa - Math.abs(row) * 0.05, r = 30 + row * 1.5; birds.setMatrixAt(i, M4.compose(spot.set(Math.cos(a) * r, 26 + Math.sin(time * 1.1 + i) * 0.4, Math.sin(a) * r), Q.setFromAxisAngle(UP, -a + Math.PI), size.set(0.6, 0.6 + Math.sin(time * 9 + i * 1.3) * 1.2, 0.6))); } birds.instanceMatrix.needsUpdate = true;
-    for (const p of steam) { const d = p.userData as { x: number; z: number; t: number }, k = (d.t + time * 0.11) % 1; p.position.set(d.x + Math.sin(k * 4 + d.z) * 0.5 + k * 1.6, 0.1 + k * 6, d.z); p.scale.setScalar(1 + k * 4); p.material.opacity = Math.sin(k * Math.PI) * 0.3; p.material.color.lerpColors(day, night, Math.max(0, light - 0.12) / 0.88); }
+    for (const p of steam) { const d = p.userData as { x: number; z: number; t: number }, k = (d.t + time * 0.11) % 1; p.position.set(d.x + Math.sin(k * 4 + d.z) * 0.5 + k * 1.6, 0.1 + k * 6, d.z); p.scale.setScalar(1 + k * 4); p.material.opacity = Math.sin(k * Math.PI) * 0.3; p.material.color.lerpColors(day, night, Math.max(0, light - 0.8) / 0.2); }
   };
   return { root, tiles, windows, signs, halos, lamps, ground: [road, walk], leaves, blimp, tick, season: () => {}, dispose: () => giveBack(root) };
 }
