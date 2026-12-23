@@ -116,7 +116,7 @@ export interface RepoScene { kind: 'repo'; blocks: number; owed: number; unit: n
 export type Scene = TaxScene | PokerScene | PitchScene | RepoScene;
 
 export type Mood = 'calm' | 'boom' | 'crash';
-export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored';
+export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored' | 'you-linen';
 
 export interface History { month: number; cash: number; profit: number; netWorth: number }
 

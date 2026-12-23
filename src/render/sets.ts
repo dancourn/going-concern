@@ -8,9 +8,10 @@ import { asphalt, bokeh, canvas, glow, lettering, marble, puff, seeded, texture,
 export type SetId = 'attic' | 'alley' | 'office' | 'bank' | 'penthouse' | 'loft' | 'counter' | 'table' | 'studio';
 /** Where each character receives you. */
 export const HOME: Record<CharacterId | Outfit, SetId> = {
-  'you-wrinkled': 'alley', 'you-pressed': 'office', 'you-tailored': 'penthouse',
+  'you-wrinkled': 'alley', 'you-pressed': 'office', 'you-tailored': 'penthouse', 'you-linen': 'penthouse',
   morty: 'attic', marge: 'office', gil: 'office', lorraine: 'office', penelope: 'bank', chip: 'penthouse', zane: 'loft', priya: 'office', brenda: 'penthouse',
   sal: 'counter', toni: 'alley', bloom: 'counter', kiki: 'counter', dev: 'counter', rudy: 'alley', edna: 'counter', gus: 'counter', dale: 'alley', quill: 'office', delphine: 'studio',
+  nell: 'counter', skip: 'alley', coco: 'counter', sterling: 'penthouse',
 };
 /** The lights behind the person (left, right), and the colour and thickness of the air. */
 const MOOD: Record<SetId, { left: number; right: number; beam: number; shade: number; air: number }> = {

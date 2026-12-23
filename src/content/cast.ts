@@ -1,6 +1,7 @@
 export type CharacterId =
   | 'marge' | 'penelope' | 'lorraine' | 'zane' | 'chip' | 'sal' | 'toni' | 'bloom' | 'kiki' | 'dev'
-  | 'rudy' | 'edna' | 'gil' | 'morty' | 'brenda' | 'gus' | 'priya' | 'dale' | 'quill' | 'delphine';
+  | 'rudy' | 'edna' | 'gil' | 'morty' | 'brenda' | 'gus' | 'priya' | 'dale' | 'quill' | 'delphine'
+  | 'nell' | 'skip' | 'coco' | 'sterling';
 
 export const CAST: Record<CharacterId, { name: string; role: string }> = {
   marge: { name: 'Marge Dunmore', role: 'Your accountant' },
@@ -23,4 +24,8 @@ export const CAST: Record<CharacterId, { name: string; role: string }> = {
   quill: { name: 'Walter Quill', role: 'City tax office' },
   delphine: { name: 'Delphine Sharpe', role: 'Investor, The Deep End' },
   dale: { name: 'Dale Pike', role: 'Manager' },
+  nell: { name: 'Captain Nell Plum', role: 'Manager' },
+  skip: { name: 'Skip Anand', role: 'Manager' },
+  coco: { name: 'Coco Glow', role: 'Manager' },
+  sterling: { name: 'Sterling Worthington', role: 'Landlord, and very sorry about Morty' },
 };
