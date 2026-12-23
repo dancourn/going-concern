@@ -6,8 +6,11 @@ import { canvas, lettering, texture, wood } from './textures';
 /** Every shop stands on the front corner of its own block, where the camera can see it. */
 export const SPOT: Record<SiteId, { x: number; z: number; face: number }> = {
   corner: { x: 7.9, z: 7.9, face: Math.PI / 4 }, station: { x: 7.4, z: -22.6, face: Math.PI / 4 }, diner: { x: 34.4, z: 5.4, face: Math.PI / 4 }, plaza: { x: -21, z: 9, face: Math.PI / 4 }, stadium: { x: -21.6, z: -21.6, face: Math.PI / 4 },
+  boardwalk: { x: 7.9, z: 7.9, face: Math.PI / 4 }, sands: { x: 3, z: 25, face: Math.PI / 4 }, port: { x: -21.6, z: -21.6, face: Math.PI / 4 }, hotel: { x: 7.4, z: -22.6, face: Math.PI / 4 }, pier: { x: 24, z: 38, face: Math.PI / 4 },
 };
-export const RIVAL_SPOT: Record<SiteId, { x: number; z: number; face: number }> = {
+/** Chip has never left Lowside. */
+export type RivalSite = 'corner' | 'station' | 'diner' | 'plaza' | 'stadium';
+export const RIVAL_SPOT: Record<RivalSite, { x: number; z: number; face: number }> = {
   corner: { x: -4.2, z: 8.2, face: 0.25 }, station: { x: 8.4, z: -34.5, face: 1.3 }, diner: { x: 24.6, z: 8, face: 0.25 }, plaza: { x: -33.5, z: 8.2, face: 0.25 }, stadium: { x: -20.9, z: -38.6, face: 1.3 },
 };
 export const SIZE = 1.5;
@@ -57,7 +60,7 @@ export class PlayerStall extends Stall {
   private readonly leds: THREE.MeshBasicMaterial[] = [0x4affa0, 0xffc040, 0x5ab4ff].map((c) => new THREE.MeshBasicMaterial({ color: c }));
   /** Everything you paid for, standing where people can see it. */
   private invest(shop: Shop, insured: boolean): void {
-    const side = { corner: 1.75, station: 2, plaza: 3, stadium: 2, diner: 5.7 }[shop.site], back = shop.site === 'diner' ? -1 : -0.45, n = Math.min(4, shop.kitchen - 1);
+    const side = { corner: 1.75, station: 2, plaza: 3, stadium: 2, diner: 5.7, boardwalk: 2, sands: 2, port: 2, hotel: 2, pier: 2 }[shop.site], back = shop.site === 'diner' ? -1 : -0.45, n = Math.min(4, shop.kitchen - 1);
     // A faster kitchen runs on more computers than a hot dog should need.
     for (let i = 0; i < n; i++) {
       const g = new THREE.Group(); g.position.set(-side - i * 0.66, 0, back); this.root.add(g);
@@ -117,7 +120,7 @@ export class PlayerStall extends Stall {
     this.sign("Morty's", 5.4, 1.5, '#ffd9a0', null, -0.4, 4.1, 0.6, 3.4); void paint;
   }
   private dress(shop: Shop): void {
-    const tall = { corner: 2.5, station: 3.2, plaza: 3, stadium: 3.2, diner: 3.6 }[shop.site], wide = { corner: 1.6, station: 1.9, plaza: 2.6, stadium: 1.9, diner: 5.4 }[shop.site];
+    const tall = { corner: 2.5, station: 3.2, plaza: 3, stadium: 3.2, diner: 3.6, boardwalk: 3.2, sands: 3.2, port: 3.2, hotel: 3.2, pier: 3.2 }[shop.site], wide = { corner: 1.6, station: 1.9, plaza: 2.6, stadium: 1.9, diner: 5.4, boardwalk: 1.9, sands: 1.9, port: 1.9, hotel: 1.9, pier: 1.9 }[shop.site];
     for (let i = 1; i < Math.min(shop.kitchen, 5); i++) this.add(new THREE.CylinderGeometry(0.055, 0.055, 0.7 + i * 0.1, 14), this.steel, 0.4 + i * 0.16, (shop.site === 'corner' ? 1.7 : tall) + 0.2, -0.32);
     if (shop.looks >= 1) {
       const zs = shop.site === 'diner' ? 3 : 1.5; for (const s of [-1, 1]) this.add(new THREE.CylinderGeometry(0.03, 0.035, 3.2, 8), this.iron, s * wide, 1.6, zs);
@@ -128,7 +131,7 @@ export class PlayerStall extends Stall {
 }
 
 export class RivalStall extends Stall {
-  constructor(site: SiteId) {
+  constructor(site: RivalSite) {
     super(); const s = RIVAL_SPOT[site]; this.root.position.set(s.x, 0.2, s.z); this.root.rotation.y = s.face; this.root.scale.setScalar(1.25);
     const lacquer = std({ color: 0x0f1013, roughness: 0.14, metalness: 0.5 }), gold = std({ color: 0xc8963e, roughness: 0.24, metalness: 1 }), glass = std({ color: 0x6a5a40, emissive: 0xffd9a0, emissiveIntensity: 0.4, roughness: 0.1 }); glass.userData = { power: 0.7 }; this.glowing.push(glass);
     this.add(new THREE.BoxGeometry(3.4, 1.05, 1.8), lacquer, 0, 0.53, 0); this.add(new THREE.BoxGeometry(3.3, 1.35, 1.7), glass, 0, 1.75, 0); this.add(new THREE.BoxGeometry(3.6, 0.5, 2), lacquer, 0, 2.65, 0);

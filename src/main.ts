@@ -1,7 +1,7 @@
 import './ui/style.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
-import type { ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
+import type { FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
 import { achieve, callVisitor, choose, collectFirsts, collectOffline, endMonth, endScene, newGame, nextMonth, startScene } from './sim/game';
 import { taxDue, claim } from './sim/scenes/tax';
 import * as poker from './sim/scenes/poker';
@@ -9,7 +9,7 @@ import * as pitch from './sim/scenes/pitch';
 import type { Investor } from './sim/partners';
 import { scramble } from './sim/scenes/repo';
 import * as act from './sim/actions';
-import { EVENTS } from './content/events';
+import { eventBy } from './content/visitors';
 import { CAST, type CharacterId } from './content/cast';
 import { openedAt, type Unlock } from './content/levels';
 import { chapterAt } from './content/chapters';
@@ -26,7 +26,7 @@ import type { Menu } from './content/guide';
 import { buzz, saveSettings, settings } from './settings';
 import { store } from './store';
 import { brief, money, signed } from './ui/format';
-import type { FlowId } from './sim/flows';
+import { openSave } from './sim/save';
 import { payday, type Payday } from './sim/payday';
 
 const SAVE = 'going-concern-save-3';
@@ -117,10 +117,7 @@ class Game {
   private fresh(): State { return newGame(Math.floor(Math.random() * 2 ** 31), Date.now()); }
   private load(): State | null {
     const raw = store.get(SAVE);
-    if (raw === null) return null;
-    const s = JSON.parse(raw) as State;
-    if (s.version !== 3) throw new Error(`Save is version ${String(s.version)}, expected 3`);
-    return s;
+    return raw === null ? null : openSave(raw);
   }
   private save(): void {
     if (this.atTitle) return;
@@ -234,7 +231,7 @@ class Game {
       case 'way': return this.play('coin', () => scramble(s, arg));
       case 'leave': return this.leaveScene();
 
-      case 'price': { const shop = act.shopAt(s, here()); act.setPrice(s, here(), Math.min(20, Math.max(0.5, shop.price + Number(arg)))); sound.play('tap'); this.save(); return this.draw(); }
+      case 'price': { const shop = act.shopAt(s, here()); act.setPrice(s, here(), Math.min(25, Math.max(0.5, shop.price + Number(arg)))); sound.play('tap'); this.save(); return this.draw(); }
       case 'hire': return this.did('stamp', () => act.hire(s, here()), 'sparks');
       case 'letgo': return this.did('bad', () => act.letGo(s, here()));
       case 'supplier': return this.did('stamp', () => act.setSupplier(s, here(), arg as SupplierId));
@@ -323,9 +320,7 @@ class Game {
     const s = this.s;
     if (s.phase === 'scene') return this.stand();
     if (s.phase !== 'event') { this.city.leave(s); this.city.home(s); return; }
-    const event = EVENTS.find((e) => e.id === s.event);
-    if (!event) throw new Error(`No event "${s.event}"`);
-    await this.city.enter(event.who);
+    await this.city.enter(eventBy(s.event!).who);
   }
 
   // ---- scenes you play ----
@@ -369,8 +364,7 @@ class Game {
   }
 
   private choose(index: number): void {
-    const s = this.s, event = EVENTS.find((e) => e.id === s.event);
-    if (!event) throw new Error(`No event "${s.event}"`);
+    const s = this.s, event = eventBy(s.event!);
     const traits = { ...s.traits }, cash = s.cash, known = new Set(Object.keys(s.memories));
     let text = '';
     this.reached = achieve(s, () => { text = choose(s, index); }) || this.reached;
@@ -408,7 +402,7 @@ class Game {
     const land = (): void => { till.animate(THUMP, { duration: 160 }); if (performance.now() - ding > 130) { ding = performance.now(); sound.play('coin'); } };
     await this.city.sunset(s, (k) => { this.tell(before + (report.closing - before) * k); }, (site) => pops.fly(this.city.spot(site), to, PAYOFF[how].coins, land));
     this.shown = report.closing;
-    await this.payoff(report.profit, how);
+    await this.payoff(report.made, how);
     this.playing = false;
     this.city.sync(s, false);
     sound.play('paper');
@@ -418,14 +412,14 @@ class Game {
   }
 
   /** What the month made, as loud as it deserves. A tap skips it, like the sunset. */
-  private async payoff(profit: number, how: Payday): Promise<void> {
+  private async payoff(made: number, how: Payday): Promise<void> {
     const p = PAYOFF[how], el = document.createElement('div');
-    el.className = `payoff ${how}`; el.innerHTML = `<b>${p.say}</b><span class="num"></span><small>${profit < 0 ? 'lost' : 'profit'} this month</small>`;
+    el.className = `payoff ${how}`; el.innerHTML = `<b>${p.say}</b><span class="num"></span><small>${made < 0 ? 'lost' : 'made'} this month</small>`;
     $('app').append(el);
     sound.play(p.cue); buzz(p.buzz); pops.rain(p.rain);
     if (how === 'huge' || how === 'loss') this.city.jolt();
-    const num = el.querySelector('span')!, sign = profit < 0 ? '' : '+';
-    await this.city.tween(settings.calm ? 0.8 : p.secs, (k) => { num.textContent = `${sign}${brief(Math.round(profit * (1 - (1 - Math.min(1, k * 1.8)) ** 3)))}`; });
+    const num = el.querySelector('span')!, sign = made < 0 ? '' : '+';
+    await this.city.tween(settings.calm ? 0.8 : p.secs, (k) => { num.textContent = `${sign}${brief(Math.round(made * (1 - (1 - Math.min(1, k * 1.8)) ** 3)))}`; });
     void el.animate({ opacity: 0, transform: 'scale(1.08)' }, { duration: 220, fill: 'forwards' }).finished.then(() => el.remove());
   }
 
@@ -488,6 +482,7 @@ class Game {
       case 'bank': return this.open({ kind: 'money' });
       case 'rival': this.city.focus('corner'); return this.open({ kind: 'rival' });
       case 'vision': this.city.setVision(true, this.s); sound.play('vision'); return this.draw();
+      case 'costa': case 'seasons': case 'sands': case 'shutter': case 'port': case 'hotel': case 'pier': return this.draw();
     }
   }
 

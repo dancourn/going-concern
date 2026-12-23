@@ -44,46 +44,48 @@ const trafficMult = (shock: Shock, site: SiteId): number =>
 
 const product = (xs: number[]): number => xs.reduce((a, b) => a * b, 1);
 
-/** Closed for the season, a shop sells nothing, pays nobody, and owes this part of the rent. */
-export const SHUT_RENT = 0.5;
-/** One month of trading for one shop. Pure: reads the state, changes nothing. */
-export function trade(s: State, shop: Shop, shocks: Shock[], price = shop.price, staff = shop.staff): ShopMonth {
+/** What a shop faces this month, whatever it charges and however many people work there. */
+function outlook(s: State, shop: Shop, shocks: Shock[]) {
   const site = SITES[shop.site];
   const factors = [
     { label: 'Time of year', mult: site.season[calendarMonth(s.month)]! },
     { label: 'Buzz and signage', mult: shop.buzz * (1 + 0.1 * shop.looks) },
     ...shocks.filter((x) => trafficMult(x, shop.site) !== 1).map((x) => ({ label: x.result, mult: trafficMult(x, shop.site) })),
   ];
-  const passers = Math.round(site.traffic * product(factors.map((f) => f.mult)));
-  if (shop.shut !== null) { const rent = Math.round(rentOf(s, shop) * SHUT_RENT); return { passers, factors, wanted: 0, rivalTook: 0, capacity: 0, sold: 0, turnedAway: 0, price, unitCost: unitCost(s, shop), sales: 0, ingredients: 0, wages: 0, managerPay: 0, rent, profit: -rent }; }
-
-  const you = appeal(fairPrice(shop.reputation, shop.site), price);
-  const them = s.rival.reach[shop.site] * appeal(fairPrice(s.rival.quality, shop.site), s.rival.price);
-  const wanted = Math.round((passers * you) / (1 + you + them));
-  const rivalTook = Math.round((passers * them) / (1 + you + them));
-
-  const capacity = crewCapacity(s, shop, staff);
-  const sold = Math.min(wanted, capacity);
-  const manager = shop.manager ? MANAGERS[shop.manager] : null;
-  const cost = unitCost(s, shop) * product(shocks.map((x) => x.ingredients ?? 1));
-
-  const sales = Math.round(sold * price);
-  const ingredients = Math.round(sold * cost);
-  const wages = Math.round(staff * WAGE * product(shocks.map((x) => x.wages ?? 1)));
-  const rent = rentOf(s, shop);
-  const managerPay = manager?.salary ?? 0;
   return {
-    passers, factors, wanted, rivalTook, capacity, sold, turnedAway: wanted - sold, price, unitCost: cost,
-    sales, ingredients, wages, managerPay, rent, profit: sales - ingredients - wages - managerPay - rent,
+    factors, passers: Math.round(site.traffic * product(factors.map((f) => f.mult))),
+    worth: fairPrice(shop.reputation, shop.site), them: s.rival.reach[shop.site] * appeal(fairPrice(s.rival.quality, shop.site), s.rival.price),
+    unitCost: unitCost(s, shop) * product(shocks.map((x) => x.ingredients ?? 1)), wage: WAGE * product(shocks.map((x) => x.wages ?? 1)),
+    managerPay: shop.manager ? MANAGERS[shop.manager].salary : 0, rent: rentOf(s, shop),
   };
+}
+type Outlook = ReturnType<typeof outlook>;
+
+/** What comes of it at this price, with this many staff who can serve this many people. */
+function sell(o: Outlook, capacity: number, price: number, staff: number) {
+  const you = appeal(o.worth, price), all = 1 + you + o.them, wanted = Math.round((o.passers * you) / all), sold = Math.min(wanted, capacity);
+  const sales = Math.round(sold * price), ingredients = Math.round(sold * o.unitCost), wages = Math.round(staff * o.wage);
+  return { wanted, rivalTook: Math.round((o.passers * o.them) / all), sold, turnedAway: wanted - sold, sales, ingredients, wages, profit: sales - ingredients - wages - o.managerPay - o.rent };
+}
+
+/** Closed for the season, a shop sells nothing, pays nobody, and owes this part of the rent. */
+export const SHUT_RENT = 0.5;
+/** One month of trading for one shop. Pure: reads the state, changes nothing. */
+export function trade(s: State, shop: Shop, shocks: Shock[], price = shop.price, staff = shop.staff): ShopMonth {
+  const { factors, passers, unitCost, managerPay, rent, ...o } = outlook(s, shop, shocks);
+  if (shop.shut !== null) { const half = Math.round(rent * SHUT_RENT); return { passers, factors, wanted: 0, rivalTook: 0, capacity: 0, sold: 0, turnedAway: 0, price, unitCost, sales: 0, ingredients: 0, wages: 0, managerPay: 0, rent: half, profit: -half }; }
+  const capacity = crewCapacity(s, shop, staff);
+  return { passers, factors, capacity, price, unitCost, managerPay, rent, ...sell({ ...o, factors, passers, unitCost, managerPay, rent }, capacity, price, staff) };
 }
 
 /** Whoever is in charge sets price and staffing for a normal month. They don't read the paper. */
 export function managerPlan(s: State, shop: Shop, boss: ManagerId): { price: number; staff: number } {
+  const o = outlook(s, shop, []);
   let best = { price: shop.price, staff: shop.staff, profit: -Infinity };
   for (let staff = 0; staff <= 14; staff++) {
+    const capacity = crewCapacity(s, shop, staff);
     for (let price = 2.5; price <= 18; price += 0.25) {
-      const { profit } = trade(s, shop, [], price, staff);
+      const { profit } = sell(o, capacity, price, staff);
       if (profit > best.profit) best = { price, staff, profit };
     }
   }

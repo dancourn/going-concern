@@ -1,4 +1,4 @@
-import type { Entry, Loan, Shop, State } from './types';
+import type { Entry, FlowId, Loan, Shop, State } from './types';
 
 type Posting = Pick<Entry, 'label' | 'why' | 'group'> & Partial<Pick<Entry, 'cash' | 'profit' | 'capital' | 'flow'>>;
 
@@ -41,6 +41,12 @@ export const equity = (s: State): number =>
 /** What outside investors own of the equity. Losses are not passed to them. */
 export const investorsPart = (s: State): number => Math.round(Math.max(0, equity(s)) * s.partners.reduce((a, p) => a + p.share, 0));
 export const netWorth = (s: State): number => equity(s) - investorsPart(s);
+
+/** Last month's money, by who it came from and who it went to. */
+export function lastFlows(s: State): Record<FlowId, number> {
+  if (!s.flows) throw new Error('No month has ended yet');
+  return s.flows;
+}
 
 export function paymentFor(balance: number, rate: number, months: number): number {
   const r = rate / 12;

@@ -5,13 +5,14 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import type { CharacterId } from '../content/cast';
+import { sitesIn } from '../content/cities';
 import { SITES } from '../content/sites';
 import { isOpen, siteOpen, unlocks, type Unlock } from '../content/levels';
 import { settings } from '../settings';
 import { framed, glass } from '../ui/phone';
 import { SHOCKS } from '../content/news';
-import type { Outfit, Shop, SiteId, State } from '../sim/types';
-import { flows, type FlowId } from '../sim/flows';
+import type { FlowId, Outfit, Shop, SiteId, State } from '../sim/types';
+import { lastFlows } from '../sim/books';
 import { FLOWS } from '../content/flows';
 import { pic } from '../ui/pictures';
 import { calendarMonth, trade } from '../sim/market';
@@ -21,7 +22,7 @@ import { HOME, StageSet, type SetId } from './sets';
 import { MarketWeather } from './weather';
 import { TowTruck } from './truck';
 import { Sky, type Light } from './sky';
-import { EmptyLot, PlayerStall, RivalStall, SPOT, Stall } from './stalls';
+import { EmptyLot, PlayerStall, RivalStall, SPOT, Stall, type RivalSite } from './stalls';
 import { Crowd, PITCH, Traffic, buildCity, type CityModel } from './city';
 import { canvas, glow, texture } from './textures';
 
@@ -40,6 +41,7 @@ const STREETS: Record<Unlock, [number, number][]> = {
   tax: [], pitch: [], poker: [],
   crew: [[1, 1]], upgrades: [[-1, 1]], visitors: [[0, 1]], suppliers: [[1, 0]], vision: [[1, -1]], paper: [[-1, 0]], bank: [[2, 0]], station: [[0, -1]],
   managers: [[2, -1], [2, 1]], ads: [[-2, 1], [-2, 0]], plaza: [[-1, 2], [0, 2], [1, 2]], rival: [[-2, -2], [-2, -1], [-1, -2]], stadium: [[-1, -1]], diner: [[0, -2], [1, -2], [2, -2], [-2, 2], [2, 2]],
+  costa: [], seasons: [], sands: [], shutter: [], port: [], hotel: [], pier: [],
 };
 const LIMIT = { x: [-62, 52], z: [-62, 46] } as const;
 const LEAVES = { spring: 0x9ac85a, summer: 0x5f9a3a, autumn: 0xe07a2a, winter: 0xd8dce0 } as const;
@@ -54,7 +56,7 @@ const DETAIL = [
 ] as const;
 const SIMPLE = 3;
 /** Where each payment really goes: Pike Homes, the bank, the houses past the park, the road out of town, and the rooms above the laundry. */
-const STOP: Record<Exclude<FlowId, 'kept'>, [number, number, number]> = { customers: [3, 2, 23], supplier: [31, 3, 13], rent: [25, 10.5, 25], wages: [-24, 8, 27], bank: [29, 13, -29], living: [-7, 12, 3], partners: [-33, 24, -4] };
+const STOP: Record<Exclude<FlowId, 'kept'>, [number, number, number]> = { home: [-34, 4, -34], customers: [3, 2, 23], supplier: [31, 3, 13], rent: [25, 10.5, 25], wages: [-24, 8, 27], bank: [29, 13, -29], living: [-7, 12, 3], partners: [-33, 24, -4] };
 const usd = (n: number): string => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 
 const GRADE = {
@@ -211,12 +213,12 @@ export class Stage {
     const wetClue = s.phase === 'report' && s.report!.shocks.includes(SHOCKS.find((x) => x.id === 'rain')!.result);
     this.gloomGoal = wetClue ? 1 : s.market.mood === 'crash' ? CRASH_GLOOM : season === 'winter' ? 0.38 : 0; this.market.set(s.market.mood);
     const paint = s.memories['rebranded'] !== undefined;
-    for (const site of Object.keys(SITES) as SiteId[]) {
+    for (const site of sitesIn(s.city)) {
       if (!siteOpen(s, site)) { const old = this.shops.get(site); if (old) { this.clear(old.view); this.shops.delete(site); } continue; }
       const shop = s.shops.find((x) => x.site === site), key = shop ? `${shop.kitchen} ${shop.looks} ${shop.staff} ${shop.supplier} ${s.insured} ${paint}` : 'empty', old = this.shops.get(site);
       if (old?.key !== key) { if (old) this.clear(old.view); const view = shop ? new PlayerStall(shop, paint, s.insured) : new EmptyLot(site); view.root.userData = { tap: { kind: 'site', site } }; this.world.add(view.root); this.shops.set(site, { key, view }); if (celebrate && old && shop) this.arrive(view.root, old.key === 'empty', site); }
       const open = s.rival.reach[site] > 0, rival = this.rivals.get(site);
-      if (open && !rival) { const v = new RivalStall(site); v.root.userData = { tap: { kind: 'rival' } }; this.world.add(v.root); this.rivals.set(site, v); if (celebrate) this.arrive(v.root, true, null); }
+      if (open && !rival) { const v = new RivalStall(site as RivalSite); v.root.userData = { tap: { kind: 'rival' } }; this.world.add(v.root); this.rivals.set(site, v); if (celebrate) this.arrive(v.root, true, null); }
       if (!open && rival) { this.rivals.delete(site); void this.tween(1.1, (k) => { rival.root.rotation.z = k * k * 0.5; rival.root.position.y = 0.2 - k * k * 4.6; }).then(() => { this.clear(rival); }); }
     }
     const key = JSON.stringify(s.shops.map((x) => [x.site, x.last?.sold, x.last?.turnedAway, x.price]));
@@ -232,7 +234,7 @@ export class Stage {
   private pinSites(s: State): void {
     this.clearPins();
     if (this.visionGoal || s.phase !== 'plan') return;
-    for (const site of Object.keys(SITES) as SiteId[]) {
+    for (const site of sitesIn(s.city)) {
       if (!siteOpen(s, site)) continue;
       const shop = s.shops.find((x) => x.site === site), p = SPOT[site]; this.pin(`site:${site}`, V(p.x, shop ? 7.6 : 6.6, p.z), shop ? `<b>${site === 'corner' ? 'Your cart' : SITES[site].name}</b>${shop.last ? `<span class="${shop.last.profit < 0 ? 'down' : 'up'}">${usd(shop.last.profit)}</span>` : 'Tap to run it'}` : `<b>${usd(SITES[site].openCost)}</b>${SITES[site].name}`, shop ? 'mine' : 'lease'); }
   }
@@ -243,12 +245,14 @@ export class Stage {
   private drawFlows(s: State): void {
     for (const c of this.flows.children) if (c instanceof THREE.Mesh) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); }
     this.flows.clear(); this.tubes.length = 0;
-    const sums = flows(s), cart = V(8, 3, 8), big = Math.max(sums.customers, 1);
+    if (!s.flows) return;
+    const sums = lastFlows(s), cart = V(8, 3, 8), big = Math.max(sums.customers, 1);
     for (const shop of s.shops) if (shop.site !== 'corner') { const p = SPOT[shop.site]; this.arc('customers', V(p.x, 3, p.z), cart, (shop.last ?? trade(s, shop, [])).sales, big); }
     for (const id of Object.keys(STOP) as (keyof typeof STOP)[]) { const at = V(...STOP[id]); if (id === 'customers') this.arc(id, at, cart, sums[id], big); else this.arc(id, cart, at, sums[id], big); }
     if (!this.visionGoal) return;
     this.clearPins();
-    for (const id of Object.keys(FLOWS) as FlowId[]) if (sums[id] !== 0) this.pin(`flow:${id}`, id === 'kept' ? V(8, 9, 8) : V(...STOP[id]), `${pic(FLOWS[id].pic(s), 'face')}<span>${FLOWS[id].label}<b>${usd(sums[id])}</b></span>`, `flow ${id === 'customers' || (id === 'kept' && sums.kept > 0) ? 'in' : 'out'} ${id === this.followed ? 'on' : ''}`);
+    const who = FLOWS[s.city];
+    for (const id of Object.keys(who) as FlowId[]) if (sums[id] !== 0) this.pin(`flow:${id}`, id === 'kept' ? V(8, 9, 8) : V(...STOP[id]), `${pic(who[id].pic(s), 'face')}<span>${who[id].label}<b>${usd(sums[id])}</b></span>`, `flow ${id === 'customers' || (id === 'kept' && sums.kept > 0) ? 'in' : 'out'} ${id === this.followed ? 'on' : ''}`);
   }
   /** Picks one payment out of the crowd. */
   follow(id: FlowId | null, s: State): void { this.followed = id; this.drawFlows(s); }

@@ -62,7 +62,7 @@ export const LEVELS: Level[] = [
   { text: 'Be worth $150,000', hint: 'Profit that goes back in earns its own profit.', need: 150000, now: worth, show: 'money',
     opens: { id: 'diner', name: 'Morty\'s Diner', pic: 'key', what: 'The last of Morty\'s five. A real door, real chairs, and his name still over it.', how: 'It\'s the biggest shop in the city, and the biggest rent.' } },
   { text: 'Be worth $300,000', hint: 'Morty\'s last letter said other cities get hungry too.', need: 300000, now: worth, show: 'money',
-    opens: { id: 'costa', name: 'A ticket to Costa Plenty', pic: 'ship', what: 'Morty lost everything over a sixth shop. Marge has found out where it was: in the sun, by the sea, four hours away by ship.', how: 'You can\'t run two cities at once. Leave a **manager** in charge and tap the **ship**.' } },
+    opens: { id: 'costa', name: 'A ticket to Costa Plenty', pic: 'ship', what: 'There is a key in Morty\'s desk that fits none of his five shops. Marge has found the lock. It\'s in the sun, by the sea, on the other end of a ship.', how: 'You can\'t run two cities at once. Leave a **manager** in charge and tap the **ship**.' } },
   { text: 'Open a stand in Costa Plenty', hint: 'The crossing pays for your first shop there. Take enough for a quiet month.', need: 1, now: running('costa'), show: 'count',
     opens: { id: 'seasons', name: 'The year ahead', pic: 'calendar', what: 'This town lives on its summers. In January it\'s you and a man with a metal detector.', how: 'Every shop now shows its **whole year**. Save in July for what you\'ll owe in January.' } },
   { text: 'Serve 6,000 hot dogs in Costa Plenty', hint: 'In total, not in one month. Summer does most of the work.', need: 6000, now: served('costa'), show: 'count',

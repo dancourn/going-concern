@@ -12,7 +12,7 @@ export const CHAPTERS: Chapter[] = [
     letter: 'Here\'s how I lost them. Worthington said grow faster, so I borrowed against all five shops to open a sixth. Then came one bad winter. He had signed nothing. I had signed *everything*. His family took four shops. I kept the cart. He has a son now, I hear. *Chip*. Nice teeth. You\'ll meet him.' },
   { from: 18, title: 'The Good Life', opening: 'The diner is up for rent. It\'s the last of Morty\'s five, and you can afford it.',
     letter: 'If Marge gave you this, you\'re about to finish what I started. So here\'s the truth. I was offered a shop again, twice. I kept the cart, because by then I knew every name in the queue. That\'s my story done, kid. Yours is bigger. Other cities get hungry too.' },
-  { from: 19, title: 'The Sixth Shop', opening: 'Marge has been through the old papers again. The sixth shop, the one that ruined Morty, was never in Lowside.',
+  { from: 19, title: 'The Sixth Shop', opening: 'The key in Morty\'s desk has a paper tag on it. "Six", it says, and under that, in smaller letters, "Costa Plenty".',
     letter: 'I said five letters. I lied. Marge has more, and she only hands them over if you get this far. The sixth shop was by the *sea*, kid. Costa Plenty. I stood on that pier in July and thought every month would be July. Go in summer if you like. *Plan for January.*' },
   { from: 22, title: 'The Long Winter', opening: 'The envelope says "Open this when you think it\'s going well."',
     letter: 'Then you haven\'t met the winter here. The sand goes grey, the hotel turns off its sign, and the rent comes in like it\'s August. I had borrowed for the summer and had nothing for the cold. *A good month is a loan from a bad one.* Put some of it away. I never did.' },

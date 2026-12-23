@@ -1,19 +1,19 @@
 import { CAST, type CharacterId } from '../content/cast';
-import { EVENTS } from '../content/events';
+import { eventBy } from '../content/visitors';
+import { CITIES } from '../content/cities';
 import { FIRSTS } from '../content/firsts';
 import { goalOf, isOpen, nextUnlock, openedAt } from '../content/levels';
 import { settings } from '../settings';
 import { BRIEF, HELP, type Menu, type Tip } from '../content/guide';
 import { PICTURED } from '../content/news';
 import { MANAGERS, SITES, SUPPLIERS } from '../content/sites';
-import type { Entry, ManagerId, SiteId, State, SupplierId, Trait } from '../sim/types';
+import type { Entry, FlowId, ManagerId, SiteId, State, SupplierId, Trait } from '../sim/types';
 import { ADVERTS, SEVERANCE, bankOffer, isHired, kitchenCost, looksCost, resale, shopAt } from '../sim/actions';
-import { debt, equipment, holdings, investorsPart, netWorth, owedToYou, paymentFor } from '../sim/books';
+import { debt, equipment, holdings, investorsPart, lastFlows, netWorth, owedToYou, paymentFor } from '../sim/books';
 import { buyBackPrice, soldShare } from '../sim/partners';
 import { canPitch } from '../sim/scenes/pitch';
 import { canPlayPoker } from '../sim/scenes/poker';
 import { TAX_RATE } from '../sim/scenes/tax';
-import { flows, type FlowId } from '../sim/flows';
 import { FLOWS } from '../content/flows';
 import { onTheWire } from '../sim/wire';
 import { OUTFITS } from '../content/outfits';
@@ -83,8 +83,8 @@ export function rail(s: State, vision: boolean, strayed: boolean): string {
 /** What the money map is showing, or the one payment the player tapped. */
 export function mapNote(s: State, id: FlowId | null): string {
   if (!id) return `<div class="tip map" data-key="map">${pic('eye')}<p><strong>Follow the money</strong>Green comes in. Red goes out. <strong>Tap a face</strong> to see who gets paid, and why.</p></div>`;
-  const x = FLOWS[id];
-  return `<div class="tip map" data-key="map-${id}">${pic(x.pic(s), 'face')}<p><strong>${x.who(s)}</strong><span class="num ${id === 'customers' || (id === 'kept' && flows(s).kept > 0) ? 'up' : 'down'}">${money(flows(s)[id])} a month.</span> ${rich(x.why)}</p></div>`;
+  const x = FLOWS[s.city][id], sums = lastFlows(s);
+  return `<div class="tip map" data-key="map-${id}">${pic(x.pic(s), 'face')}<p><strong>${x.who(s)}</strong><span class="num ${id === 'customers' || ((id === 'kept' || id === 'home') && sums[id] > 0) ? 'up' : 'down'}">${money(sums[id])} a month.</span> ${rich(x.why)}</p></div>`;
 }
 
 export function deck(s: State, tip: Tip | null, paperRead: boolean, map: string): string {
@@ -116,7 +116,7 @@ export function siteSheet(s: State, site: SiteId, d: Draft): string {
 <p class="note">${here ? "You're working here too." : "You're not here, so an unsupervised crew works at 75%."}</p>${here ? '' : `<div class="opts">${row(pick({ act: 'workhere', pic: pic('you'), title: 'Work here yourself', note: 'You leave your current shop' }))}</div>`}`, `${shop.staff} hired`, 'crew');
   const managers = managed
     ? `<div class="opts">${row(pick({ act: 'dismiss', pic: pic('letgo'), title: `Part ways with ${managed.name}`, note: 'Half a month of salary', price: money(managed.salary / 2), off: s.cash < managed.salary / 2 }, 'You run this shop yourself again, or hire someone else.'))}</div>`
-    : `<p class="note">Runs the shop for you, and keeps earning while the game is closed.</p><div class="cards">${(Object.keys(MANAGERS) as ManagerId[]).filter((id) => !isHired(s, id)).map((id) => { const x = MANAGERS[id]; return card(pick({ act: `manager:${id}`, pic: face(id), title: x.name, note: x.effect, price: `${money(x.salary)}/mo` })); }).join('')}</div>`;
+    : `<p class="note">Runs the shop for you, and keeps earning while the game is closed.</p><div class="cards">${(Object.keys(MANAGERS) as ManagerId[]).filter((id) => MANAGERS[id].city === s.city && !isHired(s, id)).map((id) => { const x = MANAGERS[id]; return card(pick({ act: `manager:${id}`, pic: face(id), title: x.name, note: x.effect, price: `${money(x.salary)}/mo` })); }).join('')}</div>`;
   const buy = (act: string, art: string, title: string, note: string, price: number): string => card(pick({ act, pic: pic(art), title, note, price: money(price), off: s.cash < price }));
   const now = SUPPLIERS[shop.supplier], each = (cost: number): string => `$${(cost * s.ingredientDeal).toFixed(2)}`;
   const suppliers = isOpen(s, 'suppliers') ? part('Supplier', `<div class="opts">${(Object.keys(SUPPLIERS) as SupplierId[]).map((id) => { const x = SUPPLIERS[id], o = { act: `supplier:${id}`, pic: pic(id), title: x.name, note: `${x.blurb} Quality ${x.quality}.`, price: each(x.cost) }; return row(id === shop.supplier ? { ...o, act: 'unpick', note: `${o.note} <em>Yours now.</em>`, on: !d.pick?.startsWith('supplier:') } : pick(o, `${each(x.cost)} a hot dog, was ${each(now.cost)}. Quality ${x.quality}, was ${now.quality}.`)); }).join('')}</div>`, '', 'suppliers') : '';
@@ -144,7 +144,7 @@ ${part('Him', `<div class="stats">${stat('Price', `$${r.price.toFixed(2)}`)}${st
 export function paperSheet(s: State, d: Draft): string {
   const p = s.paper, picture = PICTURED.find(([match]) => match.test(p.lead) || match.test(p.leadBody));
   if (!picture) throw new Error(`No picture for "${p.lead}"`);
-  return object('news', `<div class="mast"><div class="lid"><h2>The Daily Grind</h2>${tools()}</div><p><span>${fullMonth(s.month)}, year ${yearOf(s.month)}</span><span>Some of it is true</span></p></div>`, `${help('paper', d)}<h3 class="lead">${p.lead}</h3><div class="front"><div class="photo">${pic(picture[1])}</div><p>${rich(p.leadBody)}</p></div>
+  return object('news', `<div class="mast"><div class="lid"><h2>${CITIES[s.city].paper}</h2>${tools()}</div><p><span>${fullMonth(s.month)}, year ${yearOf(s.month)}</span><span>Some of it is true</span></p></div>`, `${help('paper', d)}<h3 class="lead">${p.lead}</h3><div class="front"><div class="photo">${pic(picture[1])}</div><p>${rich(p.leadBody)}</p></div>
 <div class="inside"><h4>Also today</h4>${p.headlines.map((h, i) => `<div class="item"><p><strong>${h.text}</strong><small>By ${h.byline}</small></p>${h.checked ? `<b class="verdict ${h.shock !== null}">${h.shock ? 'Solid' : 'Hogwash'}</b>` : `<button class="check" data-do="investigate:${i}" ${s.moves < 1 ? 'disabled' : ''}>Check it<small>1 move</small></button>`}</div>`).join('')}</div>
 <p class="ad">${p.ad}</p>`);
 }
@@ -215,7 +215,8 @@ export const plate = (name: string, role: string): string => `<div class="plate"
 export const bubble = (inner: string, cls = ''): string => `<div class="bubble col ${cls}" data-leave="fade">${inner}</div>`;
 
 export function eventCard(s: State): string {
-  const e = EVENTS.find((x) => x.id === s.event);
+  if (!s.event) throw new Error('Nobody is at the door');
+  const e = eventBy(s.event);
   if (!e) throw new Error(`No event "${s.event}"`);
   return bubble(`${plate(CAST[e.who].name, CAST[e.who].role)}<h2>${e.title}</h2><p class="speech">${rich(e.text)}</p><div class="opts">${e.choices.map((c, i) => { const off = c.cost !== undefined && s.cash < c.cost; return row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off }); }).join('')}</div>`);
 }
