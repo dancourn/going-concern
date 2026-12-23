@@ -51,7 +51,7 @@ const bills = (s: State): number => s.shops.reduce((a, x) => a + x.rent, 0) + s.
 /** Each one shows once, the first time it is true, and then lives in the notebook. Most urgent first. */
 export const TIPS: Tip[] = [
   { id: 'boom', needs: 'paper', title: 'Look at the street', text: 'Gold in the air and people running? That is a **boom**. More customers, cheaper loans, and investors who overpay. It never lasts.', when: (s) => s.market.mood === 'boom' },
-  { id: 'crash', needs: 'paper', title: 'Hear those phones?', text: "That's a **crash**. Fewer customers and dearer loans, but shares are cheap to buy back.", when: (s) => s.market.mood === 'crash' },
+  { id: 'crash', needs: 'paper', title: 'Hear those phones?', text: "That's a **crash**. Fewer customers and pricier loans, but shares are cheap to buy back.", when: (s) => s.market.mood === 'crash' },
   { id: 'tight', title: 'Cash is tight', text: "You may not have enough for next month's bills. Bills come due even when sales don't.", when: (s) => s.cash < bills(s) && s.month > 1 },
   { id: 'loss', title: 'That was a loss', text: 'One bad month is weather. Find the biggest red line on the receipt before you change anything.', when: (s) => (s.history.at(-1)?.profit ?? 0) < 0 },
   { id: 'queue', needs: 'crew', title: 'People leave hungry', text: "They wanted to buy and you couldn't serve them. More hands would help. So would a higher price.", when: (s) => s.shops.some((x) => x.last && x.last.turnedAway > x.last.sold * 0.15) },

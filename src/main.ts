@@ -592,7 +592,7 @@ const phone = framed ? new Phone() : null;
 await phone?.launched();
 await squeeze(0.2, 'Finding the good napkins');
 await Promise.all(['20px "Bagel Fat One"', '20px "Alfa Slab One"', '600 16px "Instrument Sans Variable"'].map((f) => document.fonts.load(f)));
-await squeeze(0.35, 'Waking up the neighbours');
+await squeeze(0.35, 'Waking up the neighbors');
 await unpackPeople();
 await squeeze(0.5, 'Paving the streets');
 const city = new Stage($('city'), $('pins'));

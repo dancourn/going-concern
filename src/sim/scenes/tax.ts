@@ -11,8 +11,8 @@ const APRIL = 3;
 
 const PILE: Record<Receipt['kind'], string[]> = {
   work: ['Napkins. Four thousand of them', 'New tongs', 'One umbrella, large, striped', 'Mustard, by the bucket', 'Work boots with grip', 'Health inspection fee', 'A sign that says "Open"', 'Fire extinguisher, refilled'],
-  grey: ['Phone bill. You also call your mother', 'A radio. For the cart. And for you', 'Lunch with Sal. You discussed sausages. Mostly', 'A van rental. The cart, then your sofa', 'A taxi home after closing late', 'A laptop. For accounts. And films'],
-  home: ['A hot tub. The note says "morale"', 'Birthday cake, for you, from you', 'Two cinema tickets', 'A goldfish named Invoice', 'A tattoo of a hot dog', 'A weekend at the lake'],
+  grey: ['Phone bill. You also call your mother', 'A radio. For the cart. And for you', 'Lunch with Sal. You discussed sausages. Mostly', 'A van rental. The cart, then your sofa', 'A taxi home after closing late', 'A laptop. For accounts. And movies'],
+  home: ['A hot tub. The note says "morale"', 'Birthday cake, for you, from you', 'Two movie tickets', 'A goldfish named Invoice', 'A tattoo of a hot dog', 'A weekend at the lake'],
 };
 
 export const taxDue = (s: State): boolean =>

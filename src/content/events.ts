@@ -142,15 +142,15 @@ export const EVENTS: GameEvent[] = [
     id: 'edna', who: 'edna', title: "Edna's a little short", when: (s) => s.month >= 2,
     text: '"The pension\'s late again, dear. Morty used to let a few of us eat and settle up later. There are about forty of us. We\'re not fast payers, but we\'re very loud."',
     choices: [
-      { label: "Honor Morty's tab", hint: 'Costs about $220', cost: 220, run: (s) => { lean(s, 'champion', 2); spend(s, "Edna's tab", 220, 'You called it kindness. Marge calls it customer acquisition. You can both be right.'); rep(s, 7); remember(s, 'edna-tab'); return 'Forty pensioners eat. By Thursday, every knitting circle in the city knows your name.'; } },
+      { label: "Honor Morty's tab", hint: 'Costs about $220', cost: 220, run: (s) => { lean(s, 'champion', 2); spend(s, "Edna's tab", 220, 'You called it kindness. Marge calls it customer acquisition. You can both be right.'); rep(s, 7); remember(s, 'edna-tab'); return 'Forty retirees eat. By Thursday, every knitting circle in the city knows your name.'; } },
       { label: 'Sorry, cash only', hint: 'Rules are rules', run: (s) => { lean(s, 'shark'); rep(s, -4); return '"I see," says Edna, and tells everyone. Everyone is more people than you expected.'; } },
     ],
   },
   {
     id: 'edna-back', who: 'edna', title: 'Edna settles up', followUp: true, when: after('edna-tab', 6),
-    text: '"We had a whip-round. Also, Harold turned out to own a building." She puts down a biscuit tin. It is *extremely* heavy.',
+    text: '"We passed the hat. Also, Harold turned out to own a building." She puts down a cookie tin. It is *extremely* heavy.',
     choices: [
-      { label: 'Take the tin', hint: 'It rattles', run: (s) => { earn(s, "Edna's biscuit tin", 1400, 'Goodwill never showed up on your books. It was there anyway.'); buzz(s, 0.3); return '$1,400, mostly in coins, and one button. "The button\'s from Harold."'; } },
+      { label: 'Take the tin', hint: 'It rattles', run: (s) => { earn(s, "Edna's cookie tin", 1400, 'Goodwill never showed up on your books. It was there anyway.'); buzz(s, 0.3); return '$1,400, mostly in coins, and one button. "The button\'s from Harold."'; } },
       { label: 'Tell her to keep it for the next forty', hint: 'Bold', run: (s) => { lean(s, 'champion', 3); rep(s, 14); buzz(s, 0.5); return 'Edna is speechless for the first time since 1974. The city hears about it by dinner.'; } },
     ],
   },
@@ -195,7 +195,7 @@ export const EVENTS: GameEvent[] = [
     choices: [
       { label: 'Replace it with a better one', hint: '$1,900. Faster kitchen at the Corner', cost: 1900, run: (s) => { lean(s, 'builder'); const c = s.shops.find((x) => x.site === 'corner')!; c.kitchen += 1; c.equipment += 1900; post(s, { label: 'New grill', cash: -1900, group: 'investing', why: "An investment: it's worth something tomorrow, so it isn't a cost today." }); return 'It has a touchscreen. Nobody asked for the touchscreen. It\'s very fast.'; } },
       { label: 'Patch it', hint: '$350. Good as it was', cost: 350, run: (s) => { spend(s, 'Grill repair', 350, "A repair keeps what you have, so it's a cost. An upgrade gets you more, so it's an asset."); return 'A man named Olek hits it twice and charges you for knowing where.'; } },
-      { label: 'Tape', hint: 'Free, technically', run: (s) => { lean(s, 'gambler'); if (chance(s, 0.45)) return 'The tape holds. The tape may outlive us all.'; const hire = surpriseBill(s, 'Emergency grill hire', 1000, 'Putting off maintenance is a loan from your future self, and the rate is terrible.'); rep(s, -5); return `It holds for nine days. The fire is small and, everyone agrees, quite pretty. $${hire.toLocaleString()}.`; } },
+      { label: 'Tape', hint: 'Free, technically', run: (s) => { lean(s, 'gambler'); if (chance(s, 0.45)) return 'The tape holds. The tape may outlive us all.'; const hire = surpriseBill(s, 'Emergency grill rental', 1000, 'Putting off maintenance is a loan from your future self, and the rate is terrible.'); rep(s, -5); return `It holds for nine days. The fire is small and, everyone agrees, quite pretty. $${hire.toLocaleString()}.`; } },
     ],
   },
   {
@@ -203,7 +203,7 @@ export const EVENTS: GameEvent[] = [
     text: '"HotDogCoin. It\'s money, but for hot dogs, but nobody eats the hot dogs. It *tripled* this week. I\'ve put in my car. How much are you good for?"',
     choices: [
       { label: 'Put in $1,000', hint: 'It could do anything', cost: 1000, run: (s) => { lean(s, 'gambler', 2); buyHolding(s, 'coin', 'HotDogCoin', 1000, "You bought something because its price went up. That isn't a reason, it's a rumor."); remember(s, 'coin'); return 'You receive 41 million HotDogCoin and an invitation to a chat group with too many people in it.'; } },
-      { label: 'Sell him lunch instead', hint: 'Real hot dogs, real money', run: (s) => { lean(s, 'builder'); earn(s, "Rudy's entire chat group", 180, 'In a gold rush, sell shovels.'); return 'Rudy\'s whole chat group turns up for lunch. They ask if you take HotDogCoin. You don\'t. $180.'; } },
+      { label: 'Sell him lunch instead', hint: 'Real hot dogs, real money', run: (s) => { lean(s, 'builder'); earn(s, "Rudy's entire chat group", 180, 'In a gold rush, sell shovels.'); return 'Rudy\'s whole chat group shows up for lunch. They ask if you take HotDogCoin. You don\'t. $180.'; } },
     ],
   },
   {
@@ -211,7 +211,7 @@ export const EVENTS: GameEvent[] = [
     text: 'Rudy is breathing heavily. "Okay. So. It went up a LOT. And now it\'s sort of… it\'s moving. You need to decide **right now**."',
     choices: [
       { label: 'Sell. Immediately', hint: 'Take whatever it is', run: (s) => { const got = chance(s, 0.6) ? 2200 : 600; sellHolding(s, 'coin', got, 'Sold HotDogCoin', 'You got out. With something that has no earnings, the exit is the whole investment.'); return got > 1000 ? '$2,200! You\'re a genius, or it was luck, and Marge has a view on which.' : '$600. You learn what "slippage" means from a teenager.'; } },
-      { label: 'Hold. HOLD', hint: 'Rudy is chanting', run: (s) => { lean(s, 'gambler', 2); const moon = chance(s, 0.12); sellHolding(s, 'coin', moon ? 12000 : 0, 'HotDogCoin', moon ? 'It worked. Please do not learn anything from this.' : 'It was worth what the next person would pay, and there was no next person.'); if (moon) remember(s, 'jackpot'); else remember(s, 'wipeout'); return moon ? 'It goes to the moon. $12,000. Rudy buys back his car, and a second, worse car.' : 'It goes to zero at 3:14 in the morning. Rudy needs a lift home.'; } },
+      { label: 'Hold. HOLD', hint: 'Rudy is chanting', run: (s) => { lean(s, 'gambler', 2); const moon = chance(s, 0.12); sellHolding(s, 'coin', moon ? 12000 : 0, 'HotDogCoin', moon ? 'It worked. Please do not learn anything from this.' : 'It was worth what the next person would pay, and there was no next person.'); if (moon) remember(s, 'jackpot'); else remember(s, 'wipeout'); return moon ? 'It goes to the moon. $12,000. Rudy buys back his car, and a second, worse car.' : 'It goes to zero at 3:14 in the morning. Rudy needs a ride home.'; } },
     ],
   },
   {
@@ -243,7 +243,7 @@ export const EVENTS: GameEvent[] = [
     id: 'lorraine-nephew', who: 'lorraine', title: 'About my other nephew', followUp: true, when: (s) => hasPartner(s, 'lorraine') && after('partner-lorraine', 4)(s) && yours(s).length > 0,
     text: '"Partners help each other, sweetheart. My *other* nephew needs a job. He\'s got a *lovely* phone manner. He does not have a phone."',
     choices: [
-      { label: 'Find him something', hint: 'One more on the crew, for a one-off $400', cost: 400, run: (s) => { spend(s, "Training Lorraine's nephew", 400, 'A favour with a price tag. An owner can ask for things a lender never could.'); yours(s)[0]!.staff += 1; lean(s, 'champion'); return 'He turns up on time, which surprises everyone, mostly him.'; } },
+      { label: 'Find him something', hint: 'One more on the crew, for a one-time $400', cost: 400, run: (s) => { spend(s, "Training Lorraine's nephew", 400, 'A favor with a price tag. An owner can ask for things a lender never could.'); yours(s)[0]!.staff += 1; lean(s, 'champion'); return 'He shows up on time, which surprises everyone, mostly him.'; } },
       { label: 'Say the cart is full', hint: 'The cart is not full', run: (s) => { rep(s, -3); return '"Full," says Lorraine, looking at all the space. By Friday the whole street has heard.'; } },
     ],
   },
@@ -260,14 +260,14 @@ export const EVENTS: GameEvent[] = [
     text: '"I\'m not here to scare you. But a man two streets over had a cart just like this. *Had.* For $110 a month, you\'d never have to think about raccoons."',
     choices: [
       { label: 'Get insured', hint: '$110 every month', run: (s) => { s.insured = true; remember(s, 'insured'); return 'He shakes your hand with both of his. "I hope we never speak again," he says, warmly.'; } },
-      { label: 'Raccoons?', hint: 'No cover, no cost', run: (s) => { lean(s, 'gambler'); remember(s, 'uninsured'); return '"Raccoons," he confirms, and leaves you a leaflet. It is entirely photographs.'; } },
+      { label: 'Raccoons?', hint: 'No coverage, no cost', run: (s) => { lean(s, 'gambler'); remember(s, 'uninsured'); return '"Raccoons," he confirms, and leaves you a brochure. It is entirely photographs.'; } },
     ],
   },
   {
     id: 'raccoons', who: 'gil', title: 'Raccoons', followUp: true, when: (s) => (after('insured', 5)(s) || after('uninsured', 5)(s)) && s.month >= 8,
     text: 'They came at night. They were *organized*. The bun drawer is empty, the wiring is a nest, and one of them is wearing *your apron*.',
     choices: [
-      { label: 'Assess the damage', hint: 'Deep breath', run: (s) => { remember(s, 'raccoons'); if (s.insured) return 'Damage: $1,900. Your share: nothing. Gil is there in an hour with a cheque and a net. The net was his own idea.'; const loss = surpriseBill(s, 'Raccoon damage', Math.min(1900, Math.max(400, Math.round(s.cash * 0.6))), 'This is what the $110 was for. Insurance looks like a waste in every month except one.'); return `$${loss.toLocaleString()} in repairs. The one in the apron looks you in the eye as you pay.`; } },
+      { label: 'Assess the damage', hint: 'Deep breath', run: (s) => { remember(s, 'raccoons'); if (s.insured) return 'Damage: $1,900. Your share: nothing. Gil is there in an hour with a check and a net. The net was his own idea.'; const loss = surpriseBill(s, 'Raccoon damage', Math.min(1900, Math.max(400, Math.round(s.cash * 0.6))), 'This is what the $110 was for. Insurance looks like a waste in every month except one.'); return `$${loss.toLocaleString()} in repairs. The one in the apron looks you in the eye as you pay.`; } },
     ],
   },
   {
