@@ -38,7 +38,6 @@ export function postcard(s: State): string {
 }
 
 const NEXT: [pic: string, name: string, what: string][] = [
-  ['gold', 'The stock exchange', 'Buy into other companies, and let them buy into yours.'],
   ['sign', 'Make it yours', 'Your own colors, name and mascot on everything you own.'],
   ['key', 'Trophy life', 'A team, a tower and a yacht that costs more parked than sailing.'],
   ['ship', 'More cities', 'The ship has other stops. Each one with its own way of making you poor.'],

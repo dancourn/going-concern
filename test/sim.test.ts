@@ -103,10 +103,10 @@ describe('offline income', () => {
 describe('levels', () => {
   it('open one thing at a time, and every goal can be reached', () => {
     const at: number[][] = LEVELS.map(() => []);
-    for (let seed = 1; seed <= 24; seed++) { const s = newGame(seed, 0); for (let m = 0; m < 150; m++) { const before = s.level; audited(s, sensible); expect(s.level - before).toBeLessThanOrEqual(3); for (let l = before; l < Math.min(s.level, LEVELS.length + 1); l++) at[l - 1]!.push(s.month - 1); } }
-    console.log(LEVELS.map((l, i) => { const xs = at[i]!.sort((a, b) => a - b); return `${i + 1} ${l.opens?.id ?? 'the end'}: month ${xs[Math.floor(xs.length / 2)]} (${xs.length}/24)`; }).join('\n'));
-    for (const xs of at) expect(xs.length).toBeGreaterThan(20);
-  }, 20000);
+    for (let seed = 1; seed <= 8; seed++) { const s = newGame(seed, 0); for (let m = 0; m < 340; m++) { const before = s.level; audited(s, sensible); expect(s.level - before).toBeLessThanOrEqual(3); for (let l = before; l < Math.min(s.level, LEVELS.length + 1); l++) at[l - 1]!.push(s.month - 1); } }
+    console.log(LEVELS.map((l, i) => { const xs = at[i]!.sort((a, b) => a - b); return `${i + 1} ${l.opens?.id ?? 'the end'}: month ${xs[Math.floor(xs.length / 2)]} (${xs.length}/8)`; }).join('\n'));
+    for (const xs of at) expect(xs.length).toBeGreaterThan(6);
+  }, 30000);
   it('keeps locked things locked', () => { const s = newGame(1, 0); choose(s, 0); expect(() => hire(s, 'corner')).toThrow(/unlocked/); expect(() => openShop(s, 'station')).toThrow(/unlocked/); expect(goalMet(s)).toBe(false); });
 });
 

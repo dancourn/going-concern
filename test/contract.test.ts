@@ -6,13 +6,13 @@ import { canShut, openShop, setSupplier, shopAt } from '../src/sim/actions';
 import { startRepo } from '../src/sim/scenes/repo';
 import { equity } from '../src/sim/books';
 import { SITES } from '../src/content/sites';
-import { LEVELS } from '../src/content/levels';
+import { levelAfter } from '../src/content/levels';
 import { playScene } from './players';
 
 /** Standing on the seafront with enough for the pier, in the month asked for. Month 11 is January. */
 function seaside(seed = 1, month = 11): State {
   const s = newGame(seed, 0);
-  Object.assign(s, { phase: 'plan', event: null, city: 'costa', month, level: LEVELS.length, cash: 900000, openingCash: 900000, ledger: [] });
+  Object.assign(s, { phase: 'plan', event: null, city: 'costa', month, level: levelAfter(['pier']), cash: 900000, openingCash: 900000, ledger: [] });
   s.shops[0]!.site = 'boardwalk'; s.ownerAt = 'boardwalk'; s.shops[0]!.rent = SITES.boardwalk.rent;
   return s;
 }

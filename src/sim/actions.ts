@@ -1,3 +1,4 @@
+import { modsOf } from './mods';
 import { rateShift } from './market-mood';
 import { bound } from './lease';
 import { remember } from './wire';
@@ -10,7 +11,8 @@ import { WAGE, calendarMonth, clamp } from './market';
 import { buyBackPrice, endPartnership } from './partners';
 import type { CharacterId } from '../content/cast';
 
-export const MOVES = 3;
+/** The moves you get each month. */
+export const movesOf = (s: State): number => 3 + modsOf(s).moves;
 
 export function useMove(s: State): void {
   if (s.phase !== 'plan') throw new Error(`Can't act during phase "${s.phase}"`);
@@ -104,7 +106,7 @@ export function openShop(s: State, site: SiteId): void {
 export function found(s: State, site: SiteId): void {
   const def = SITES[site], known = s.shops[0]?.reputation ?? 0;
   s.shops.push({
-    site, price: 4.5 + Math.max(0, def.willingness), staff: 1, supplier: 'standard', kitchen: 1, looks: 0,
+    site, dish: 'dogs', price: 4.5 + Math.max(0, def.willingness), staff: 1, supplier: 'standard', kitchen: 1, looks: 0,
     reputation: 40 + Math.round(known * 0.2), buzz: 1.35, rent: def.rent, equipment: def.openCost, manager: null, shut: null, served: 0, last: null,
   });
   remember(s, 'opened-shop', site);
@@ -187,9 +189,9 @@ export interface Offer { limit: number; rate: number; reason: string }
 export function bankOffer(s: State): Offer {
   const recent = s.history.slice(-3);
   const average = recent.length === 0 ? 0 : recent.reduce((a, h) => a + h.profit, 0) / recent.length;
-  const room = Math.max(0, average) * 9 * (0.4 + s.credit / 100) - debt(s) * 0.5;
+  const room = Math.max(0, average) * 9 * (0.4 + s.credit / 100) * modsOf(s).lend - debt(s) * 0.5;
   const limit = Math.floor(clamp(room, 0, 1000000) / 500) * 500;
-  const rate = Math.round((0.07 + (100 - s.credit) * 0.0016 + rateShift(s)) * 1000) / 1000;
+  const rate = Math.round((0.07 + (100 - s.credit) * 0.0016 + rateShift(s) + modsOf(s).rate) * 1000) / 1000;
   const reason = limit >= 1000
     ? '"You don\'t seem to need money, so naturally we\'d love to give you some."'
     : average <= 0

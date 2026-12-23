@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HALF, PITCH, type Tile } from './city';
+import { PLOT_AT } from '../content/land';
 import { canvas, lettering, seeded, texture } from './textures';
 
 type Block = readonly [number, number];
@@ -8,12 +9,13 @@ type Block = readonly [number, number];
 export interface Fields { root: THREE.Group; plots: Tile[]; lawn: THREE.MeshStandardMaterial }
 
 /** How high open land lies: under the streets, above the sea. */
-const LAND = -0.62, SAND = -0.9;
+export const LAND = -0.62;
+const SAND = -0.9;
 const WHITE = 0xf8f3e6, WOOD = 0xa9713f, DARK = 0x3a3230, ORANGE = 0xff7a2a, STRAW = 0xe8bf5a;
 const PETALS = [0xffffff, 0xffd84a, 0xff7f9c, 0xe8503a, 0xb79af0];
 
 /** Every plain thing on a plot, melted into one mesh with its colors painted on. */
-class Heap {
+export class Heap {
   private readonly parts: THREE.BufferGeometry[] = [];
   add(g: THREE.BufferGeometry, color: number, x: number, y: number, z: number, ry = 0, rx = 0): void {
     const part = (g.index ? g.toNonIndexed() : g.clone()).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')).setPosition(x, y, z)), n = part.attributes['position']!.count, c = new THREE.Color(color), paint = new Float32Array(n * 3);
@@ -22,7 +24,7 @@ class Heap {
   }
   mesh(m: THREE.Material): THREE.Mesh { const o = new THREE.Mesh(mergeGeometries(this.parts), m); o.castShadow = o.receiveShadow = true; return o; }
 }
-const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d), rod = (r: number, h: number, n = 6): THREE.BufferGeometry => new THREE.CylinderGeometry(r, r, h, n), ball = (r: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry => new THREE.SphereGeometry(r, 10, 7).scale(sx, sy, sz);
+export const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d), rod = (r: number, h: number, n = 6): THREE.BufferGeometry => new THREE.CylinderGeometry(r, r, h, n), ball = (r: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry => new THREE.SphereGeometry(r, 10, 7).scale(sx, sy, sz);
 
 /** Soft patches, brush strokes and nothing with an edge, almost white so the season can color it. */
 const turf = (): HTMLCanvasElement => canvas(1024, 1024, (c) => {
@@ -99,7 +101,7 @@ export function buildFields(blocks: readonly Block[], kind: 'meadow' | 'dunes', 
   if (kind === 'meadow') {
     // The land itself runs far past the last street, and ends in a beach just before the jetty.
     const cx = -45, cz = -61; root.add(land(coast(166, 139, cx, cz, 0.05, 160), SAND, sand), land(coast(163, 136.6, cx, cz, 0.05, 160), LAND, lawn));
-    const spots: { x: number; z: number; s: number }[] = [], h = new Heap(); while (spots.length < 120) { const x = cx + (rnd() - 0.5) * 290, z = cz + (rnd() - 0.5) * 240; if (Math.max(Math.abs(x), Math.abs(z)) > 82 && Math.sin(x * 0.05) + Math.cos(z * 0.06) > -0.1) spots.push({ x, z, s: 1.1 + rnd() * 0.9 }); }
+    const spots: { x: number; z: number; s: number }[] = [], h = new Heap(); while (spots.length < 120) { const x = cx + (rnd() - 0.5) * 290, z = cz + (rnd() - 0.5) * 240; if (Math.max(Math.abs(x), Math.abs(z)) > 82 && !PLOT_AT.some(([a, b]) => Math.hypot(x - a * PITCH, z - b * PITCH) < 19) && Math.sin(x * 0.05) + Math.cos(z * 0.06) > -0.1) spots.push({ x, z, s: 1.1 + rnd() * 0.9 }); }
     for (const p of spots) trunk(h, p.x, p.z, p.s); for (let k = 0; k < 14; k++) sheep(h, -96 - rnd() * 40, -20 - rnd() * 70, rnd() * 6.28, 1.3); root.add(crowns(spots), h.mesh(plain));
   }
   return { root, plots, lawn };

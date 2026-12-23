@@ -6,9 +6,12 @@ import { closeForSeason, closeShop, hireManager, openShop, reopens, shopAt } fro
 import { lastFlows, netWorth } from '../src/sim/books';
 import { calendarMonth } from '../src/sim/market';
 import { openSave } from '../src/sim/save';
-import { LAST_LEVEL, LEVELS, goalMet, goalOf, isOpen } from '../src/content/levels';
+import { LAST_LEVEL, LEVELS, goalMet, goalOf, isOpen, levelAfter } from '../src/content/levels';
 import { MANAGERS, SITES } from '../src/content/sites';
 import { affordable, audited, playScene, randomPlay, sensible } from './players';
+
+/** The level whose goal is to open the kiosk. */
+const kiosk = levelAfter(['station']);
 
 const settle = (s: State): void => { if (s.phase === 'event') choose(s, affordable(s)[0]!); if (s.phase === 'scene') playScene(s); };
 /** Somebody rich enough to sail, with Priya at the cart, in the month asked for (0 is January). */
@@ -73,10 +76,10 @@ describe('two cities', () => {
 
 describe('goals', () => {
   it('pay out on the spot when you meet them, and at the end of the month when they were met before it began', () => {
-    const s = newGame(1, 0); s.phase = 'plan'; s.event = null; s.level = 8; s.cash = 9000; s.waits = goalMet(s); expect(s.waits).toBe(false);
-    expect(achieve(s, () => openShop(s, 'station'))).toBe(true); expect(s.level).toBe(9);
-    s.level = 7; s.cash = 50000; s.waits = goalMet(s); expect(s.waits).toBe(true); expect(achieve(s, () => {})).toBe(false);
-    endMonth(s); nextMonth(s); expect(s.level).toBe(8);
+    const s = newGame(1, 0); s.phase = 'plan'; s.event = null; s.level = kiosk; s.cash = 9000; s.waits = goalMet(s); expect(s.waits).toBe(false);
+    expect(achieve(s, () => openShop(s, 'station'))).toBe(true); expect(s.level).toBe(kiosk + 1);
+    s.level = kiosk - 1; s.cash = 50000; s.waits = goalMet(s); expect(s.waits).toBe(true); expect(achieve(s, () => {})).toBe(false);
+    endMonth(s); nextMonth(s); expect(s.level).toBe(kiosk);
   });
   it('never stop, and nothing breaks after the last thing that has been built', () => {
     for (let seed = 1; seed <= 12; seed++) {
@@ -93,7 +96,7 @@ describe('old saves', () => {
     expect(Object.keys(saves).length).toBeGreaterThan(5);
     for (const raw of Object.values(saves)) {
       const old = JSON.parse(raw) as { cash: number; month: number; level: number; shops: unknown[]; phase: string };
-      const s = openSave(raw); expect(s.version).toBe(4); expect(s.city).toBe('lowside'); expect([s.cash, s.month, s.shops.length, s.phase]).toEqual([old.cash, old.month, old.shops.length, old.phase]); expect(s.level).toBeLessThanOrEqual(18);
+      const s = openSave(raw); expect(s.version).toBe(5); expect(s.city).toBe('lowside'); expect([s.cash, s.month, s.shops.length, s.phase]).toEqual([old.cash, old.month, old.shops.length, old.phase]); expect(isOpen(s, 'costa')).toBe(false);
       expect(openSave(JSON.stringify(s))).toEqual(s);
       if (s.phase === 'report') nextMonth(s);
       settle(s); endMonth(s); nextMonth(s); for (let m = 0; m < 24; m++) audited(s, sensible);

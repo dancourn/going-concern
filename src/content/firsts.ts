@@ -1,5 +1,6 @@
 import type { State } from '../sim/types';
-import { debt, netWorth } from '../sim/books';
+import { allShops, debt, netWorth } from '../sim/books';
+import { loved } from '../sim/menu';
 
 export type Glyph = 'coin' | 'chart' | 'down' | 'hand' | 'bank' | 'door' | 'tie' | 'gavel' | 'clock' | 'chain' | 'sun' | 'trophy' | 'paper' | 'mask' | 'rocket' | 'pie' | 'star' | 'phoenix' | 'link' | 'crown';
 
@@ -41,4 +42,11 @@ export const FIRSTS: First[] = [
   { id: 'repo', title: 'Outran the truck', glyph: 'link', story: "Lou waved. He's nice about it.", concept: 'Liquidity', lesson: 'You can own plenty and still be unable to pay on Tuesday. Things you can sell slowly are worth less in a hurry.', when: has('repo-saved') },
   { id: 'phoenix', title: 'The restructuring', glyph: 'phoenix', story: 'Marge kept the soup bowl.', concept: 'Restructuring', lesson: 'Lenders accept a loss when chasing you costs more. You survive, and the next loan costs you extra.', when: has('restructured') },
   { id: 'hundred', title: 'Six figures', glyph: 'crown', story: 'You checked the zeroes with a ruler.', concept: 'Compounding', lesson: 'Profit that goes back in earns its own profit. Slow, slow, slow, then this.', when: (s) => netWorth(s) >= 100000 },
+  { id: 'love', title: 'A dish they love', glyph: 'star', story: 'A man came back twice in one day. The second time he had brought his whole family.', concept: 'Product and market', lesson: 'The best product in the world is worth nothing in the wrong street. Trying things out is cheaper than being sure.', when: (s) => loved(s, allShops(s)) > 0 },
+  { id: 'landed', title: 'Land', glyph: 'door', story: 'You signed for a field. The sheep were informed in writing.', concept: 'Owning assets', lesson: 'Work earns once. Something you own can earn every month, whether you turn up or not.', when: (s) => s.land.length > 0 },
+  { id: 'estate', title: 'All six plots', glyph: 'trophy', story: 'You can no longer see grass from the office. You had a picture of some put up.', concept: 'Diversifying', lesson: 'A farm, a fair and forty front doors don\'t all have a bad month at once. That is the whole idea.', when: (s) => s.land.length === 6 },
+  { id: 'trader', title: 'Sold for more', glyph: 'chart', story: 'You pressed the button and the number stopped being imaginary.', concept: 'Realized gains', lesson: 'A price on a screen is an opinion. It turns into money at the moment you sell, and not before.', when: (s) => s.gains > 0 },
+  { id: 'rush15', title: 'Fifteen in one rush', glyph: 'rocket', story: 'You blacked out somewhere around the ninth order. The crew applauded.', concept: 'Throughput', lesson: 'What limits a kitchen is its slowest step. For twenty seconds, that was you.', when: (s) => s.rushBest >= 15 },
+  { id: 'thinker', title: 'Five big ideas', glyph: 'mask', story: 'The shower now has a notepad. The notepad is wet.', concept: 'Compounding', lesson: 'Small advantages multiply each other. Five of them together are worth far more than five times one.', when: (s) => s.ideas.length >= 5 },
+  { id: 'takeover', title: 'Majority', glyph: 'gavel', story: 'Fifty-one percent. Sterling shook your hand, and then counted his fingers, out of habit.', concept: 'Control', lesson: 'You don\'t need all of a company to run it. You need one share more than everybody else put together.', when: (s) => s.stake >= 51 },
 ];

@@ -6,12 +6,15 @@ import { remember } from '../sim/wire';
 import { surpriseBill, addLoan, buyHolding, debt, earn, equity, paymentFor, post, spend } from '../sim/books';
 import { clamp } from '../sim/market';
 import { chance } from '../sim/rng';
+import { HAPPENINGS } from './happenings';
 
 export interface Choice {
   label: string;
   /** Shown under the label: what the player can know in advance. */
   hint: string;
   cost?: number;
+  /** A price that grows with the business. It is shown on the choice. */
+  price?: (s: State) => number;
   /** Applies the consequences and returns what happened. */
   run: (s: State) => string;
 }
@@ -20,11 +23,17 @@ export interface GameEvent {
   when: (s: State) => boolean;
   /** Stays away until this part of the game is open. */
   needs?: Unlock;
+  /** What it is written on. Without it, somebody is simply talking to you. */
+  look?: 'phone' | 'letter' | 'note' | 'clipboard' | 'placard';
+  /** Can happen again after this many months. */
+  again?: number;
   /** Follow-ups are consequences of earlier choices and jump the queue. */
   followUp?: boolean;
   choices: Choice[];
 }
 
+/** What a choice costs right now, if anything. */
+export const costOf = (s: State, c: Choice): number => c.price?.(s) ?? c.cost ?? 0;
 export const lean = (s: State, t: Trait, n = 1): void => { s.traits[t] += n; };
 export const since = (s: State, key: string): number => (s.memories[key] === undefined ? -1 : s.month - s.memories[key]);
 export const after = (key: string, months: number) => (s: State): boolean => since(s, key) >= months;
@@ -36,6 +45,7 @@ const staffed = (s: State): boolean => s.shops.some((x) => x.staff > 0);
 const yours = (s: State) => s.shops.filter((x) => !x.manager);
 
 export const LOWSIDE_EVENTS: GameEvent[] = [
+  ...HAPPENINGS,
   {
     id: 'will', who: 'morty', title: 'The reading of the will', when: () => false,
     text: '"If you\'re hearing this, I\'m dead, and you\'re the only relative who never asked me for money. So here\'s the cart. Also the $12,000 I owe the bank. Sorry. The spatula is *lucky*."',

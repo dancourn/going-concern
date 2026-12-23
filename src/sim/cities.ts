@@ -64,7 +64,7 @@ export function runBranch(s: State, b: Branch): void {
     Object.assign(shop, plan, { last: result, served: shop.served + result.sold });
     sales += result.sales; costs += result.sales - result.profit;
     const worn = Math.round(shop.equipment * WEAR); shop.equipment -= worn; wear += worn;
-    driftReputation(shop, result);
+    driftReputation(s, shop, result);
   }
   const cut = share(b.deputy, sales - costs);
   post(s, { label: `Sales in ${name}`, cash: sales, profit: sales, group: 'away', flow: 'home', why: `${boss} kept the lights on while you were gone.${b.trouble ? ` ${b.trouble.what} That costs you customers until you go back.` : ''}` });

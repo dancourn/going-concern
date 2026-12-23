@@ -1,4 +1,4 @@
-/** One tune, eight arrangements. It starts on a bucket and a borrowed harmonica, and ends on a pier with the whole beach in the band. */
+/** Ten bands, and a song for every level. It starts on a bucket and a borrowed harmonica, and ends with everybody in the band. */
 export interface Band { c: BaseAudioContext; out: AudioNode; hiss: AudioBuffer }
 /** The band, at the volume that makes every chapter equally loud. */
 export type Mixed = Band & { mix: number };
@@ -58,6 +58,29 @@ const MAJOR: Bar[] = [
 /** When you're poor it's the same tune, but the floor under it is D minor. */
 const FLOOR: [chord: number[], root: number][] = [[[57, 62, 65], 38], [[58, 62, 65], 46], [[55, 58, 62], 43], [[55, 58, 60], 36], [[57, 60, 64], 45], [[57, 62, 65], 41], [[55, 58, 62], 43], [[57, 62, 65], 38]];
 const MINOR: Bar[] = MAJOR.map((b, i) => ({ chord: FLOOR[i]![0], root: FLOOR[i]![1], tune: i === 7 ? [[0, 74, 2.6]] : b.tune.map(([k, n, len]) => [k, n === 78 ? 77 : n, len]) }));
+
+/** Four ways round the houses, as [chord, bass] in F and in D minor. A song walks one of them. */
+type Walk = [chord: number[], root: number][];
+const C = { F: [[57, 60, 65, 69], 41], Gm: [[55, 58, 62, 67], 43], Am: [[57, 60, 64, 69], 45], Bb: [[58, 62, 65, 70], 46], C: [[55, 60, 64, 67], 36], Dm: [[57, 62, 65, 69], 38], A: [[57, 61, 64, 69], 45], Eb: [[55, 58, 63, 67], 39] } satisfies Record<string, [number[], number]>;
+const walkOf = (names: string): Walk => names.split(' ').map((n) => C[n as keyof typeof C] as [number[], number]);
+const BRIGHT = ['F Dm Bb C F Dm Gm C', 'F Am Bb C Dm Bb C F', 'Bb C Am Dm Gm C F F', 'F C Dm Bb F C Bb C', 'Dm Bb F C Dm Bb C F', 'F Eb Bb F F Eb Bb C'].map(walkOf);
+const DARK = ['Dm C Bb A Dm C Bb A', 'Dm Gm Dm A Dm Gm A Dm', 'Dm Bb F C Dm Bb Gm A', 'Dm F C Gm Dm F A Dm', 'Gm Dm A Dm Gm Dm A Dm', 'Dm Dm Gm Gm Bb A Dm A'].map(walkOf);
+/** Rhythms a tune can be built on: [beat, length]. */
+const BEATS: [number, number][][] = [[[0, 0.9], [1, 0.6], [1.66, 0.3], [2, 1.6]], [[0, 1.4], [1.66, 0.3], [2, 0.9], [3, 0.8]], [[0.66, 0.3], [1, 0.9], [2, 0.6], [2.66, 1.1]], [[0, 0.5], [0.66, 0.5], [1.66, 0.3], [2, 1.7]], [[0, 1.9], [2, 0.6], [2.66, 0.3], [3, 0.9]], [[1, 0.6], [1.66, 0.3], [2, 0.6], [2.66, 0.3], [3, 0.9]]];
+/** The way a tune moves over its chord: up, down, an arch, a dip, and one that can't sit still. */
+const SHAPES = [[0, 1, 2, 3, 2], [3, 2, 1, 0, 1], [1, 3, 2, 1, 0], [2, 0, 1, 3, 2], [0, 2, 1, 3, 1]];
+const songs = new Map<string, Bar[]>();
+/** Every level has a song of its own: its own chords, rhythm, tune and key, for whichever band is playing. The first one is always Morty's. */
+export function songFor(level: number, bars: Bar[]): Bar[] {
+  if (level === 1) return bars;
+  const bright = bars === MAJOR, name = `${level}${bright}`, had = songs.get(name); if (had) return had;
+  const way = (bright ? BRIGHT : DARK)[level % 6]!, beats = BEATS[(level * 5 + 1) % 6]!, other = BEATS[(level * 7 + 3) % 6]!, shape = SHAPES[level % 5]!, turn = SHAPES[(level * 3 + 2) % 5]!, key = [0, 2, -2, 3, -3, 1, -1][level % 7]!;
+  const song = way.map(([chord, root], i): Bar => {
+    const answer = i % 4 === 3, top = [...chord].sort((a, b) => a - b).map((n) => n + 12), rhythm = answer ? other : beats, moves = i % 4 === 2 ? turn : shape;
+    return { chord: chord.map((n) => n + key), root: root + key, tune: i === 7 ? [[0, top[0]! + key, 2.6]] : rhythm.map(([k, len], j) => [k, top[moves[(j + (i > 3 ? 1 : 0)) % 5]!]! + key, len]) };
+  });
+  songs.set(name, song); return song;
+}
 
 interface Part { b: Mixed; t: number; beat: number; bar: Bar; next: Bar; sung: boolean; count: number }
 interface Style { bpm: number; bars: Bar[]; /** How much of the hall you hear. */ hall: number; mix: number; play: (p: Part) => void }
@@ -144,11 +167,32 @@ export const STYLES: Style[] = [
     } },
 ];
 
+STYLES.push(
+  { // The Long Table: a clock, a low piano, and a very expensive silence.
+    bpm: 88, bars: MINOR, hall: 0.34, mix: 1.25, play: ({ b, t, beat, bar: { chord, root, tune }, sung, count }) => {
+      for (let i = 0; i < 8; i++) hit(b, t + (i / 2) * beat, 0.02, i % 2 ? 0.07 : 0.13, i % 2 ? 4200 : 3100, 6);
+      for (const [k, n] of [[0, root], [1.5, root], [2, root + 7], [3.5, root + 12]] as const) note(b, n, { at: t + k * beat, len: beat * 0.9, vol: 0.34, cut: 480 });
+      for (const n of chord) note(b, n, { at: t, len: beat * 4.3, vol: 0.022, type: 'sawtooth', soft: 0.7, cut: 760 });
+      if (count % 2) for (const n of chord.slice(1)) strike(b, NYLON, n + 12, t + 3 * beat, 0.1, 1.4);
+      if (sung) for (const [k, n, len] of tune) { note(b, n, { at: t + k * beat, len: len * beat, vol: 0.11, type: 'triangle', soft: 0.015, cut: 2400 }); note(b, n - 12, { at: t + k * beat, len: len * beat, vol: 0.05, type: 'sawtooth', soft: 0.09, cut: 900, shake: 14 }); }
+      else [0, 1, 2, 3].forEach((i) => strike(b, NYLON, chord[(i + count) % 4]! + 12, t + i * beat, 0.16, 1.1));
+    } },
+  { // Going Concern: everybody who ever played for you, all at once.
+    bpm: 112, bars: MAJOR, hall: 0.3, mix: 0.8, play: (p) => {
+      const { b, t, beat, bar: { chord, tune }, sung, count } = p; walk(p, 0.4, 'triangle', 900);
+      for (let i = 0; i < 4; i++) { hit(b, t + i * beat, 0.12, 0.08, 8600); if (i % 2) { hit(b, t + i * beat, 0.1, 0.18, 2000); hit(b, t + (i + 0.66) * beat, 0.06, 0.06, 9200); } else sing(b, 88, { at: t + i * beat, len: 0.2, vol: 0.36, type: 'sine', to: 44 }); }
+      for (const n of chord) for (const tuned of [-5, 5]) note(b, n + 12, { at: t, len: beat * 4.2, vol: 0.014, type: 'sawtooth', soft: 0.4, cut: 1700, tune: tuned });
+      for (const k of count % 2 ? [0, 1.66, 3] : [1, 2.66]) for (const n of chord) note(b, n, { at: t + k * beat, len: 0.2, vol: 0.05, type: 'sawtooth', soft: 0.014, cut: 2400 });
+      if (sung) for (const [k, n, len] of tune) { strike(b, PAN, n, t + k * beat, 0.24, 1.2); note(b, n, { at: t + k * beat, len: len * beat, vol: 0.07, type: 'sawtooth', soft: 0.03, cut: 2600, shake: 12 }); note(b, n - 12, { at: t + k * beat, len: len * beat, vol: 0.05, type: 'square', soft: 0.04, cut: 1300 }); }
+      else for (let i = 0; i < 6; i++) strike(b, NYLON, chord[i % 4]! + 12, t + i * 0.66 * beat, 0.22, 0.9);
+    } },
+);
+
 /** Plays one bar and says how long it lasts. The tune sits out every other time round. */
-export function playBar(b: Band, chapter: number, count: number, t: number): number {
+export function playBar(b: Band, chapter: number, level: number, count: number, t: number): number {
   const s = STYLES[chapter]; if (!s) throw new Error(`No music for chapter ${chapter}`);
-  const beat = 60 / s.bpm;
-  s.play({ b: { ...b, mix: s.mix }, t, beat, bar: s.bars[count % 8]!, next: s.bars[(count + 1) % 8]!, sung: count % 16 < 8, count });
+  const beat = 60 / (s.bpm * (1 + ((level * 3) % 5 - 2) * 0.025)), song = songFor(level, s.bars);
+  s.play({ b: { ...b, mix: s.mix }, t, beat, bar: song[count % 8]!, next: song[(count + 1) % 8]!, sung: count % 16 < 8, count });
   return beat * 4;
 }
 

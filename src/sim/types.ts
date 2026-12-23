@@ -7,8 +7,21 @@ export type SiteId = 'corner' | 'station' | 'plaza' | 'stadium' | 'diner' | 'boa
 export type ManagerId = 'brenda' | 'gus' | 'priya' | 'dale' | 'nell' | 'skip' | 'coco';
 export type RivalLesson = 'price' | 'quality' | 'buzz';
 
+export type DishId = 'dogs' | 'chili' | 'lemonade' | 'pretzel' | 'soup' | 'icecream' | 'tacos' | 'noodles' | 'fries' | 'notdogs' | 'fish' | 'crab' | 'ice' | 'gold' | 'tasting' | 'breakfast';
+export type IdeaId = 'sauce' | 'drill' | 'bulk' | 'charm' | 'gossip' | 'coffee' | 'coats' | 'shade' | 'cards' | 'autopilot' | 'napkins' | 'bargain' | 'payroll' | 'golf' | 'boat' | 'famous' | 'acres' | 'purist' | 'variety' | 'tips' | 'doorstep' | 'frugal';
+export type BuildId = 'farm' | 'park' | 'flats' | 'works' | 'fair' | 'cinema' | 'school' | 'wind';
+export type StockId = 'synrgy' | 'pike' | 'tubes' | 'cruise' | 'press';
+
+/** Everything an idea, a building or a bit of news can bend. Dollars for `worth` and `purist`, points for `rep`, a yearly rate for `rate`, a number of `moves`. The rest multiply. */
+export interface Mods { worth: number; passers: number; cost: number; speed: number; rent: number; wages: number; pay: number; rep: number; moves: number; rate: number; lend: number; tax: number; land: number; fade: number; purist: number; rush: number; living: number }
+/** Something that is going on for a while, everywhere or at one stand. */
+export interface Spell { label: string; good: boolean; left: number; site: SiteId | null; mods: Partial<Mods> }
+export interface Plot { build: BuildId; size: 1 | 2 | 3; cost: number }
+/** `fair` is what it is quietly worth. Nobody can see it. */
+export interface Quote { price: number; fair: number; past: number[]; shares: number; paid: number }
+
 /** Who money comes from and goes to on the money map. `home` is what your other city sends. */
-export type FlowId = 'customers' | 'home' | 'supplier' | 'rent' | 'wages' | 'bank' | 'living' | 'partners' | 'kept';
+export type FlowId = 'customers' | 'home' | 'land' | 'supplier' | 'rent' | 'wages' | 'bank' | 'living' | 'partners' | 'kept';
 
 /**
  * Every movement of value goes through one of these.
@@ -20,7 +33,7 @@ export interface Entry {
   profit: number;
   capital: number;
   why: string;
-  group: 'sales' | 'costs' | 'finance' | 'investing' | 'tax' | 'other' | 'away';
+  group: 'sales' | 'costs' | 'finance' | 'investing' | 'tax' | 'other' | 'away' | 'land';
   /** Its line on the money map. One-off things aren't on it. */
   flow: FlowId | null;
 }
@@ -49,6 +62,7 @@ export interface ShopMonth {
 
 export interface Shop {
   site: SiteId;
+  dish: DishId;
   price: number;
   staff: number;
   supplier: SupplierId;
@@ -144,7 +158,11 @@ export type Trap = 'upward' | 'share' | 'sausages' | 'always' | 'guarantee';
 export type ClauseId = Trap | 'insured' | 'sign' | 'quiet';
 /** `minutes` is how long he'll still wait, and `goodwill` how many fair lines you can strike before he leaves. */
 export interface ContractScene { kind: 'contract'; clauses: { id: ClauseId; read: boolean; struck: boolean }[]; open: ClauseId | null; minutes: number; orders: number; goodwill: number; said: string; result: 'signed' | 'walked' | 'refused' | null }
-export type Scene = TaxScene | PokerScene | PitchScene | RepoScene | ContractScene;
+/** One of three, for good. */
+export interface IdeaScene { kind: 'idea'; offers: IdeaId[] }
+/** Twenty seconds at the counter. The tapping happens on screen; this is what came of it. */
+export interface RushScene { kind: 'rush'; site: SiteId; result: { served: number; tips: number; crowd: number } | null }
+export type Scene = IdeaScene | RushScene | TaxScene | PokerScene | PitchScene | RepoScene | ContractScene;
 
 export type Mood = 'calm' | 'boom' | 'crash';
 export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored' | 'you-linen';
@@ -152,7 +170,7 @@ export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored' | 'you-line
 export interface History { month: number; cash: number; profit: number; made: number; netWorth: number }
 
 export interface State {
-  version: 4;
+  version: 5;
   /** One goal per level. Reaching it opens one new thing. */
   level: number;
   /** The goal was met before this month began, so it pays out at the end of it. */
@@ -186,6 +204,23 @@ export interface State {
   /** How the whole economy is doing, and for how many more months. */
   market: { mood: Mood; left: number };
   outfit: Outfit;
+  /** Decides who loves what. Different in every game. */
+  tastes: number;
+  /** Dishes whose welcome you know, at each stand. */
+  known: Record<SiteId, DishId[]>;
+  craze: { dish: DishId; left: number } | null;
+  ideas: IdeaId[];
+  /** Ideas you have earned and not chosen yet. */
+  ideasDue: number;
+  spells: Spell[];
+  land: Plot[];
+  stocks: Record<StockId, Quote>;
+  /** What selling shares has earned you so far. */
+  gains: number;
+  /** Percent of Worthington Holdings that is yours. */
+  stake: number;
+  /** The most people you ever served in one lunch rush. */
+  rushBest: number;
   /** Recent ticker headlines, newest first. */
   wire: { month: number; text: string }[];
   rival: Rival;

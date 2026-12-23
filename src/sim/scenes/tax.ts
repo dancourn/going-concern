@@ -1,3 +1,4 @@
+import { modsOf } from '../mods';
 import { remember } from '../wire';
 import { addLoan, paymentFor, post } from '../books';
 import { calendarMonth } from '../market';
@@ -55,8 +56,8 @@ function settle(s: State, t: TaxScene): void {
     allowed += r.amount * part;
     if (part < fair) missed += (fair - part) * r.amount * TAX_RATE;
   });
-  const bill = Math.round(Math.max(0, t.profit - allowed) * TAX_RATE), total = bill + Math.round(fine), short = total - Math.max(0, s.cash - 500);
-  t.result = { bill, fine: Math.round(fine), saved: Math.round(t.profit * TAX_RATE) - bill, missed: Math.round(missed), questioned: notes, plan: Math.max(0, short) };
+  const rate = TAX_RATE * modsOf(s).tax, bill = Math.round(Math.max(0, t.profit - allowed) * rate), total = bill + Math.round(fine), short = total - Math.max(0, s.cash - 500);
+  t.result = { bill, fine: Math.round(fine), saved: Math.round(t.profit * rate) - bill, missed: Math.round(missed), questioned: notes, plan: Math.max(0, short) };
   if (short > 0) addLoan(s, { id: `tax-${s.month}`, label: 'Tax payment plan', balance: short, rate: 0.08, payment: paymentFor(short, 0.08, 18) }, "You didn't have enough set aside, so the city lent you the difference. Tax on last year's profit is due from this year's cash.");
   post(s, { label: 'Income tax', cash: -bill, profit: -bill, group: 'tax', why: `A fifth of the profit you made since the last visit, after the costs you claimed. A claim lowers the profit that gets taxed, so $100 of receipts saves $20.` });
   if (t.result.fine > 0) post(s, { label: 'Tax penalty', cash: -t.result.fine, profit: -t.result.fine, group: 'tax', why: 'For claiming things that were not for the business. You pay the tax you dodged, and half again.' });

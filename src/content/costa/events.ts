@@ -1,3 +1,4 @@
+import { HAPPENINGS } from '../happenings';
 import { addLoan, buyHolding, earn, paymentFor, post, spend, surpriseBill } from '../../sim/books';
 import { calendarMonth } from '../../sim/market';
 import { chance } from '../../sim/rng';
@@ -14,6 +15,7 @@ const reprice = (shop: Shop, by: number): void => { shop.rent = Math.round(shop.
 
 /** Who walks up to you in Costa Plenty. */
 export const COSTA_EVENTS: GameEvent[] = [
+  ...HAPPENINGS,
   {
     id: 'nell-welcome', who: 'nell', title: 'The captain wants a word', when: () => true, followUp: true,
     text: '"I had a ferry. Then I had an argument with a harbor. Now I have *time*." She looks at your queue the way other people look at weather.',

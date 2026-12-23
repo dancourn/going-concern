@@ -1,9 +1,10 @@
 import { MANAGERS, SITES } from '../content/sites';
 import { CALLS, EVENTS, eventBy } from '../content/visitors';
+import { costOf } from '../content/events';
 import { CAST } from '../content/cast';
 import { FIRSTS } from '../content/firsts';
 import { goalMet, isOpen } from '../content/levels';
-import type { FlowId, Report, Scene, State } from './types';
+import type { FlowId, Report, Scene, SiteId, State } from './types';
 import { allShops, debt, netWorth, paymentFor, post } from './books';
 import { WEAR, runBranch } from './cities';
 import { OUTFITS } from '../content/outfits';
@@ -16,8 +17,16 @@ import { startRepo } from './scenes/repo';
 import { startTax, taxDue } from './scenes/tax';
 import { startContract } from './scenes/contract';
 import { REVIEW, bound } from './lease';
-import { MOVES } from './actions';
-import { WAGE, activeShocks, calendarMonth, clamp, driftReputation, managerPlan, trade } from './market';
+import { movesOf } from './actions';
+import { modsOf } from './mods';
+import { learn, turnCraze } from './menu';
+import { collectLand } from './estate';
+import { payDividends, turnStocks } from './exchange';
+import { ideasLeft, startIdea } from './scenes/idea';
+import { startRush } from './scenes/rush';
+import { DISHES } from '../content/dishes';
+import { STOCKS, STOCK_IDS } from '../content/stocks';
+import { activeShocks, calendarMonth, clamp, driftReputation, managerPlan, trade } from './market';
 import { printPaper } from './press';
 import { rivalMove, scoreRival } from './rival';
 import { chance, pick } from './rng';
@@ -26,11 +35,18 @@ import { margeSays } from './marge';
 export const LIVING = 700;
 export const INSURANCE = 110;
 
+const SITE_IDS = Object.keys(SITES) as SiteId[];
+/** What a game starts with besides the cart. */
+export const freshStart = (seed: number): Pick<State, 'tastes' | 'known' | 'craze' | 'ideas' | 'ideasDue' | 'spells' | 'land' | 'stocks' | 'gains' | 'stake' | 'rushBest'> => ({
+  tastes: seed, known: Object.fromEntries(SITE_IDS.map((id) => [id, ['dogs']])) as State['known'], craze: null, ideas: [], ideasDue: 0, spells: [], land: [],
+  stocks: Object.fromEntries(STOCK_IDS.map((id) => [id, { price: STOCKS[id].start, fair: STOCKS[id].start, past: [STOCKS[id].start], shares: 0, paid: 0 }])) as State['stocks'], gains: 0, stake: 0, rushBest: 0,
+});
+
 export function newGame(seed: number, now: number): State {
   const s: State = {
-    version: 4, level: 1, waits: false, rng: seed, month: 1, phase: 'event', moves: MOVES, cash: 1800, openingCash: 1800,
+    version: 5, ...freshStart(seed), level: 1, waits: false, rng: seed, month: 1, phase: 'event', moves: 3, cash: 1800, openingCash: 1800,
     city: 'lowside', branches: [],
-    shops: [{ site: 'corner', price: 3, staff: 0, supplier: 'standard', kitchen: 1, looks: 0, reputation: 45, buzz: 1, rent: SITES.corner.rent, equipment: 2400, manager: null, shut: null, served: 0, last: null }],
+    shops: [{ site: 'corner', dish: 'dogs', price: 3, staff: 0, supplier: 'standard', kitchen: 1, looks: 0, reputation: 45, buzz: 1, rent: SITES.corner.rent, equipment: 2400, manager: null, shut: null, served: 0, last: null }],
     ownerAt: 'corner',
     loans: [{ id: 'morty', label: "Morty's debt", balance: 12000, rate: 0.14, payment: paymentFor(12000, 0.14, 48) }],
     receivables: [], holdings: [], partners: [], taxable: 0, credit: 42, insured: false, ingredientDeal: 1, staffSkill: 1,
@@ -58,7 +74,7 @@ export function choose(s: State, index: number): string {
   const event = eventBy(s.event);
   const choice = event.choices[index];
   if (!choice) throw new Error(`Event ${event.id} has no choice ${index}`);
-  if (choice.cost !== undefined && s.cash < choice.cost) throw new Error(`Can't afford "${choice.label}"`);
+  if (s.cash < costOf(s, choice) && costOf(s, choice) > 0) throw new Error(`Can't afford "${choice.label}"`);
   const outcome = choice.run(s);
   s.eventsSeen[event.id] = s.month;
   s.event = null;
@@ -80,24 +96,28 @@ export function endMonth(s: State): Report {
     const name = SITES[shop.site].name;
     shop.last = m;
     shop.served += m.sold;
+    if (m.sold > 0) learn(s, shop.site, shop.dish);
     shops.push({ site: shop.site, result: m });
     if (s.rival.reach[shop.site] > 0) { yourSales += m.sold; hisSales += m.rivalTook; }
 
-    post(s, { label: `Sales at ${name}`, cash: m.sales, profit: m.sales, group: 'sales', flow: 'customers', why: `${m.sold.toLocaleString()} hot dogs at $${m.price.toFixed(2)}.${m.turnedAway > 0 ? ` Another ${m.turnedAway.toLocaleString()} people wanted one, but you could only make ${m.capacity.toLocaleString()}.` : ''}` });
-    post(s, { label: `Ingredients, ${name}`, cash: -m.ingredients, profit: -m.ingredients, group: 'costs', flow: 'supplier', why: `$${m.unitCost.toFixed(2)} per hot dog. A variable cost: sell more, pay more.` });
-    if (m.wages > 0) post(s, { label: `Wages, ${name}`, cash: -m.wages, profit: -m.wages, group: 'costs', flow: 'wages', why: `${shop.staff} staff at about $${WAGE.toLocaleString()}. Due whether they're busy or not.` });
+    post(s, { label: `Sales at ${name}`, cash: m.sales, profit: m.sales, group: 'sales', flow: 'customers', why: `${m.sold.toLocaleString()} ${DISHES[shop.dish].unit} at $${m.price.toFixed(2)}.${m.turnedAway > 0 ? ` Another ${m.turnedAway.toLocaleString()} people wanted one, but you could only make ${m.capacity.toLocaleString()}.` : ''}` });
+    post(s, { label: `Ingredients, ${name}`, cash: -m.ingredients, profit: -m.ingredients, group: 'costs', flow: 'supplier', why: `$${m.unitCost.toFixed(2)} for each one. A variable cost: sell more, pay more.` });
+    if (m.wages > 0) post(s, { label: `Wages, ${name}`, cash: -m.wages, profit: -m.wages, group: 'costs', flow: 'wages', why: `${shop.staff} staff at about $${Math.round(m.wages / shop.staff).toLocaleString()}. Due whether they're busy or not.` });
     if (shop.manager && m.managerPay > 0) post(s, { label: `${MANAGERS[shop.manager].name}'s salary`, cash: -m.managerPay, profit: -m.managerPay, group: 'costs', flow: 'wages', why: 'The price of not having to be there yourself.' });
     post(s, { label: `Rent, ${name}`, cash: -m.rent, profit: -m.rent, group: 'costs', flow: 'rent', why: bound(s, shop.site, 'share') ? 'A tenth of your sales is in here, on top of the rent. Sterling calls it a token of partnership. You signed it.' : shop.shut === null ? 'A fixed cost: the same in a great month or a terrible one.' : 'Closed for the season, and still half the rent. That is the price of keeping the spot.' });
 
     const wear = Math.round(shop.equipment * WEAR);
     shop.equipment -= wear;
     post(s, { label: `Wear and tear, ${name}`, profit: -wear, group: 'costs', why: "Depreciation. No cash left your pocket this month, but your equipment is worth a bit less, so it counts against profit." });
-    driftReputation(shop, m);
+    driftReputation(s, shop, m);
     if (hasPartner(s, 'zane')) shop.buzz += 0.1;
   }
 
-  post(s, { label: 'Your rent and ramen', cash: -LIVING, profit: -LIVING, group: 'costs', flow: 'living', why: 'You also need to live somewhere.' });
+  const living = Math.round(LIVING * modsOf(s).living);
+  if (living > 0) post(s, { label: 'Your rent and ramen', cash: -living, profit: -living, group: 'costs', flow: 'living', why: 'You also need to live somewhere.' });
   for (const b of s.branches) runBranch(s, b);
+  collectLand(s);
+  payDividends(s);
   if (s.insured) post(s, { label: 'Insurance', cash: -INSURANCE, profit: -INSURANCE, group: 'costs', flow: 'living', why: 'A small certain loss, so you never have a huge surprise one.' });
 
   for (const loan of s.loans) {
@@ -142,16 +162,19 @@ export function endMonth(s: State): Report {
 
 const sumProfit = (s: State): number => s.ledger.reduce((a, e) => a + e.profit, 0);
 const yourMonthlySales = (s: State): number => allShops(s).reduce((a, x) => a + (x.last?.sales ?? 0), 0);
-const FLOWING: Exclude<FlowId, 'kept'>[] = ['customers', 'home', 'supplier', 'rent', 'wages', 'bank', 'living', 'partners'];
+const FLOWING: Exclude<FlowId, 'kept'>[] = ['customers', 'home', 'land', 'supplier', 'rent', 'wages', 'bank', 'living', 'partners'];
 /** The month's money by who it came from and who it went to. What is left is what you kept. */
 function moneyMap(s: State): Record<FlowId, number> {
   const net = (id: FlowId): number => s.ledger.reduce((a, e) => a + (e.flow === id ? e.cash : 0), 0);
-  const [customers, home, supplier, rent, wages, bank, living, partners] = FLOWING.map(net) as [number, number, number, number, number, number, number, number];
-  return { customers, home, supplier: -supplier, rent: -rent, wages: -wages, bank: -bank, living: -living, partners: -partners, kept: customers + home + supplier + rent + wages + bank + living + partners };
+  const [customers, home, land, supplier, rent, wages, bank, living, partners] = FLOWING.map(net) as [number, number, number, number, number, number, number, number, number];
+  return { customers, home, land, supplier: -supplier, rent: -rent, wages: -wages, bank: -bank, living: -living, partners: -partners, kept: customers + home + land + supplier + rent + wages + bank + living + partners };
 }
 
+/** A new idea every third level. */
+const IDEA_EVERY = 3;
 function levelUp(s: State): void {
   s.level += 1;
+  if (isOpen(s, 'ideas') && s.level % IDEA_EVERY === 0 && ideasLeft(s)) s.ideasDue += 1;
   s.waits = goalMet(s);
 }
 /** Does something, and levels up on the spot if that is what completed the goal. */
@@ -171,14 +194,17 @@ function dressUp(s: State): void {
 export function nextMonth(s: State): void {
   if (s.phase !== 'report') throw new Error(`Can't start a month during "${s.phase}"`);
   s.month += 1;
-  s.moves = MOVES;
+  s.moves = movesOf(s);
   s.report = null;
   for (const shop of allShops(s)) if (shop.shut !== null && s.month >= shop.shut) shop.shut = null;
   if (calendarMonth(s.month) === 0) for (const shop of allShops(s)) if (bound(s, shop.site, 'upward')) shop.rent = Math.round(shop.rent * (1 + REVIEW));
   const broke = s.cash < 0, promoted = !broke && goalMet(s);
   if (promoted) levelUp(s);
   else s.waits = goalMet(s);
+  s.spells = s.spells.map((x) => ({ ...x, left: x.left - 1 })).filter((x) => x.left > 0);
   turnMarket(s);
+  turnCraze(s);
+  turnStocks(s);
   dressUp(s);
   s.paper = printPaper(s, rivalMove(s));
   s.phase = 'plan';
@@ -188,7 +214,7 @@ export function nextMonth(s: State): void {
   else callVisitor(s);
 }
 
-const START = { tax: startTax, poker: startPoker, pitch: startPitch, repo: startRepo, contract: startContract };
+const START = { tax: startTax, poker: startPoker, pitch: startPitch, repo: startRepo, contract: startContract, idea: startIdea, rush: startRush };
 /** Opens one of the scenes you play. The month waits until it's over. */
 export function startScene(s: State, kind: Scene['kind']): void {
   if (s.phase !== 'plan') throw new Error(`Can't start "${kind}" during "${s.phase}"`);
@@ -224,7 +250,7 @@ function pickEvent(s: State): string | null {
   if (!isOpen(s, 'visitors')) return null;
   const call = pickCall(s);
   if (call) return call;
-  const ready = EVENTS[s.city].filter((e) => (e.needs === undefined || isOpen(s, e.needs)) && s.eventsSeen[e.id] === undefined && e.when(s));
+  const ready = EVENTS[s.city].filter((e) => (e.needs === undefined || isOpen(s, e.needs)) && (s.eventsSeen[e.id] === undefined || (e.again !== undefined && s.month - s.eventsSeen[e.id]! >= e.again)) && e.when(s));
   const urgent = ready.filter((e) => e.followUp);
   if (urgent.length > 0) return urgent[0]!.id;
   const settled = Object.keys(s.eventsSeen).length > 2; // the first two visitors come straight away

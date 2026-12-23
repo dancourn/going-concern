@@ -14,7 +14,8 @@ interface Stop {
 const mainSupplier = (s: State) => [...s.shops].sort((a, b) => (b.last?.ingredients ?? 0) - (a.last?.ingredients ?? 0))[0]!.supplier;
 
 /** These are the same people wherever you are. */
-const EVERYWHERE: Pick<Record<FlowId, Stop>, 'home' | 'partners' | 'kept'> = {
+const EVERYWHERE: Pick<Record<FlowId, Stop>, 'home' | 'land' | 'partners' | 'kept'> = {
+  land: { pic: () => 'farm', label: 'Your land', who: () => 'Things you own', why: 'Buildings, shares, and anything else that pays you **while you sleep**. Nobody has to serve a single customer for this one.' },
   home: { pic: (s) => s.branches[0]!.deputy, label: 'Other city', who: (s) => `${MANAGERS[s.branches[0]!.deputy].name}, running ${CITIES[s.branches[0]!.city].name}`, why: "What your other city made last month, after its own bills and your **deputy's share**. If this turns red, somebody should go and look." },
   partners: { pic: (s) => s.partners[0]!.who, label: 'Partners', who: () => 'People who own a slice', why: 'They bought a share of the company, so they get a share of the profit **every month** you make one.' },
   kept: { pic: () => 'cash', label: 'You keep', who: () => "What's left", why: "Everything coming in, minus everybody else on this map. Tax, upgrades and one-time bills aren't on it. To make it bigger, find the **thickest red line**." },

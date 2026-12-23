@@ -1,4 +1,7 @@
 import { MANAGERS, SITES, SUPPLIERS } from '../content/sites';
+import { DISHES, climateIn } from '../content/dishes';
+import { modsOf } from './mods';
+import { pull } from './menu';
 import { TOLL, bound } from './lease';
 import { SHOCKS, type Shock } from '../content/news';
 import { moodShock } from './market-mood';
@@ -27,17 +30,17 @@ export const activeShocks = (s: State): Shock[] => [
 
 export function unitCost(s: State, shop: Shop): number {
   const waste = shop.manager ? MANAGERS[shop.manager].waste : 1;
-  return SUPPLIERS[shop.supplier].cost * s.ingredientDeal * waste * (hasPartner(s, 'delphine') ? 0.94 : 1);
+  return SUPPLIERS[shop.supplier].cost * DISHES[shop.dish].cost * modsOf(s, shop.site).cost * s.ingredientDeal * waste * (hasPartner(s, 'delphine') ? 0.94 : 1);
 }
 
-export const rentOf = (s: State, shop: Shop): number => Math.round(shop.rent * (1 - (shop.manager ? MANAGERS[shop.manager].rentCut : 0)) * (hasPartner(s, 'lorraine') ? 0.88 : 1));
+export const rentOf = (s: State, shop: Shop): number => Math.round(shop.rent * modsOf(s, shop.site).rent * (1 - (shop.manager ? MANAGERS[shop.manager].rentCut : 0)) * (hasPartner(s, 'lorraine') ? 0.88 : 1));
 
 export function crewCapacity(s: State, shop: Shop, staff = shop.staff): number {
   const manager = shop.manager ? MANAGERS[shop.manager] : null;
   const ownerHere = s.ownerAt === shop.site;
   const people = staff + (ownerHere ? 1 : 0) + (manager ? 0.7 : 0);
   const supervised = ownerHere || manager !== null;
-  return Math.round(people * (780 + 120 * shop.kitchen) * s.staffSkill * (manager?.output ?? 1) * (supervised ? 1 : 0.75));
+  return Math.round(people * DISHES[shop.dish].speed * modsOf(s, shop.site).speed * (780 + 120 * shop.kitchen) * s.staffSkill * (manager?.output ?? 1) * (supervised ? 1 : 0.75));
 }
 
 const trafficMult = (shock: Shock, site: SiteId): number =>
@@ -47,17 +50,19 @@ const product = (xs: number[]): number => xs.reduce((a, b) => a * b, 1);
 
 /** What a shop faces this month, whatever it charges and however many people work there. */
 function outlook(s: State, shop: Shop, shocks: Shock[]) {
-  const site = SITES[shop.site];
+  const site = SITES[shop.site], mods = modsOf(s, shop.site), dish = DISHES[shop.dish], weather = climateIn(dish.climate, calendarMonth(s.month));
   const factors = [
     { label: 'Time of year', mult: site.season[calendarMonth(s.month)]! },
     { label: 'Buzz and signage', mult: shop.buzz * (1 + 0.1 * shop.looks) },
+    ...(weather === 1 ? [] : [{ label: `${dish.name} at this time of year`, mult: weather }]),
+    ...(mods.passers === 1 ? [] : [{ label: 'What you have built, and what is going on', mult: mods.passers }]),
     ...shocks.filter((x) => trafficMult(x, shop.site) !== 1).map((x) => ({ label: x.result, mult: trafficMult(x, shop.site) })),
   ];
   return {
     factors, passers: Math.round(site.traffic * product(factors.map((f) => f.mult))),
-    worth: fairPrice(shop.reputation, shop.site), them: s.rival.reach[shop.site] * appeal(fairPrice(s.rival.quality, shop.site), s.rival.price),
-    unitCost: unitCost(s, shop) * product(shocks.map((x) => x.ingredients ?? 1)), wage: WAGE * product(shocks.map((x) => x.wages ?? 1)),
-    managerPay: shop.manager ? MANAGERS[shop.manager].salary : 0, rent: rentOf(s, shop), toll: bound(s, shop.site, 'share') ? TOLL : 0,
+    worth: fairPrice(shop.reputation, shop.site) + pull(s, shop.site, shop.dish) + mods.worth + (shop.dish === 'dogs' ? mods.purist : 0), them: s.rival.reach[shop.site] * appeal(fairPrice(s.rival.quality, shop.site), s.rival.price),
+    unitCost: unitCost(s, shop) * product(shocks.map((x) => x.ingredients ?? 1)), wage: WAGE * mods.wages * product(shocks.map((x) => x.wages ?? 1)),
+    managerPay: shop.manager ? Math.round(MANAGERS[shop.manager].salary * mods.pay) : 0, rent: rentOf(s, shop), toll: bound(s, shop.site, 'share') ? TOLL : 0,
   };
 }
 type Outlook = ReturnType<typeof outlook>;
@@ -93,12 +98,12 @@ export function managerPlan(s: State, shop: Shop, boss: ManagerId): { price: num
   return { price: best.price + MANAGERS[boss].priceNudge, staff: best.staff };
 }
 
-export function driftReputation(shop: Shop, m: ShopMonth): void {
+export function driftReputation(s: State, shop: Shop, m: ShopMonth): void {
   const service = m.wanted === 0 ? 1 : m.sold / m.wanted;
   const manager = shop.manager ? MANAGERS[shop.manager].reputation : 0;
-  const target = SUPPLIERS[shop.supplier].quality * 0.72 + service * 28 + manager;
+  const { rep, fade } = modsOf(s, shop.site), target = SUPPLIERS[shop.supplier].quality * 0.72 + service * 28 + manager + rep;
   shop.reputation = clamp(shop.reputation + (target - shop.reputation) * 0.22, 0, 100);
-  shop.buzz = 1 + (shop.buzz - 1) * 0.6;
+  shop.buzz = 1 + (shop.buzz - 1) * (1 - 0.4 * fade);
 }
 
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));

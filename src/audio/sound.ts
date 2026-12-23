@@ -19,10 +19,27 @@ export class Sound {
   private bar = 0;
   private nextBar = 0;
 
-  /** Browsers only allow audio after a tap, so every tap calls this: the first one builds it, and a later one turns it back on if it was refused. */
+  /** Browsers only allow audio after a tap, so every tap calls this. A phone can also stop the sound for a call or another app, and sometimes says it is playing while nothing moves. So each tap checks that time really passes, and if it doesn't, the next tap builds a new one. */
   start(): void {
-    if (this.ctx) return this.ctx.state === 'running' ? undefined : this.wake();
+    if (this.ctx && !this.stuck) { this.wake(); this.check(); return; }
+    this.stuck = false;
+    void this.ctx?.close();
+    this.build();
+    this.check();
+  }
+  private stuck = false;
+  private checking = 0;
+  private check(): void {
+    const c = this.ctx!, was = c.currentTime;
+    clearTimeout(this.checking);
+    this.checking = window.setTimeout(() => { if (!document.hidden && !this.asleep && c === this.ctx && c.currentTime === was) this.stuck = true; }, 700);
+  }
+  private beat = 0;
+  private build(): void {
+    // Without this an iPhone treats a game like a ringtone, and the switch on its side turns it off.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession; if (session) session.type = 'playback';
     const c = (this.ctx = new AudioContext()), squash = c.createDynamicsCompressor();
+    c.addEventListener('statechange', () => { if (c === this.ctx && c.state !== 'running' && !document.hidden && !this.asleep) this.wake(); });
     squash.connect(c.destination);
     this.out = c.createGain(); this.out.connect(squash);
     this.music = c.createGain(); this.fader = c.createGain(); this.fader.gain.value = 0;
@@ -35,7 +52,7 @@ export class Sound {
     this.nextBar = c.currentTime + 0.1;
     this.arrive();
     this.swell();
-    setInterval(() => this.compose(), 300);
+    clearInterval(this.beat); this.beat = window.setInterval(() => this.compose(), 300);
   }
   /** Applies the volumes from Settings. */
   level(): void { if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(settings.effects * 0.7, t, 0.03); this.music.gain.setTargetAtTime(settings.music * 0.3, t, 0.05); }
@@ -43,9 +60,11 @@ export class Sound {
   swell(): void { this.fade(1, 0.5); }
   private fade(to: number, pace: number): void { if (this.ctx) this.fader.gain.setTargetAtTime(to, this.ctx.currentTime, pace); }
   /** Goes quiet while the game is in the background. */
-  sleep(): void { void this.ctx?.suspend(); }
+  sleep(): void { this.asleep = true; if (this.ctx) this.allow(this.ctx.suspend()); }
+  private asleep = false;
+  wake(): void { this.asleep = false; if (this.ctx && this.ctx.state !== 'running') this.allow(this.ctx.resume()); }
   /** The speakers aren't ours: a call, another app or the browser itself can refuse them for now. Then the game plays on in silence until the next tap. */
-  wake(): void { this.ctx?.resume().catch((e: DOMException) => { if (e.name !== 'InvalidStateError' && e.name !== 'NotAllowedError') throw e; }); }
+  private allow(asked: Promise<void>): void { asked.catch((e: DOMException) => { if (e.name !== 'InvalidStateError' && e.name !== 'NotAllowedError') throw e; }); }
 
   private tone(freq: number, at: number, len: number, vol: number, type: OscillatorType = 'triangle', to = freq): void {
     const c = this.ctx!, o = c.createOscillator(), g = c.createGain();
@@ -156,15 +175,16 @@ export class Sound {
     this.murmur();
     if (this.nextBar < c.currentTime) this.nextBar = c.currentTime + 0.1;
     while (this.nextBar < c.currentTime + 0.8) {
-      this.nextBar += playBar({ c, out: this.music, hiss: this.hiss }, this.chapter, this.bar, this.nextBar);
+      this.nextBar += playBar({ c, out: this.music, hiss: this.hiss }, this.chapter, this.song, this.bar, this.nextBar);
       this.bar++;
     }
   }
   private chapter = 0;
+  private song = 1;
   /** The old band packs up, there's a breath of quiet, and the new one starts from the top. */
-  turnPage(chapter: number): void {
-    if (chapter === this.chapter) return;
-    this.chapter = chapter;
+  turnPage(chapter: number, song: number): void {
+    if (chapter === this.chapter && song === this.song) return;
+    this.chapter = chapter; this.song = song;
     if (!this.ctx) return;
     this.hush();
     this.bar = 0;

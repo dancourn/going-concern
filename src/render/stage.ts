@@ -22,6 +22,8 @@ import { HOME, StageSet, type SetId } from './sets';
 import { MarketWeather } from './weather';
 import { TowTruck } from './truck';
 import { Sky, type Light } from './sky';
+import { Estate } from './estate';
+import { PLOT_AT } from '../content/land';
 import { EmptyLot, FORM, PlayerStall, QUEUE, RivalStall, SPOT, Stall, type RivalSite } from './stalls';
 import { Crowd, PITCH, Traffic, atOnce, type CityModel } from './city';
 import { BeachStall } from './beachstalls';
@@ -109,6 +111,7 @@ export class Stage {
   /** How full the beach is, whether the pier is lit, and how much haze hangs in the streets. There is none out at sea. */
   private busy = -1; private lit = false; private haze = 1;
   /** Seconds for which something that casts a shadow is moving. */
+  private readonly estate = new Estate();
   private stir = 1; private readonly sunWas = V(0, 0, 0);
   private get calm(): boolean { return settings.calm; }
   /** How far down the screen the current scene can be seen, from 0 to 1. */
@@ -117,7 +120,6 @@ export class Stage {
   roof = 172; floor = 700; rail: Box = { left: 0, right: 0, top: 0, bottom: 0 };
   /** The size of the screen, so nothing has to ask the page for it in the middle of a frame. */
   private w = 1; private h = 1;
-  onStray: () => void = () => {};
   /** The browser took the graphics away. Nothing more can be drawn on this page. */
   onLost: () => void = () => {};
   onTap: (t: StageTap) => void = () => {};
@@ -191,10 +193,12 @@ export class Stage {
   // ---- what the game asks for ----
   /** Lays out the streets this save has reached, in the city it is in. Without a save, everything there is. */
   async lay(s: State | null): Promise<void> {
+    if (s) this.estate.sync(s.land, false);
     if (s && s.city !== this.here) return this.raise(s);
     this.plan(s);
     for (const t of this.city.tiles) { t.root.visible = this.built.has(`${t.i},${t.j}`); t.root.position.y = 0; }
     for (const f of this.city.fields.plots) { f.root.visible = !this.built.has(`${f.i},${f.j}`); f.root.position.y = 0; }
+    this.estate.root.visible = this.here === 'lowside'; this.world.add(this.estate.root);
     if (this.city.blimp) this.city.blimp.visible = s === null || isOpen(s, 'rival');
     this.settle(); this.market.set(s?.market.mood ?? 'calm'); this.market.settle(); this.gloom = s?.market.mood === 'crash' ? CRASH_GLOOM : 0;
   }
@@ -254,6 +258,7 @@ export class Stage {
 
   private clear(stall: Stall): void { this.world.remove(stall.root); stall.dispose(); }
   sync(s: State, celebrate: boolean): void {
+    this.estate.sync(s.land, celebrate); this.estate.root.visible = this.here === 'lowside';
     const month = calendarMonth(s.month), season = ([0, 1, 11].includes(month) ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn') as keyof Place['leaves'];
     this.city.leaves.color.setHex(this.place.leaves[season]); this.city.fields.lawn.color.setHex(this.place.lawn[season]); this.snowing = this.place.snow && season === 'winter' ? 1 : 0;
     this.fill(SITES[sitesIn(s.city)[0]!].season[month]! / BUSIEST);
@@ -272,7 +277,7 @@ export class Stage {
     const key = JSON.stringify(s.shops.map((x) => [x.site, x.shut, x.last?.sold, x.last?.turnedAway, x.price]));
     if (key !== this.queueSync) { this.queueSync = key; this.crowd.setQueues(s.shops.map((x) => this.queueOf(s, x))); }
     this.crowd.setRushers(s.shops.map((x) => ({ x: SPOT[x.site].x, z: SPOT[x.site].z, n: x.shut !== null ? 0 : Math.min(22, Math.round((x.buzz - 1) * 26) + (s.market.mood === 'boom' ? 8 : 0)) })).filter((x) => x.n > 0));
-    this.drawFlows(s); this.pinSites(s); this.stir = Math.max(this.stir, celebrate ? 1.6 : 0.2);
+    this.drawFlows(s); if (!this.away) this.pinSites(s); this.stir = Math.max(this.stir, celebrate ? 1.6 : 0.2);
   }
   /** The beach fills up or empties out. The cruise ship needs a while to leave, and its shadow with it. */
   private fill(busy: number): void { if (busy === this.busy) return; this.stir = Math.max(this.stir, busy > DOCKED !== this.busy > DOCKED ? 8 : 2.5); this.busy = busy; this.city.season(busy); }
@@ -312,24 +317,28 @@ export class Stage {
     this.tubes.push({ m, id }); const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 48, 0.09 + 0.62 * Math.sqrt(amount / biggest), 8), m); o.renderOrder = 5; this.flows.add(o);
   }
 
-  setVision(on: boolean, s: State): void { this.visionGoal = on ? 1 : 0; this.followed = null; this.flash = on ? 0.35 : 0; this.move(on ? { ...this.wide(), at: V(3, 5, 2), pitch: 0.5, dist: this.wide().dist * 1.1, turn: Math.PI / 4 - 0.12 } : this.wide(), 1.1); this.drawFlows(s); if (!on) this.pinSites(s); }
+  setVision(on: boolean, s: State): void { this.visionGoal = on ? 1 : 0; this.followed = null; this.flash = on ? 0.35 : 0; void (on ? this.move({ ...this.wide(), at: V(3, 5, 2), pitch: 0.5, dist: this.wide().dist * 1.1, turn: Math.PI / 4 - 0.12 }, 1.1) : this.back(1.1)); this.drawFlows(s); if (!on) this.pinSites(s); }
   get visionOn(): boolean { return this.visionGoal === 1; }
   hidePins(): void { this.clearPins(); }
 
   /** Cut to an interior. Call while the shutters are closed. */
   async enter(who: CharacterId | Outfit, room: SetId = HOME[who]): Promise<void> { if (who !== 'morty') await dress(who); const next = new StageSet(room, who, this.envDay, this.calm); this.renderer.shadowMap.needsUpdate = true; await this.prepare(next.scene); next.photograph(this.renderer); await this.prepare(next.scene); this.set?.dispose(); this.clearPins(); this.set = next; }
-  leave(s: State): void { if (!this.set) return; this.set.dispose(); this.set = null; this.stir = 0.3; this.shot = { ...this.wide(), pitch: 0.95, dist: this.wide().dist * 1.35, turn: 0.5 }; void this.move(this.wide(), 1.5); this.pinSites(s); }
+  leave(s: State): void { if (!this.set) return; this.set.dispose(); this.set = null; this.stir = 0.3; this.shot = { ...this.wide(), pitch: 0.95, dist: this.wide().dist * 1.35, turn: 0.5 }; void this.back(1.5); this.pinSites(s); }
   get inside(): boolean { return this.set !== null; }
 
   /** Swoops down to the pavement in front of a shop. */
   focus(site: SiteId): void { const p = SPOT[site], [y, dist, fov] = FORM[site].look; this.clearPins(); this.move({ at: V(p.x, y, p.z), turn: Math.PI / 4 + 0.16, pitch: 0.17, dist, fov, lift: 0.265 }, 1.25); }
-  home(s: State): void { this.move(this.wide(), 1.2); this.pinSites(s); }
+  /** Flies out to one of your plots, to watch what goes up there. */
+  survey(plot: number): void { const [i, j] = PLOT_AT[plot]!; this.clearPins(); void this.move({ at: V(i * PITCH, 3, j * PITCH), turn: Math.PI / 4, pitch: 0.92, dist: this.host.clientWidth < this.host.clientHeight ? 104 : 70, fov: 30, lift: 0.2 }, 1.4); }
+  /** Something has just gone up on one of your plots. */
+  raised(plot: number): void { const [i, j] = PLOT_AT[plot]!; this.burst(V(i * PITCH, 1, j * PITCH), 'dust', 26); }
+  home(s: State): void { this.back(1.2); this.pinSites(s); }
   /** The slow drift behind the start screen. */
   opening(): void { this.shot = { ...this.wide(), turn: 0.35, pitch: 0.58, dist: this.wide().dist * 0.96, lift: -0.05 }; this.drifting = true; }
 
   /** One sunset. The camera holds still, and every sale is reported so coins can fly to the till. */
   async sunset(s: State, progress: (k: number) => void, onSale: (site: SiteId) => void): Promise<void> {
-    this.clearPins(); void this.move(this.wide(), 0.6); this.rush = 2; let due = 0.06;
+    this.clearPins(); void this.back(0.6); this.rush = 2; let due = 0.06;
     await this.tween(this.calm ? 0.8 : 2.5, (k) => { this.hour = AFTERNOON + (NIGHT - AFTERNOON) * k * k * (3 - 2 * k); progress(k); if (k < due || k > 0.86) return; due = k + 0.075; for (const shop of s.shops) if (shop.last!.sold > 0) onSale(shop.site); });
     this.rush = 1;
   }
@@ -341,7 +350,7 @@ export class Stage {
     void this.move({ at: V(24.5, 14, 26), turn, pitch: 0.3, dist: narrow ? 142 : 90, fov: 30, lift: 0.02 }, dusk);
     await this.tween(dusk, (k) => { this.hour = from + (NIGHT - 0.5 - from) * k * k * (3 - 2 * k); });
     await this.tween(this.calm ? 4 : 11.5, (k) => { this.shot.turn = turn - k * 0.16; });
-    this.sunrise(); await this.move(this.wide(), 1.2);
+    this.sunrise(); await this.back(1.2);
   }
   // ---- the repo run ----
   private readonly truck = new TowTruck();
@@ -369,27 +378,19 @@ export class Stage {
   private moveId = 0; private drifting = false;
   /** The camera is on its way somewhere. Until it gets there, fingers and mouse can't touch it. */
   private travelling = false;
+  /** Whether the camera has gone off to look at something. */
+  away = false;
+  private back(dur: number): Promise<void> { const trip = this.move(this.wide(), dur); this.away = false; return trip; }
   private async move(to: Shot, dur: number): Promise<void> {
+    this.away = true;
     const id = ++this.moveId, a: Shot = { ...this.shot, at: this.shot.at.clone() }; this.drifting = false; this.travelling = true;
     await this.tween(dur, (k) => { if (id !== this.moveId) return; const e = k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2, mix = (x: number, y: number): number => x + (y - x) * e; this.shot = { at: a.at.clone().lerp(to.at, e), turn: mix(a.turn, to.turn), pitch: mix(a.pitch, to.pitch), dist: Math.exp(mix(Math.log(a.dist), Math.log(to.dist))), fov: mix(a.fov, to.fov), lift: mix(a.lift, to.lift) }; });
     if (id === this.moveId) this.travelling = false;
   }
   tween(dur: number, step: (k: number) => void): Promise<void> { return new Promise((done) => this.tweens.push({ t: 0, dur, step, done })); }
 
-  private controls(): void {
-    const el = this.renderer.domElement, on = glass, f = new Map<number, { x: number; y: number }>(); let far = 0;
-    const span = () => { const [a, b] = [...f.values()]; return { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), a: Math.atan2(a!.y - b!.y, a!.x - b!.x) }; };
-    const zoom = (k: number) => { this.shot.dist = Math.min(280, Math.max(34, this.shot.dist * k)); }, keep = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
-    el.addEventListener('pointerdown', (e) => { if (!f.size) far = 0; f.set(e.pointerId, on(e)); el.setPointerCapture(e.pointerId); });
-    el.addEventListener('pointermove', (e) => {
-      const was = f.get(e.pointerId); if (!was) return; const before = f.size === 2 ? span() : null, at = on(e), dx = at.x - was.x, dy = at.y - was.y; f.set(e.pointerId, at); if (this.set || this.travelling) return; far += Math.hypot(dx, dy); if (far < 6) return; this.onStray();
-      if (before) { const now = span(); zoom(before.d / now.d); this.shot.turn = keep(this.shot.turn + Math.atan2(Math.sin(now.a - before.a), Math.cos(now.a - before.a)), [Math.PI / 4 - 0.6, Math.PI / 4 + 0.6]); return; }
-      const s = this.shot, k = (2 * s.dist * Math.tan((s.fov * Math.PI) / 360)) / this.host.clientHeight, sin = Math.sin(s.turn), cos = Math.cos(s.turn), up = (dy * k) / Math.sin(s.pitch);
-      s.at.x = keep(s.at.x - dx * k * cos - up * sin, this.place.limit.x); s.at.z = keep(s.at.z + dx * k * sin - up * cos, this.place.limit.z);
-    });
-    const up = (e: PointerEvent) => { if (f.delete(e.pointerId) && !f.size && far < 9 && e.type === 'pointerup') { const at = on(e); this.tapAt(at.x, at.y); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.set || this.travelling) return; this.onStray(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
-  }
+  /** The camera belongs to the game. A finger on the city only ever taps on things. */
+  private controls(): void { const el = this.renderer.domElement; el.addEventListener('click', (e) => { const at = glass(e); this.tapAt(at.x, at.y); }); }
   private tapAt(x: number, y: number): void {
     if (this.set || this.travelling) return; const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x / this.host.clientWidth) * 2 - 1, 1 - (y / this.host.clientHeight) * 2), this.cam);
     const targets = [...[...this.shops.values()].map((v) => v.view.root), ...[...this.rivals.values()].map((v) => v.root)], hit = targets.map((o) => ({ o, d: ray.ray.intersectBox(new THREE.Box3().setFromObject(o).expandByScalar(0.8), V(0, 0, 0))?.distanceTo(this.cam.position) })).filter((h) => h.d !== undefined).sort((a, b) => a.d! - b.d!)[0];
@@ -424,6 +425,7 @@ export class Stage {
     const u = this.grade.uniforms;
     const s = this.city, mood = this.market, hurry = this.rush * (1 + mood.boom * 0.8 + mood.crash * 0.5), rush = this.calm ? Math.min(1.4, hurry) : hurry, light: Light = this.sky.set(Math.max(this.hour, this.hour + mood.crash * (DUSK - this.hour)) + (this.rush === 1 ? Math.sin(this.time * 0.05) * 0.12 : 0), this.gloom, this.vision, this.shot.dist);
     const { beam, shade } = this.outside, near = Math.min(1, 40 / this.shot.dist); beam.copy(this.sky.sun.color).multiplyScalar(this.sky.sun.intensity * 0.2); shade.copy(this.sky.fog.color).multiplyScalar(0.42); this.outside.density = (0.006 + near * 0.004 + this.gloom * 0.012) * (1 - this.vision) * this.haze;
+    this.estate.tick(this.calm ? dt * 0.4 : dt);
     this.stir -= dt; if (this.stir > 0 || this.sunWas.distanceTo(this.sky.sun.position) > 3) { this.sunWas.copy(this.sky.sun.position); this.renderer.shadowMap.needsUpdate = true; }
     this.world.environmentIntensity = light.env; this.renderer.toneMappingExposure = light.expo; u['tilt']!.value = Math.min(1, this.shot.dist / 80); this.bloom.strength = 0.06 + light.lamps * 0.4 + this.vision * 0.5; this.sky.dome.material.uniforms['time']!.value = this.time + this.hour * 3;
     for (const [i, m] of s.windows.entries()) m.emissiveIntensity = light.lamps * 0.95 * (this.calm ? 1 : mood.power(this.time, i)); for (const [i, m] of s.signs.entries()) m.emissiveIntensity = (0.22 + light.lamps * 0.8) * (this.calm ? 1 : mood.power(this.time, i + 3)) * (m.userData['power'] as number) * (1 - this.vision * 0.85); for (const m of s.halos) m.opacity = light.lamps * 0.55; for (const [i, l] of s.lamps.entries()) { const blue = i % 2 === 1, lean = mood.siren(this.time) * (blue ? 1 : -1); l.color.setHex(0xffb878).lerp(blue ? SIREN_BLUE : SIREN_RED, mood.crash); l.intensity = light.lamps * 60 * (1 - mood.crash) + mood.crash * (20 + Math.max(0, lean) * 260); }

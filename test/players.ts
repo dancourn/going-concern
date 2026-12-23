@@ -6,10 +6,19 @@ import { deal, fold, raise, see, sitDown, stakes } from '../src/sim/scenes/poker
 import { answer, canPitch, makeAsk, setAsk, shake } from '../src/sim/scenes/pitch';
 import { scramble } from '../src/sim/scenes/repo';
 import { canMeet, canOrder, order, read, sign, standUp, strike } from '../src/sim/scenes/contract';
+import { take } from '../src/sim/scenes/idea';
+import { canRush, finishRush } from '../src/sim/scenes/rush';
+import { askAround, dishesOpen, knows, serve, tasteOf, untried } from '../src/sim/menu';
+import { biggest, build, enlarge, growCost, nextPlot } from '../src/sim/estate';
+import { buyShares, buyStake, lot, pieceOf, sellShares, stakePrice, valueOf } from '../src/sim/exchange';
+import { BUILD_IDS } from '../src/content/land';
+import { DISHES } from '../src/content/dishes';
+import { STOCK_IDS } from '../src/content/stocks';
 import { bound } from '../src/sim/lease';
-import { equity } from '../src/sim/books';
+import { allShops, equity } from '../src/sim/books';
 import { advertise, bankOffer, canShut, closeForSeason, hire, hireManager, isHired, letGo, openShop, setPrice, setSupplier, shopAt, takeLoan, upgrade, kitchenCost } from '../src/sim/actions';
 import { deputies, forecast, passage, sail } from '../src/sim/cities';
+import { costOf } from '../src/content/events';
 import { eventBy } from '../src/content/visitors';
 import { sitesIn } from '../src/content/cities';
 import { MANAGERS, SITES } from '../src/content/sites';
@@ -17,7 +26,7 @@ import { managerPlan, trade } from '../src/sim/market';
 import { random } from '../src/sim/rng';
 import { isOpen, siteOpen } from '../src/content/levels';
 
-export const affordable = (s: State) => eventBy(s.event!).choices.flatMap((c, i) => (c.cost === undefined || s.cash >= c.cost ? [i] : []));
+export const affordable = (s: State) => eventBy(s.event!).choices.flatMap((c, i) => (costOf(s, c) === 0 || s.cash >= costOf(s, c) ? [i] : []));
 
 /** Plays any scene to its end, choosing at random. */
 export function playScene(s: State): void {
@@ -27,6 +36,8 @@ export function playScene(s: State): void {
     const x = s.scene!;
     if (x.kind === 'contract') { const unread = x.clauses.filter((c) => !c.read), known = x.clauses.filter((c) => c.read && !c.struck), r = random(s); if (x.result) endScene(s); else if (r < 0.45 && x.minutes > 0 && unread.length) read(s, any(unread).id); else if (r < 0.7 && known.length) strike(s, any(known).id); else if (r < 0.85 && x.orders < 6 && canOrder(s, x)) order(s); else if (r < 0.98) sign(s); else standUp(s); }
     else if (x.kind === 'tax') { if (x.result) endScene(s); else claim(s, any([0, 0.5, 1] as const)); }
+    else if (x.kind === 'idea') { take(s, any(x.offers)); endScene(s); }
+    else if (x.kind === 'rush') { if (x.result) endScene(s); else finishRush(s, 4 + Math.floor(random(s) * 14)); }
     else if (x.kind === 'repo') { if (x.result) endScene(s); else scramble(s, any(x.offered)); }
     else if (x.kind === 'poker') { if (x.step === 'stake') sitDown(s, any(stakes(s)).chip); else if (x.step === 'over') endScene(s); else if (x.step === 'shown') deal(s); else any([fold, see, x.you > x.call && x.them > 0 ? raise : see])(s); }
     else if (x.at === -1) { setAsk(s, x.worth * random(s), 5 + 5 * Math.floor(random(s) * 9)); makeAsk(s); }
@@ -47,6 +58,7 @@ export function audited(s: State, plan: (s: State) => void): void {
   const cash = s.cash;
   if (s.phase === 'event') { const o = affordable(s); achieve(s, () => { choose(s, o[Math.floor(random(s) * o.length)]!); }); }
   if (s.phase === 'scene') playScene(s);
+  if (s.ideasDue > 0) { startScene(s, 'idea'); playScene(s); }
   expect(s.cash).toBeGreaterThanOrEqual(0);
   achieve(s, () => plan(s));
   const r = endMonth(s);
@@ -55,8 +67,21 @@ export function audited(s: State, plan: (s: State) => void): void {
   nextMonth(s);
 }
 
+/** The parts that work the same in any city, pressed at random. */
+function dabble(s: State): boolean {
+  const r = random(s), site = s.shops[Math.floor(random(s) * s.shops.length)]!.site, dishes = dishesOpen(s).filter((d) => d !== shopAt(s, site).dish && DISHES[d].setup <= s.cash);
+  if (r < 0.3 && dishes.length) serve(s, site, dishes[Math.floor(random(s) * dishes.length)]!);
+  else if (r < 0.4 && isOpen(s, 'menu') && untried(s, site).length) askAround(s, site);
+  else if (r < 0.6 && isOpen(s, 'land') && nextPlot(s) !== null && s.cash >= nextPlot(s)!) build(s, BUILD_IDS[Math.floor(random(s) * BUILD_IDS.length)]!);
+  else if (r < 0.7) { const at = s.land.findIndex((x) => x.size < biggest(s) && growCost(x) <= s.cash); if (at < 0) return false; enlarge(s, at); }
+  else if (r < 0.8 && isOpen(s, 'rush') && canRush(s)) { startScene(s, 'rush'); playScene(s); }
+  else if (isOpen(s, 'exchange')) { const id = STOCK_IDS[Math.floor(random(s) * 5)]!; if (s.stocks[id].shares > 0) sellShares(s, id); else if (lot(s, id) > 0 && s.cash > 0) buyShares(s, id); if (isOpen(s, 'takeover') && pieceOf(s) > 0 && s.memories['stake'] !== s.month && stakePrice(s, pieceOf(s)) <= s.cash) buyStake(s); }
+  else return false;
+  return true;
+}
 /** Presses anything that can be pressed. */
 export function randomPlay(s: State): void {
+  if (random(s) < 0.25 && dabble(s)) return;
   if (isOpen(s, 'costa') && random(s) < 0.08 && wander(s)) return;
   const site = s.shops[Math.floor(random(s) * s.shops.length)]!.site, r = random(s);
   if (r < 0.2) { setPrice(s, site, 2 + random(s) * 7); s.moves -= 1; }
@@ -84,6 +109,8 @@ function wander(s: State): boolean {
 
 /** A sensible beginner: follows the goal, prices to demand, grows when there's money. */
 export function sensible(s: State): void {
+  owner(s);
+  if (s.moves < 1) return;
   if (s.city === 'costa') return islander(s);
   if (isOpen(s, 'costa') && s.cash > passage(s, 'costa') + 20000 && deputies(s).length > 0) { const best = deputies(s).sort((a, b) => forecast(s, 'costa', b) - forecast(s, 'costa', a))[0]!; sail(s, 'costa', best); return islander(s); }
   const managers: ManagerId[] = ['priya', 'gus', 'dale', 'brenda'], c = s.shops[0]!, act = () => s.moves > 0;
@@ -96,8 +123,8 @@ export function sensible(s: State): void {
   if (act() && isOpen(s, 'suppliers') && c.supplier !== 'butcher' && !c.manager) { setSupplier(s, 'corner', 'butcher'); price(); }
   const next = sitesIn(s.city).find((k) => siteOpen(s, k) && !s.shops.some((x) => x.site === k));
   if (act() && next && s.cash > SITES[next].openCost + 2500) lease(s, next);
-  if (act() && s.level === 14 && s.cash > 6000 && !s.shops[1]!.manager) advertise(s, s.shops[1]!.site, 'flyers');
-  if (act() && s.level === 14 && s.cash > 6000) advertise(s, 'corner', 'flyers');
+  if (act() && s.level === 20 && s.cash > 6000 && !s.shops[1]!.manager) advertise(s, s.shops[1]!.site, 'flyers');
+  if (act() && s.level === 20 && s.cash > 6000) advertise(s, 'corner', 'flyers');
   const least = s.shops.reduce((a, x) => (x.kitchen < a.kitchen ? x : a));
   if (act() && s.shops.length > 1 && s.cash > kitchenCost(least) + 9000) upgrade(s, least.site, 'kitchen');
 }
@@ -113,4 +140,21 @@ function islander(s: State): void {
   for (const shop of s.shops) if (can() && isOpen(s, 'upgrades') && s.cash > kitchenCost(shop) + 60000 && shop.kitchen < 6) upgrade(s, shop.site, 'kitchen');
   const cheap = s.shops.find((x) => x.supplier !== 'butcher' && !bound(s, x.site, 'sausages'));
   if (can() && cheap) setSupplier(s, cheap.site, 'butcher');
+}
+
+/** What the same person does with everything that isn't a stand: tries dishes, buys land, trades a little, and buys the company. */
+function owner(s: State): void {
+  const can = (keep = 0): boolean => s.moves > 0 && s.cash > keep, bills = 1500 + allShops(s).reduce((a, x) => a + x.rent + x.staff * 1700, 0);
+  if (isOpen(s, 'menu')) for (const shop of s.shops) {
+    const love = dishesOpen(s).filter((d) => knows(s, shop.site, d) && tasteOf(s, shop.site, d) === 'love' && DISHES[d].setup < s.cash - bills).sort((a, b) => DISHES[b].worth - DISHES[a].worth)[0];
+    if (can() && love && tasteOf(s, shop.site, shop.dish) !== 'love') serve(s, shop.site, love);
+    else if (can(bills) && !dishesOpen(s).some((d) => knows(s, shop.site, d) && tasteOf(s, shop.site, d) === 'love') && untried(s, shop.site).length) askAround(s, shop.site);
+  }
+  if (s.level === 5 && can(500)) serve(s, 'corner', 'pretzel');
+  if (isOpen(s, 'rush') && s.rushBest < 8 && canRush(s)) { startScene(s, 'rush'); playScene(s); }
+  const cost = nextPlot(s);
+  if (isOpen(s, 'land') && cost !== null && can(cost + bills * (s.level === 15 ? 0 : 2))) build(s, BUILD_IDS[(s.land.length * 3 + Math.abs(s.tastes)) % 8]!);
+  const at = s.land.findIndex((x) => x.size < biggest(s) && growCost(x) + bills * 3 < s.cash); if (at >= 0 && can()) enlarge(s, at);
+  if (isOpen(s, 'exchange')) for (const id of STOCK_IDS) { const q = s.stocks[id], mean = q.past.reduce((a, b) => a + b, 0) / q.past.length; if (q.shares > 0 && valueOf(s, id) > q.paid * 1.15) sellShares(s, id); else if (q.past.length > 5 && q.price < mean * 0.93 && s.cash > bills * 2 && lot(s, id) > 0) buyShares(s, id); }
+  if (isOpen(s, 'takeover') && pieceOf(s) > 0 && s.memories['stake'] !== s.month && stakePrice(s, pieceOf(s)) < s.cash - bills) buyStake(s);
 }

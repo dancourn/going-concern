@@ -2,10 +2,13 @@ import type { State } from '../sim/types';
 import { QUIET } from '../sim/actions';
 import { SITES } from './sites';
 import { debt } from '../sim/books';
+import { DISHES, climateIn } from './dishes';
+import { dishesOpen, knows } from '../sim/menu';
+import { nextPlot } from '../sim/estate';
 import { calendarMonth } from '../sim/market';
 import type { Unlock } from './levels';
 
-export type Menu = 'shop' | 'lease' | 'rival' | 'paper' | 'money' | 'office' | 'ship' | 'report';
+export type Menu = 'shop' | 'lease' | 'rival' | 'paper' | 'money' | 'office' | 'ship' | 'report' | 'land' | 'exchange';
 /** What the player can see right now. */
 export interface View { s: State; menu: Menu | null; vision: boolean; busy: boolean; opened: boolean }
 
@@ -62,6 +65,11 @@ export const TIPS: Tip[] = [
   { id: 'alone', needs: 'managers', title: "Nobody's in charge", text: "One of your shops has no manager, and you can't be in two places. It runs at 75%.", when: (s) => s.shops.some((x) => x.site !== s.ownerAt && !x.manager) },
   { id: 'owed', needs: 'visitors', title: 'Owed is not paid', text: "You've earned that money, but you can't spend it until it lands. Plan around the gap.", when: (s) => s.receivables.length > 0 },
   { id: 'byline', needs: 'paper', title: 'Read the byline', text: 'Some of what the paper prints comes true. Watch *who* wrote it.', when: () => true },
+  { id: 'tastes', needs: 'menu', title: 'Try something', text: 'This street loves one of those dishes. Nobody knows which. **Sell it for a month** or **ask around**, and a heart shows up when you find it.', when: (s) => s.shops.some((x) => dishesOpen(s).filter((d) => knows(s, x.site, d)).length < 3) },
+  { id: 'crazed', needs: 'menu', title: 'The city has a craving', text: 'Everybody wants the same thing all of a sudden. Whoever sells it can charge more, **while it lasts**.', when: (s) => s.craze !== null },
+  { id: 'season', needs: 'menu', title: 'Wrong weather', text: 'One of your stands sells something for the other half of the year. Look for the note under each dish.', when: (s) => s.shops.some((x) => climateIn(DISHES[x.dish].climate, calendarMonth(s.month)) < 0.8) },
+  { id: 'grass', needs: 'land', title: 'Grass earns nothing', text: 'You can afford the next plot of land. Tap the **sheep**. What do you need most: customers, cheaper food, or steady money?', when: (s) => nextPlot(s) !== null && s.cash > nextPlot(s)! * 1.5 },
+  { id: 'fright', needs: 'exchange', title: 'Everybody is selling', text: 'Shares are cheap when people are frightened. Morty knew that. He just never had any **cash** at the right moment.', when: (s) => s.market.mood === 'crash' },
   { id: 'fade', needs: 'ads', title: 'Buzz fades', text: 'Advertising loses nearly half its pull each month. Make sure you can serve the crowd it brings.', when: (s) => s.shops.some((x) => x.buzz > 1.12) },
   { id: 'taste', needs: 'suppliers', title: 'Word gets around', text: 'Your reputation is slipping. Cheap ingredients save money today and lose regulars tomorrow.', when: (s) => s.shops.some((x) => x.reputation < 38) },
   { id: 'cold', needs: 'crew', title: 'Winter is coming', text: 'Fewer people walk past in the cold. Rent stays exactly as warm as before.', when: (s) => calendarMonth(s.month) === 10 },
@@ -81,5 +89,7 @@ export const HELP: Record<Menu, string> = {
   money: "What you **own**, minus what you **owe**, is your net worth. You can also borrow here, pay loans off early, and see who else owns a slice.",
   office: 'Your mementos, your reputation and every tip I have given you. **Reputation** opens some doors and shuts others.',
   ship: 'You can only be in one city at a time. Leave a **manager** in charge and they run everything there, keep a share, and send you the rest every month. If something breaks, they call.',
+  land: 'Six plots, six decisions. Some buildings **earn money**, others make **every stand better**. A plot costs more each time, so think before you plant.',
+  exchange: 'Prices drift back to what a company is really worth, so a line that **sank for no reason** often climbs again. Buying and selling takes no moves. The broker limits how much you put in one place.',
   report: '**Profit** is what you earned. **Cash change** is what moved in the bank. Loans, equipment and unpaid invoices are why the two differ.',
 };

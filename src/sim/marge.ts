@@ -12,7 +12,7 @@ export function margeSays(r: Report): string {
   if (r.profit < 0 && r.made > 0) return "The shops did their job this month. It's everything else that cost you. Look under tax and one-time bills before you blame the hot dogs.";
   if (r.profit > 0 && cash < 0) return `You made a profit of $${r.profit.toLocaleString()} and have less money than before. Both are true. Profit is an opinion. Cash is a fact.`;
   if (r.profit < 0 && cash > 0) return "There's more cash in the bank and you still lost money this month. Look at where the cash came from before you celebrate.";
-  if (queue) return `At ${SITES[queue.site].name}, ${queue.result.turnedAway.toLocaleString()} people wanted a hot dog and left. A queue that long is a message. Either serve faster, or charge more.`;
+  if (queue) return `At ${SITES[queue.site].name}, ${queue.result.turnedAway.toLocaleString()} people wanted lunch and left. A queue that long is a message. Either serve faster, or charge more.`;
   if (losing) return `${SITES[losing.site].name} is losing money. Its rent and wages don't care how many you sell. Sell more, earn more on each, or carry less.`;
   if (idle) return `You're paying people at ${SITES[idle.site].name} to look at the street. Wages are the same whether they serve one person or a thousand.`;
   if (costs > 0 && r.closing < costs) return `If sales stopped tomorrow, you'd last ${Math.max(1, Math.round((r.closing / costs) * 30))} days. I sleep badly under 60.`;

@@ -4,6 +4,27 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
+    version: '0.7.0', lead: 'Cart sells tacos. Sheep nervous. Landlord more so', pic: 'tacos',
+    body: 'Every stand has its own **menu**, every street has its own **taste**, and no two games will ever agree on either. Level numbers have moved, so you may find yourself further along than you remember.',
+    fresh: [
+      ['tacos', 'Decide what to sell', 'Sixteen dishes. Some for warm days, some for cold ones. Each street loves something, and it is different in every game.'],
+      ['sheep', 'Land you can build on', 'Six plots past the last street, and eight things to put on them. The sheep have been informed.'],
+      ['rush', 'The lunch rush', 'Tie on the apron and serve the queue yourself. Pickles count.'],
+      ['you', 'Big ideas', 'Every third level you have three thoughts in the shower and keep one. For good.'],
+      ['coins', 'The exchange', 'Buy into five companies. Then buy the one that owns your walls.'],
+      ['bloom', 'Visitors who matter', 'Twenty-three new ones, by phone, letter, sticky note and picket sign. You now see exactly what your answer changed, and for how long.'],
+      ['mic', 'A new song every level', 'And two new bands, for the two new chapters after Shop Six.'],
+      ['crown', 'A much longer climb', 'Thirty-eight goals. The fence at the end has been moved a very long way back.'],
+    ],
+    fixed: [
+      'The sound could stop and never come back, and an iPhone on silent never had any. The band now checks that it is actually playing.',
+      'Visitors left their name tags lying on top of your menus. They have been handed back.',
+      'The camera wandered off and forgot the way home. It is on a lead now: it goes where you tap, and always comes back.',
+      'Streets that weren\'t built yet looked like the sea. They are meadows, with bales, signs and the sheep.',
+    ],
+    ad: 'FOR SALE: field. Quiet. Views of a hot dog stand, getting closer.',
+  },
+  {
     version: '0.6.1', lead: 'Speakers refuse to speak. City carries on', pic: 'mic',
     body: 'Coming back to the game could stop everything because **the sound would not start**. The show now goes on without it.',
     fresh: [],
