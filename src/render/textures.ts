@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+
+export function seeded(seed: number): () => number {
+  let a = seed;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+type Ctx = CanvasRenderingContext2D;
+export function canvas(w: number, h: number, draw: (c: Ctx, w: number, h: number) => void): HTMLCanvasElement {
+  const el = document.createElement('canvas');
+  el.width = w; el.height = h;
+  draw(el.getContext('2d', { willReadFrequently: true })!, w, h);
+  return el;
+}
+export function texture(el: HTMLCanvasElement, color: boolean, rx = 1, ry = 1): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(el);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 8;
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const grey = (v: number, a = 1): string => `rgba(${v | 0},${v | 0},${v | 0},${a})`;
+
+function speckle(c: Ctx, w: number, h: number, rnd: () => number, n: number, size: number, dark: number, light: number): void {
+  for (let i = 0; i < n; i++) { c.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${dark * rnd()})` : `rgba(255,255,255,${light * rnd()})`; const s = size * (0.4 + rnd()); c.fillRect(rnd() * w, rnd() * h, s, s); }
+}
+function stains(c: Ctx, w: number, h: number, rnd: () => number, n: number, alpha: number): void {
+  for (let i = 0; i < n; i++) { const x = rnd() * w, y = rnd() * h, r = (0.05 + rnd() * 0.22) * w; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(0,0,0,${alpha * rnd()})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+}
+
+/** Turns a height painting into surface relief that catches the light. */
+function relief(height: HTMLCanvasElement, strength: number): HTMLCanvasElement {
+  const { width: w, height: h } = height, src = height.getContext('2d')!.getImageData(0, 0, w, h).data;
+  return canvas(w, h, (c) => {
+    const out = c.createImageData(w, h), at = (x: number, y: number) => src[(((y + h) % h) * w + ((x + w) % w)) * 4]! / 255;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (at(x - 1, y) - at(x + 1, y)) * strength, dy = (at(x, y + 1) - at(x, y - 1)) * strength, l = 1 / Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+      out.data[i] = (dx * l * 0.5 + 0.5) * 255; out.data[i + 1] = (dy * l * 0.5 + 0.5) * 255; out.data[i + 2] = (l * 0.5 + 0.5) * 255; out.data[i + 3] = 255;
+    }
+    c.putImageData(out, 0, 0);
+  });
+}
+
+export type Wall = 'brick' | 'stone' | 'concrete' | 'glass';
+export interface FacadeMaps { map: HTMLCanvasElement; orm: HTMLCanvasElement; normal: HTMLCanvasElement; lit: HTMLCanvasElement }
+const N = 512, CELLS = 4;
+
+/** Four bays by four floors of building front. */
+export function facade(wall: Wall, color: string, seed: number): FacadeMaps {
+  const rnd = seeded(seed), cell = N / CELLS;
+  const win = wall === 'glass' ? { x: 0.04, y: 0.05, w: 0.92, h: 0.84 } : wall === 'concrete' ? { x: 0.1, y: 0.2, w: 0.8, h: 0.5 } : { x: 0.25, y: 0.16, w: 0.5, h: 0.62 };
+  const each = (f: (x: number, y: number, w: number, h: number) => void) => { for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) f((i + win.x) * cell, (j + win.y) * cell, win.w * cell, win.h * cell); };
+  const map = canvas(N, N, (c) => {
+    c.fillStyle = color; c.fillRect(0, 0, N, N);
+    if (wall === 'brick') {
+      const rows = 64, rh = N / rows;
+      for (let r = 0; r < rows; r++) for (let i = -1; i < 17; i++) { const x = (i + (r % 2) / 2) * 32; c.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${rnd() * 0.26})` : `rgba(255,205,170,${rnd() * 0.14})`; c.fillRect(x + 1, r * rh + 1, 30, rh - 2); }
+      c.fillStyle = 'rgba(214,196,178,.16)';
+      for (let r = 0; r < rows; r++) c.fillRect(0, r * rh, N, 1.4);
+    } else if (wall === 'stone') {
+      for (let r = 0; r < 16; r++) for (let i = -1; i < 5; i++) { c.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,246,228'},${rnd() * 0.09})`; c.fillRect((i + (r % 2) / 2) * cell, r * 32, cell - 2, 30); }
+    }
+    speckle(c, N, N, rnd, 7000, 2, 0.12, 0.07);
+    stains(c, N, N, rnd, 14, wall === 'glass' ? 0.03 : 0.07);
+    each((x, y, w, h) => {
+      if (wall !== 'glass') { c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(x - 3, y - 3, w + 6, h + 8); c.fillStyle = wall === 'brick' ? '#b9aa94' : '#cfc5b4'; c.fillRect(x - 7, y + h, w + 14, 7); if (wall === 'brick') c.fillRect(x - 5, y - 9, w + 10, 8); const g = c.createLinearGradient(0, y + h + 7, 0, y + h + 40); g.addColorStop(0, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - 5, y + h + 7, w + 10, 33); }
+      const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#8fc4d8'); g.addColorStop(0.5, '#3f6c84'); g.addColorStop(1, '#6ba6be'); c.fillStyle = g; c.fillRect(x, y, w, h);
+      if (rnd() < 0.55 && wall !== 'glass') { c.fillStyle = `rgba(226,214,190,${0.35 + rnd() * 0.4})`; c.fillRect(x, y, w, h * (0.15 + rnd() * 0.5)); }
+      c.fillStyle = wall === 'glass' ? '#30383c' : '#2c2723'; if (wall === 'glass') { c.fillRect(x + w / 2 - 1.5, y, 3, h); } else { c.fillRect(x, y + h / 2 - 2, w, 4); if (wall === 'concrete') for (const k of [0.33, 0.66]) c.fillRect(x + w * k - 2, y, 4, h); }
+    });
+  });
+  const orm = canvas(N, N, (c) => { c.fillStyle = `rgb(0,${wall === 'glass' ? 90 : 225},${wall === 'glass' ? 150 : 0})`; c.fillRect(0, 0, N, N); each((x, y, w, h) => { c.fillStyle = 'rgb(0,22,205)'; c.fillRect(x, y, w, h); }); });
+  const normal = relief(canvas(N, N, (c) => {
+    c.fillStyle = grey(170); c.fillRect(0, 0, N, N);
+    if (wall === 'brick') { c.fillStyle = grey(140); for (let r = 0; r < 64; r++) { c.fillRect(0, r * 8, N, 1.5); for (let i = 0; i < 17; i++) c.fillRect((i + (r % 2) / 2) * 32, r * 8, 1.5, 8); } }
+    if (wall === 'stone') { c.fillStyle = grey(110); for (let r = 0; r < 16; r++) { c.fillRect(0, r * 32, N, 3); for (let i = 0; i < 5; i++) c.fillRect((i + (r % 2) / 2) * cell, r * 32, 3, 32); } }
+    speckle(c, N, N, rnd, 5000, 2, 0.12, 0.1);
+    each((x, y, w, h) => { c.fillStyle = grey(235); if (wall !== 'glass') c.fillRect(x - 7, y + h, w + 14, 7); c.fillStyle = grey(60); c.fillRect(x, y, w, h); });
+  }), 2.6);
+  const lit = canvas(N, N, (c) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, N, N);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+      if (rnd() > (wall === 'glass' ? 0.5 : 0.42)) continue;
+      const q = N / 8, x = (i + win.x) * q, y = (j + win.y) * q, w = win.w * q, h = win.h * q, warm = rnd();
+      const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, warm < 0.72 ? '#ffd49a' : '#cfe4ff'); g.addColorStop(1, warm < 0.72 ? '#a8602a' : '#6b87a8'); c.fillStyle = g; c.globalAlpha = 0.35 + rnd() * 0.65; c.fillRect(x, y, w, h);
+      c.globalAlpha = 1; if (rnd() < 0.4) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x + rnd() * w * 0.6, y + h * 0.45, w * 0.3, h * 0.55); }
+    }
+  });
+  return { map, orm, normal, lit };
+}
+
+export interface SurfaceMaps { map: HTMLCanvasElement; rough: HTMLCanvasElement; normal: HTMLCanvasElement }
+export function asphalt(): SurfaceMaps {
+  const rnd = seeded(3);
+  const map = canvas(N, N, (c) => { c.fillStyle = '#3a3a3c'; c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 26000, 1.8, 0.4, 0.16); stains(c, N, N, rnd, 16, 0.4); c.strokeStyle = 'rgba(12,12,14,.75)'; c.lineWidth = 1.6; for (let i = 0; i < 6; i++) { let x = rnd() * N, y = rnd() * N; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 14; k++) { x += (rnd() - 0.5) * 46; y += rnd() * 30; c.lineTo(x, y); } c.stroke(); } });
+  const rough = canvas(N, N, (c) => { c.fillStyle = grey(205); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 9000, 2, 0.2, 0.2); for (let i = 0; i < 9; i++) { const x = rnd() * N, y = rnd() * N; c.save(); c.translate(x, y); c.scale(1 + rnd() * 1.6, 0.6 + rnd() * 0.6); const g = c.createRadialGradient(0, 0, 0, 0, 0, 58); g.addColorStop(0, grey(18)); g.addColorStop(0.7, grey(34, 0.9)); g.addColorStop(1, grey(120, 0)); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); c.restore(); } });
+  const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(128); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 24000, 2, 0.5, 0.4); }), 1.1);
+  return { map, rough, normal };
+}
+export function paving(): SurfaceMaps {
+  const rnd = seeded(8), k = N / 4;
+  const slabs = (c: Ctx, base: number, vary: number, joint: string, jw: number) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.fillStyle = grey(base + (rnd() - 0.5) * vary); c.fillRect(i * k, j * k, k, k); } c.fillStyle = joint; for (let i = 0; i < 4; i++) { c.fillRect(i * k, 0, jw, N); c.fillRect(0, i * k, N, jw); } };
+  const map = canvas(N, N, (c) => { slabs(c, 136, 20, '#3d3a37', 3); c.fillStyle = 'rgba(150,120,80,.10)'; c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 15000, 2, 0.22, 0.12); stains(c, N, N, rnd, 18, 0.25); for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(30,28,28,.5)'; c.beginPath(); c.ellipse(rnd() * N, rnd() * N, 3 + rnd() * 3, 2 + rnd() * 3, 0, 0, 7); c.fill(); } });
+  const rough = canvas(N, N, (c) => { c.fillStyle = grey(200); c.fillRect(0, 0, N, N); stains(c, N, N, rnd, 12, 0.7); });
+  const normal = relief(canvas(N, N, (c) => { slabs(c, 175, 6, grey(70), 5); speckle(c, N, N, rnd, 9000, 2, 0.14, 0.12); }), 1.8);
+  return { map, rough, normal };
+}
+
+export function wood(dark: string, light: string, seed: number): HTMLCanvasElement {
+  const rnd = seeded(seed);
+  return canvas(N, N, (c) => { c.fillStyle = dark; c.fillRect(0, 0, N, N); for (let i = 0; i < 260; i++) { const y = rnd() * N; c.strokeStyle = light; c.globalAlpha = rnd() * 0.22; c.lineWidth = rnd() * 2.6; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(N * 0.3, y + (rnd() - 0.5) * 22, N * 0.6, y + (rnd() - 0.5) * 22, N, y); c.stroke(); } c.globalAlpha = 0.6; c.fillStyle = '#0a0604'; for (let i = 0; i < 4; i++) c.fillRect(0, i * 128, N, 2.5); });
+}
+export function marble(seed: number, base = '#d9d4ca', vein = '#6b6660'): HTMLCanvasElement {
+  const rnd = seeded(seed);
+  return canvas(N, N, (c) => { c.fillStyle = base; c.fillRect(0, 0, N, N); stains(c, N, N, rnd, 24, 0.12); for (let i = 0; i < 16; i++) { let x = rnd() * N, y = rnd() * N; c.strokeStyle = vein; c.globalAlpha = 0.12 + rnd() * 0.4; c.lineWidth = 0.6 + rnd() * 2; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 22; k++) { x += 12 + (rnd() - 0.5) * 30; y += (rnd() - 0.4) * 32; c.lineTo(x, y); } c.stroke(); } });
+}
+
+export const FACE = { display: '"Bagel Fat One"', sans: '"Instrument Sans Variable"' };
+/** A sign board: `bg` null gives glowing letters on nothing. */
+export function lettering(text: string, w: number, h: number, ink: string, bg: string | null, font = `400 ${FACE.display}`): HTMLCanvasElement {
+  return canvas(w, h, (c) => {
+    if (bg) { c.fillStyle = bg; c.fillRect(0, 0, w, h); }
+    const [, style, family] = /^(.*?)\s(".*)$/.exec(font)!;
+    let size = h * 0.72; c.font = `${style} ${size}px ${family}`; const wide = c.measureText(text).width; if (wide > w * 0.88) size *= (w * 0.88) / wide;
+    c.font = `${style} ${size}px ${family}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink; c.fillText(text, w / 2, h * 0.53);
+  });
+}
+
+/** A lit shop interior seen through glass. Used as both paint and light. */
+export function storefront(name: string, accent: string, seed: number, w = 1024, h = 420): { map: HTMLCanvasElement; lit: HTMLCanvasElement } {
+  const rnd = seeded(seed);
+  const glass = { x: 40, y: 120, w: w - 80, h: h - 150 }, door = w * (0.25 + rnd() * 0.5);
+  const inside = (c: Ctx) => {
+    const g = c.createLinearGradient(0, glass.y, 0, glass.y + glass.h); g.addColorStop(0, '#ffdca4'); g.addColorStop(0.45, '#c98a4c'); g.addColorStop(1, '#4a2a18'); c.fillStyle = g; c.fillRect(glass.x, glass.y, glass.w, glass.h);
+    for (let s = 0; s < 3; s++) { const y = glass.y + 52 + s * 56; c.fillStyle = 'rgba(38,20,12,.75)'; c.fillRect(glass.x, y, glass.w, 5); for (let x = glass.x + 8; x < glass.x + glass.w - 18; x += 13 + rnd() * 18) { const bh = 16 + rnd() * 24; c.fillStyle = `hsla(${rnd() * 60},${30 + rnd() * 40}%,${18 + rnd() * 40}%,.9)`; c.fillRect(x, y - bh, 8 + rnd() * 9, bh); } }
+    for (let i = 0; i < 6; i++) { const x = glass.x + (i + 0.5) * (glass.w / 6), g2 = c.createRadialGradient(x, glass.y + 20, 0, x, glass.y + 20, 80); g2.addColorStop(0, 'rgba(255,244,214,1)'); g2.addColorStop(0.12, 'rgba(255,226,170,.75)'); g2.addColorStop(1, 'rgba(255,200,130,0)'); c.fillStyle = g2; c.fillRect(x - 80, glass.y, 160, 110); }
+    for (let i = 0; i < 3; i++) { const x = glass.x + rnd() * glass.w * 0.9; c.fillStyle = 'rgba(16,9,7,.9)'; c.beginPath(); c.ellipse(x, glass.y + 112, 12, 15, 0, 0, 7); c.fill(); c.beginPath(); c.roundRect(x - 24, glass.y + 128, 48, 190, 18); c.fill(); }
+  };
+  const frame = (c: Ctx, ink: string) => { c.fillStyle = ink; for (let x = glass.x; x <= glass.x + glass.w; x += glass.w / 5) c.fillRect(x - 5, glass.y, 10, glass.h); c.fillRect(door - 6, glass.y, 9, glass.h); c.fillRect(door + 96, glass.y, 9, glass.h); c.fillRect(glass.x, glass.y + 44, glass.w, 6); };
+  const sign = lettering(name, w - 80, 92, '#f6e7c8', null);
+  return {
+    map: canvas(w, h, (c) => { c.fillStyle = accent; c.fillRect(0, 0, w, h); speckle(c, w, h, rnd, 5000, 2, 0.2, 0.08); inside(c); c.fillStyle = 'rgba(8,10,14,.45)'; c.fillRect(glass.x, glass.y, glass.w, glass.h); frame(c, '#15110e'); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(30, 10, w - 60, 98); c.drawImage(sign, 40, 12); }),
+    lit: canvas(w, h, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); inside(c); frame(c, '#000'); c.drawImage(sign, 40, 12); }),
+  };
+}
+
+export const glow = (): HTMLCanvasElement => canvas(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.5)'); g.addColorStop(0.5, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+/** An out-of-focus light: flat, with a brighter rim, as a lens draws it. */
+export const bokeh = (): HTMLCanvasElement => canvas(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 60); g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(0.82, 'rgba(255,255,255,.5)'); g.addColorStop(0.93, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+export const puff = (): HTMLCanvasElement => { const rnd = seeded(2); return canvas(128, 128, (c) => { for (let i = 0; i < 26; i++) { const a = rnd() * 7, r = rnd() * 30, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 14 + rnd() * 18, g = c.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); } }); };

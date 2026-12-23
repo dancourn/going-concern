@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Going Concern</title>
+<meta name="claude:search" content="A turn-based business tycoon game set in a toy city that grows as you level up. You inherit a failing hot dog cart and its debts, then set prices, hire, borrow, expand and deal with a rival, one month and one goal at a time. Claim receipts in tax season, pitch investors on live TV, bluff moguls at poker, and outrun the tow truck when cash runs out. A news ticker makes fun of whatever you just did. Animated-film characters, a guided first month, and a Money Vision mode that shows where every dollar goes. Similar to AdVenture Capitalist, Reigns and Papers, Please.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#d93a24">
+<script>
+  // On a computer the game sits inside a phone. Its size is settled here, before anything is drawn, so it never jumps.
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const root = document.documentElement, fit = () => root.style.setProperty('--fit', String(Math.min(1.12, (innerHeight - 32) / 876, (innerWidth - 24) / 417)));
+    root.classList.add('framed'); fit(); addEventListener('resize', fit);
+  }
+</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Going Concern">
+<style>
+  /* The loading screen: Morty's shop, still closed. Everything here moves with transforms, so it stays smooth while the phone works. */
+  html, body { margin: 0; height: 100%; background: #d93a24; } .framed, .framed body { background: #14183a; } #glass, #app { position: absolute; inset: 0; } .framed #app { visibility: hidden; }
+  #boot { position: absolute; inset: 0; z-index: 20; overflow: hidden; font: 700 18px/1.3 'Bagel Fat One', system-ui, sans-serif; color: #fff4dc; }
+  #boot .shutter { position: absolute; inset: 0; background: repeating-linear-gradient(#e84a34 0 30px, #c93520 30px 34px, #f26a54 34px 36px); transition: transform .95s cubic-bezier(.6, 0, .25, 1); display: grid; justify-items: center; align-content: center; gap: 40px; }
+  #boot .shutter::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: #8e1d0c; box-shadow: 0 10px 24px #0a0f2a80; }
+  #boot .awning { position: absolute; left: 0; right: 0; top: 0; height: calc(76px + var(--notch, env(safe-area-inset-top, 0px))); background: repeating-linear-gradient(90deg, #232946 0 40px, #fff4dc 40px 80px) 50% 0; filter: drop-shadow(0 8px 10px #0a0f2a59); transition: transform .5s .75s cubic-bezier(.5, 0, .9, .4); }
+  #boot .awning::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 20px; background: radial-gradient(circle at 20px 0, #232946 19.5px, #0000 20px) 50% 0 / 80px 20px, radial-gradient(circle at 60px 0, #fff4dc 19.5px, #0000 20px) 50% 0 / 80px 20px; }
+  #boot .sign { width: 216px; height: 132px; perspective: 800px; transform-origin: 50% -46px; animation: sway 3s ease-in-out infinite; position: relative; }
+  #boot .sign::before { content: ''; position: absolute; left: 50%; top: -47px; width: 66px; height: 66px; margin-left: -33px; border: 4px solid #232946; border-width: 4px 0 0 4px; transform: rotate(45deg); }
+  #boot .turn { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.4, 0, .2, 1); }
+  #boot .turn > b { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; border-radius: 16px; font-size: 42px; line-height: 1; font-weight: 400; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #fff4dc; color: #d93a24; box-shadow: inset 0 0 0 6px #fff4dc, inset 0 0 0 9px #d93a24, 0 8px 0 #8e1d0c, 0 18px 24px #0a0f2a59; }
+  #boot .turn > b small { font: 700 15px/1.3 system-ui, sans-serif; color: #232946; margin-top: 6px; }
+  #boot .turn > b + b { transform: rotateY(180deg); color: #0f8059; box-shadow: inset 0 0 0 6px #fff4dc, inset 0 0 0 9px #22b07d, 0 8px 0 #8e1d0c, 0 18px 24px #0a0f2a59; }
+  #boot .dog { position: relative; width: 264px; height: 92px; animation: sizzle .5s steps(2) infinite; } #boot svg { position: absolute; inset: 0; width: 264px; height: 92px; }
+  #boot .mustard { position: absolute; inset: 0; overflow: hidden; --done: .06; transform: translateX(calc((var(--done) - 1) * 100%)); } #boot .mustard svg { transform: translateX(calc((1 - var(--done)) * 100%)); }
+  #boot .mustard, #boot .mustard svg { transition: transform .7s cubic-bezier(.3, 0, .2, 1); }
+  #boot .quip { min-height: 1.3em; margin: -16px 0 0; font-size: 20px; font-weight: 400; text-shadow: 0 2px 0 #8e1d0c; }
+  #boot .puff { position: absolute; left: 50%; bottom: 100%; width: 12px; height: 34px; border-radius: 9px; background: #fff4dc; opacity: 0; animation: puff 2.2s ease-out infinite; }
+  #boot.ready .turn, #boot.open .turn { transform: rotateY(180deg); }
+  #boot.open { pointer-events: none; }
+  #boot.open .shutter { transform: translateY(-104%); transition-delay: .55s; } #boot.open .awning { transform: translateY(-160%); transition-delay: 1.1s; }
+  @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  @keyframes sizzle { 50% { transform: translateY(1px); } }
+  @keyframes puff { 0% { transform: translateY(20px) scaleY(.4); opacity: 0; } 35% { opacity: .5; } 100% { transform: translateY(-34px) scaleY(1.2) rotate(8deg); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="phone"><div id="glass">
+<div id="home"></div>
+<div id="app">
+<div id="city"></div>
+<div id="pins"></div>
+<div id="ui"></div>
+<div id="overlay"></div>
+<div id="guide"></div>
+<div id="panel"></div>
+<div id="toast"></div>
+<div id="curtain"></div>
+<canvas id="fx"></canvas>
+<div id="boot" role="status">
+  <div class="shutter">
+    <div class="sign"><div class="turn"><b>Closed<small>Back in a minute</small></b><b>Open<small>Mind the step</small></b></div></div>
+    <div class="dog"><i class="puff" style="margin-left:-60px"></i><i class="puff" style="animation-delay:-.8s"></i><i class="puff" style="margin-left:56px;animation-delay:-1.5s"></i>
+      <svg viewBox="0 0 264 92"><rect x="18" y="8" width="228" height="58" rx="29" fill="#c9752c"/><rect x="2" y="22" width="260" height="36" rx="18" fill="#b8301a"/><rect x="2" y="20" width="260" height="34" rx="17" fill="#ff6a4a"/><rect x="16" y="24" width="222" height="7" rx="3.5" fill="#ffa48c"/><rect x="14" y="48" width="236" height="40" rx="20" fill="#f3b45c"/><rect x="26" y="54" width="204" height="7" rx="3.5" fill="#ffd694"/></svg>
+      <div class="mustard"><svg viewBox="0 0 264 92"><path d="M20 39q11-15 22 0t22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0" fill="none" stroke="#ffd23a" stroke-width="10" stroke-linecap="round"/></svg></div></div>
+    <p class="quip">Lighting the grill</p>
+  </div>
+  <div class="awning"></div>
+</div>
+</div>
+<div class="status" aria-hidden="true"><time></time><i></i><span><b></b><b></b><b></b><b></b></span></div>
+<button class="homebar" aria-label="Home screen"></button>
+</div></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Going Concern</string>
+    <string name="title_activity_main">Going Concern</string>
+    <string name="package_name">com.goingconcern.game</string>
+    <string name="custom_url_scheme">com.goingconcern.game</string>
+</resources>

@@ -1,0 +1,350 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import type { CharacterId } from '../content/cast';
+import { SITES } from '../content/sites';
+import { isOpen, siteOpen, unlocks, type Unlock } from '../content/levels';
+import { settings } from '../settings';
+import { framed, glass } from '../ui/phone';
+import { SHOCKS } from '../content/news';
+import type { Outfit, Shop, SiteId, State } from '../sim/types';
+import { LIVING } from '../sim/game';
+import { calendarMonth, trade } from '../sim/market';
+import { dress } from './figures';
+import { AirPass, type Air } from './cinema';
+import { HOME, StageSet, type SetId } from './sets';
+import { MarketWeather } from './weather';
+import { TowTruck } from './truck';
+import { Sky, type Light } from './sky';
+import { EmptyLot, PlayerStall, RivalStall, SPOT, Stall } from './stalls';
+import { Crowd, PITCH, Traffic, buildCity, type CityModel } from './city';
+import { canvas, glow, texture } from './textures';
+
+export type Burst = 'coins' | 'jackpot' | 'dust' | 'sparks';
+export type StageTap = { kind: 'site'; site: SiteId } | { kind: 'rival' };
+/** The camera orbits a point on the ground. `lift` pushes the subject up, above an open menu. */
+interface Shot { at: THREE.Vector3; turn: number; pitch: number; dist: number; fov: number; lift: number }
+interface Pin { id: string; at: THREE.Vector3; el: HTMLElement }
+interface Bit { alive: boolean; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; life: number; kind: Burst }
+
+const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+/** Which streets each unlock adds to the city. */
+const STREETS: Record<Unlock, [number, number][]> = {
+  tax: [], pitch: [], poker: [],
+  crew: [[1, 1]], upgrades: [[-1, 1]], visitors: [[0, 1]], suppliers: [[1, 0]], vision: [[1, -1]], paper: [[-1, 0]], bank: [[2, 0]], station: [[0, -1]],
+  managers: [[2, -1], [2, 1]], ads: [[-2, 1], [-2, 0]], plaza: [[-1, 2], [0, 2], [1, 2]], rival: [[-2, -2], [-2, -1], [-1, -2]], stadium: [[-1, -1]], diner: [[0, -2], [1, -2], [2, -2], [-2, 2], [2, 2]],
+};
+const LIMIT = { x: [-62, 52], z: [-62, 46] } as const;
+const LEAVES = { spring: 0x9ac85a, summer: 0x5f9a3a, autumn: 0xe07a2a, winter: 0xd8dce0 } as const;
+const AFTERNOON = 14.4, NIGHT = 20.9, BITS = 130;
+const usd = (n: number): string => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
+
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, dark: { value: 0 }, flash: { value: 0 }, tilt: { value: 0 }, px: { value: new THREE.Vector2() } },
+  vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time,dark,flash,tilt; uniform vec2 px; varying vec2 u;
+float r(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453); }
+void main(){ vec2 d=u-.5; float k=dot(d,d), b=smoothstep(.27,.6,abs(u.y-.47))*tilt; vec3 c=texture2D(tDiffuse,u).rgb;
+if(b>.01){ vec3 s=c; float w=1.; for(int i=0;i<12;i++){ float a=float(i)*2.4, q=sqrt((float(i)+.5)/12.); s+=texture2D(tDiffuse,u+vec2(cos(a),sin(a))*q*b*px).rgb; w+=1.; } c=s/w; }
+float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.2); c=c*vec3(1.02,1.,.985); c*=1.-k*.26; c+=(r(u)-.5)*.018; c=mix(c,vec3(1.,.96,.86),flash); gl_FragColor=vec4(c*(1.-dark),1.); }`,
+};
+
+/** Everything seen through the lens: the city, the sets, the weather and the camera. */
+const CRASH_GLOOM = 0.7, DUSK = 19.1;
+const SIREN_RED = new THREE.Color(0xff2a1a), SIREN_BLUE = new THREE.Color(0x2a6aff);
+
+export class Stage {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly cam = new THREE.PerspectiveCamera(24, 1, 0.5, 900);
+  private readonly world = new THREE.Scene();
+  private readonly sky = new Sky();
+  private readonly city: CityModel = buildCity();
+  private readonly traffic = new Traffic();
+  private readonly crowd = new Crowd();
+  private readonly market = new MarketWeather();
+  private readonly composer: EffectComposer; private readonly pass: RenderPass; private readonly airPass: AirPass; private readonly bloom: UnrealBloomPass; private readonly grade: ShaderPass;
+  private readonly envDay: THREE.Texture;
+  private readonly shops = new Map<SiteId, { key: string; view: Stall }>();
+  private readonly rivals = new Map<SiteId, Stall>();
+  private readonly pins: Pin[] = [];
+  private readonly tweens: { t: number; dur: number; step: (k: number) => void; done: () => void }[] = [];
+  private readonly bits: Bit[] = Array.from({ length: BITS }, () => ({ alive: false, p: V(0, 0, 0), v: V(0, 0, 0), r: new THREE.Euler(), w: V(0, 0, 0), life: 0, kind: 'coins' }));
+  private readonly coins: THREE.InstancedMesh; private readonly specks: THREE.InstancedMesh; private readonly steamMap: THREE.Texture;
+  private readonly weather: THREE.LineSegments; private readonly snow: THREE.Points;
+  private readonly flows = new THREE.Group(); private readonly tubes: { m: THREE.ShaderMaterial }[] = [];
+  private set: StageSet | null = null;
+  private shot: Shot = { at: V(0, 2, 0), turn: Math.PI / 4, pitch: 0.64, dist: 180, fov: 24, lift: 0.03 };
+  private hour = AFTERNOON; private rush = 1; private vision = 0; private visionGoal = 0; private gloom = 0; private gloomGoal = 0; private wet = 0; private snowing = 0; private shake = 0; private flash = 0; private time = 0; private queueSync = '';
+  private readonly built = new Set<string>(['0,0']);
+  private readonly isBuilt = (x: number, z: number): boolean => this.built.has(`${Math.round(x / PITCH)},${Math.round(z / PITCH)}`);
+  /** Seconds for which something that casts a shadow is moving. */
+  private stir = 1; private readonly sunWas = V(0, 0, 0);
+  private get calm(): boolean { return settings.calm; }
+  /** How far down the screen the current scene can be seen, from 0 to 1. */
+  room = 0.45;
+  /** Labels in the city stay below this many pixels, clear of the bar and the goal. */
+  roof = 172;
+  onStray: () => void = () => {};
+  /** The browser took the graphics away. Nothing more can be drawn on this page. */
+  onLost: () => void = () => {};
+  onTap: (t: StageTap) => void = () => {};
+
+  constructor(private readonly host: HTMLElement, private readonly labels: HTMLElement) {
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }));
+    r.setPixelRatio(this.sharpest); r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.setSize(host.clientWidth, host.clientHeight);
+    host.append(r.domElement); r.domElement.addEventListener('webglcontextlost', () => this.onLost());
+    const pm = new THREE.PMREMGenerator(r), skyOnly = new THREE.Scene(); skyOnly.add(this.sky.dome);
+    this.sky.set(14.4, 0, 0, 50); this.envDay = pm.fromScene(skyOnly, 0, 1, 1000).texture;
+
+    const w = this.world; w.fog = this.sky.fog; w.environment = this.envDay; w.add(this.sky.dome, this.sky.sun, this.sky.sun.target, this.sky.fill, this.city.root, this.traffic.root, this.crowd.root, this.market.root, this.flows);
+    this.steamMap = texture(glow(), true);
+    const face = texture(canvas(128, 128, (c) => { c.fillStyle = '#c89a3c'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#7a5416'; c.lineWidth = 5; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); c.fillStyle = '#7a5416'; c.font = '88px "Bagel Fat One"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 64, 68); }), true), gold = new THREE.MeshStandardMaterial({ map: face, metalness: 0.9, roughness: 0.26, emissive: 0x6a3c08, emissiveIntensity: 0.5 }), rim = new THREE.MeshStandardMaterial({ color: 0xc89a3c, metalness: 1, roughness: 0.3 });
+    this.coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 26), [rim, gold, gold], BITS); this.specks = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.13), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.7, 0.7) }), BITS); for (const m of [this.coins, this.specks]) { m.frustumCulled = false; w.add(m); }
+    const drops = 900, pos = new Float32Array(drops * 6), fl = new Float32Array(1400 * 3); for (let i = 0; i < drops; i++) { const x = (Math.random() - 0.5) * 90, y = Math.random() * 40, z = (Math.random() - 0.5) * 90; pos.set([x, y, z, x + 0.05, y + 1.3, z], i * 6); } for (let i = 0; i < 1400; i++) fl.set([(Math.random() - 0.5) * 90, Math.random() * 40, (Math.random() - 0.5) * 90], i * 3);
+    this.weather = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.LineBasicMaterial({ color: 0xb8c8d8, transparent: true, opacity: 0 })); this.snow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(fl, 3)), new THREE.PointsMaterial({ map: this.steamMap, color: 0xffffff, size: 0.42, transparent: true, opacity: 0, depthWrite: false })); this.weather.frustumCulled = this.snow.frustumCulled = false; w.add(this.weather, this.snow);
+
+    const size = r.getDrawingBufferSize(new THREE.Vector2());
+    this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y) }));
+    this.pass = new RenderPass(w, this.cam); this.airPass = new AirPass(this.cam); this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.3, 0.6, 1); this.grade = new ShaderPass(GRADE);
+    for (const p of [this.pass, this.airPass, this.bloom, new OutputPass(), this.grade]) this.composer.addPass(p);
+    new ResizeObserver(() => this.resize()).observe(host); this.resize(); this.controls();
+    let last = 0; /* The browser's own frame clock from the first frame on, so time never runs backwards. Fast monitors get at most 75 pictures a second, and saving battery halves that. */ this.loop = (now) => { if (now - last < (settings.saver ? 30 : 13)) return; const dt = Math.min(0.25, (now - last) / 1000); last = now; this.tick(dt); }; r.setAnimationLoop(this.loop);
+  }
+
+  /** How finely to draw. The phone on a computer is shown smaller than it really is, so it needs less. */
+  private get sharpest(): number { return settings.saver ? 1 : Math.min(devicePixelRatio, framed ? 1.25 : 1.75); }
+  private readonly loop: (now: number) => void;
+  /** Stops drawing while nobody is looking. */
+  rest(on: boolean): void { this.renderer.setAnimationLoop(on ? null : this.loop); }
+  /** Applies the graphics setting. */
+  retune(): void { this.renderer.setPixelRatio(this.sharpest); this.composer.setPixelRatio(this.sharpest); this.bloom.enabled = this.airPass.enabled = !settings.saver; this.judged = this.time + 2; }
+  /** Prepares everything the city will ever show, so nothing has to be built mid-game. */
+  async ready(): Promise<void> {
+    this.world.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) for (const x of Object.values(m)) if (x instanceof THREE.Texture) this.renderer.initTexture(x); });
+    await this.renderer.compileAsync(this.world, this.cam);
+  }
+
+  private wide(): Shot { const grown = Math.min(1, (this.built.size - 1) / 8); return { at: V(1.5 - grown * 1.5, 2, 0.5 - grown * 1.5), turn: Math.PI / 4, pitch: 0.64, dist: this.host.clientWidth < this.host.clientHeight ? (186 + grown * 26) * Math.max(1, 780 / this.host.clientHeight) : 118 + grown * 22, fov: 24, lift: 0.03 }; }
+
+  private resize(): void { const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return; this.renderer.setSize(w, h); this.composer.setSize(w, h); this.bloom.resolution.set(w / 2, h / 2); (this.grade.uniforms['px']!.value as THREE.Vector2).set(9 / w, 9 / h); this.cam.aspect = w / h; }
+
+  // ---- what the game asks for ----
+  /** Lays out the streets this save has reached. */
+  lay(s: State | null): void {
+    const want = new Set(['0,0', ...(s ? unlocks(s) : (Object.keys(STREETS) as Unlock[])).flatMap((u) => STREETS[u].map(String))]);
+    this.built.clear(); for (const k of want) this.built.add(k);
+    for (const t of this.city.tiles) { t.root.visible = want.has(`${t.i},${t.j}`); t.root.position.y = 0; }
+    this.city.blimp.visible = s === null || isOpen(s, 'rival'); this.settle(); this.market.set(s?.market.mood ?? 'calm'); this.market.settle(); this.gloom = s?.market.mood === 'crash' ? CRASH_GLOOM : 0;
+  }
+  private settle(): void {
+    const at = [...this.built].map((k) => k.split(',').map(Number) as [number, number]), xs = at.map((a) => a[0]), zs = at.map((a) => a[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    this.sky.frame(((x0 + x1) / 2) * PITCH, ((z0 + z1) / 2) * PITCH, (Math.hypot(x1 - x0 + 1, z1 - z0 + 1) / 2) * PITCH + 8); this.crowd.settle(this.isBuilt); this.stir = 0.3;
+  }
+  /** New streets push up out of the map. */
+  async grow(what: Unlock, s: State): Promise<void> {
+    const mine = STREETS[what].map(String), rising = this.city.tiles.filter((t) => mine.includes(`${t.i},${t.j}`) && !t.root.visible);
+    if (rising.length) {
+      const mid = rising.reduce((a, t) => a.add(V(t.i * PITCH, 0, t.j * PITCH)), V(0, 0, 0)).divideScalar(rising.length);
+      await this.move({ ...this.wide(), at: mid.clone().multiplyScalar(0.62), dist: this.wide().dist * 1.06 }, 0.7);
+      this.stir = 2.2; const depth = 46;
+      await Promise.all(rising.map(async (t, i) => {
+        t.root.position.y = -depth; t.root.visible = true; await this.tween(0.12 * i, () => {});
+        await this.tween(1.15, (k) => { const e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; t.root.position.y = -depth * (1 - e); });
+        this.burst(V(t.i * PITCH + 12, 0.5, t.j * PITCH + 12), 'dust', 14);
+      }));
+      for (const k of mine) this.built.add(k); this.jolt(); this.settle();
+    }
+    if (what === 'rival') this.city.blimp.visible = true;
+    this.sync(s, false);
+  }
+  /** Where a shop is on the screen, in pixels. */
+  spot(site: SiteId): { x: number; y: number } { const p = SPOT[site], v = V(p.x, 3, p.z).project(this.cam); return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight }; }
+
+  private clear(stall: Stall): void { this.world.remove(stall.root); stall.dispose(); }
+  sync(s: State, celebrate: boolean): void {
+    const month = calendarMonth(s.month), season = ([0, 1, 11].includes(month) ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn') as keyof typeof LEAVES;
+    this.city.leaves.color.setHex(LEAVES[season]); this.snowing = season === 'winter' ? 1 : 0;
+    const wetClue = s.phase === 'report' && s.report!.shocks.includes(SHOCKS.find((x) => x.id === 'rain')!.result);
+    this.gloomGoal = wetClue ? 1 : s.market.mood === 'crash' ? CRASH_GLOOM : season === 'winter' ? 0.38 : 0; this.market.set(s.market.mood);
+    const paint = s.memories['rebranded'] !== undefined;
+    for (const site of Object.keys(SITES) as SiteId[]) {
+      if (!siteOpen(s, site)) { const old = this.shops.get(site); if (old) { this.clear(old.view); this.shops.delete(site); } continue; }
+      const shop = s.shops.find((x) => x.site === site), key = shop ? `${shop.kitchen} ${shop.looks} ${shop.staff} ${shop.supplier} ${s.insured} ${paint}` : 'empty', old = this.shops.get(site);
+      if (old?.key !== key) { if (old) this.clear(old.view); const view = shop ? new PlayerStall(shop, paint, s.insured) : new EmptyLot(site); view.root.userData = { tap: { kind: 'site', site } }; this.world.add(view.root); this.shops.set(site, { key, view }); if (celebrate && old && shop) this.arrive(view.root, old.key === 'empty', site); }
+      const open = s.rival.reach[site] > 0, rival = this.rivals.get(site);
+      if (open && !rival) { const v = new RivalStall(site); v.root.userData = { tap: { kind: 'rival' } }; this.world.add(v.root); this.rivals.set(site, v); if (celebrate) this.arrive(v.root, true, null); }
+      if (!open && rival) { this.rivals.delete(site); void this.tween(1.1, (k) => { rival.root.rotation.z = k * k * 0.5; rival.root.position.y = 0.2 - k * k * 4.6; }).then(() => { this.clear(rival); }); }
+    }
+    const key = JSON.stringify(s.shops.map((x) => [x.site, x.last?.sold, x.last?.turnedAway, x.price]));
+    if (key !== this.queueSync) { this.queueSync = key; this.crowd.setQueues(s.shops.map((x) => this.queueOf(s, x))); }
+    this.crowd.setRushers(s.shops.map((x) => ({ x: SPOT[x.site].x, z: SPOT[x.site].z, n: Math.min(22, Math.round((x.buzz - 1) * 26) + (s.market.mood === 'boom' ? 8 : 0)) })).filter((x) => x.n > 0));
+    this.drawFlows(s); this.pinSites(s); this.stir = Math.max(this.stir, celebrate ? 1.6 : 0.2);
+  }
+  private queueOf(s: State, shop: Shop): { x: number; z: number; dx: number; dz: number; n: number } {
+    const m = shop.last ?? trade(s, shop, []), p = SPOT[shop.site], n = Math.min(12, 1 + Math.round(m.sold / 420) + Math.round((m.turnedAway / Math.max(1, m.capacity)) * 6));
+    return shop.site === 'corner' || shop.site === 'station' || shop.site === 'stadium' ? { x: p.x + 1.9, z: p.z + 0.6, dx: 0, dz: -1, n } : { x: p.x + 2.6, z: p.z - 0.6, dx: 0.25, dz: -1, n };
+  }
+
+  private pinSites(s: State): void {
+    this.clearPins();
+    if (this.visionGoal || s.phase !== 'plan') return;
+    for (const site of Object.keys(SITES) as SiteId[]) {
+      if (!siteOpen(s, site)) continue;
+      const shop = s.shops.find((x) => x.site === site), p = SPOT[site]; this.pin(`site:${site}`, V(p.x, shop ? 7.6 : 6.6, p.z), shop ? `<b>${site === 'corner' ? 'Your cart' : SITES[site].name}</b>${shop.last ? `<span class="${shop.last.profit < 0 ? 'down' : 'up'}">${usd(shop.last.profit)}</span>` : 'Tap to run it'}` : `<b>${usd(SITES[site].openCost)}</b>${SITES[site].name}`, shop ? 'mine' : 'lease'); }
+  }
+  private clearPins(): void { this.pins.length = 0; this.labels.replaceChildren(); }
+  private pin(id: string, at: THREE.Vector3, html: string, cls: string): void { const el = document.createElement(id ? 'button' : 'div'); el.className = `pin ${cls}`; el.innerHTML = html; if (id) el.dataset['do'] = id; this.labels.append(el); this.pins.push({ id, at, el }); }
+
+  /** Money Vision: every arc is a real payment, and its thickness is its size. */
+  private drawFlows(s: State): void {
+    for (const c of this.flows.children) if (c instanceof THREE.Mesh) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); }
+    this.flows.clear(); this.tubes.length = 0;
+    const tot = { ingredients: 0, rent: 0, wages: 0 }, from: [THREE.Vector3, number, keyof typeof tot][] = []; let sales = 0, kept = 0;
+    const HUB = V(8, 3, 8), NODE = { rent: V(-2, 21, -2), ingredients: V(-13, 4, 14), wages: V(20, 4, -6), loan: V(27, 14, -27), sales: V(17, 2, 19) }, RAMEN = V(-7, 9, 6);
+    for (const shop of s.shops) { const m = shop.last ?? trade(s, shop, []), p = SPOT[shop.site], at = shop.site === 'corner' ? HUB : V(p.x, 3, p.z); sales += m.sales; kept += m.profit; tot.ingredients += m.ingredients; tot.rent += m.rent; tot.wages += m.wages + m.managerPay; from.push([at, m.ingredients, 'ingredients'], [at, m.rent, 'rent'], [at, m.wages + m.managerPay, 'wages']); if (shop.site !== 'corner') this.arc(at, HUB, m.sales, sales, 0x6affc4); }
+    const loan = s.loans.reduce((a, l) => a + Math.min(l.payment, l.balance), 0), big = Math.max(sales, 1);
+    this.arc(NODE.sales, HUB, sales, big, 0x6affc4); for (const [a, v, k] of from) this.arc(a, NODE[k], v, big, 0xff6a4a); this.arc(HUB, NODE.loan, loan, big, 0xff6a4a); this.arc(HUB, RAMEN, LIVING, big, 0xffb84a);
+    if (!this.visionGoal) return;
+    this.clearPins(); const tag = (at: THREE.Vector3, n: string, v: number, cls: string) => { if (v) this.pin('', at, `<i>${n}</i><b>${usd(v)}</b>`, `flow ${cls}`); };
+    tag(NODE.sales, 'Customers', sales, 'in'); tag(NODE.rent, 'Rent', tot.rent, 'out'); tag(NODE.ingredients, 'Ingredients', tot.ingredients, 'out'); tag(NODE.wages, 'Wages', tot.wages, 'out'); tag(NODE.loan, 'The bank', loan, 'out'); tag(RAMEN, 'Your ramen', LIVING, 'out'); tag(V(8, 8.5, 8), 'Kept', kept - loan - LIVING, 'kept');
+  }
+  private arc(a: THREE.Vector3, b: THREE.Vector3, amount: number, biggest: number, color: number): void {
+    if (amount <= 0) return; const mid = a.clone().add(b).multiplyScalar(0.5); mid.y += 3 + a.distanceTo(b) * 0.3;
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(color) }, t: { value: 0 }, a: { value: 0 }, n: { value: Math.max(2, Math.round(a.distanceTo(b) * 0.28)) } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 c; uniform float t,a,n; varying vec2 u; void main(){ float p=fract(u.x*n-t*1.1); float b=smoothstep(.55,1.,p)*smoothstep(1.,.96,p); gl_FragColor=vec4(c*(.42+b*4.2)*a*smoothstep(0.,.04,u.x)*smoothstep(1.,.96,u.x),1.); }' });
+    this.tubes.push({ m }); const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 48, 0.09 + 0.62 * Math.sqrt(amount / biggest), 8), m); o.renderOrder = 5; this.flows.add(o);
+  }
+
+  setVision(on: boolean, s: State): void { this.visionGoal = on ? 1 : 0; this.flash = on ? 0.35 : 0; this.move(on ? { ...this.wide(), at: V(3, 5, 2), pitch: 0.5, dist: this.wide().dist * 1.1, turn: Math.PI / 4 - 0.12 } : this.wide(), 1.1); this.drawFlows(s); if (!on) this.pinSites(s); }
+  get visionOn(): boolean { return this.visionGoal === 1; }
+  hidePins(): void { this.clearPins(); }
+
+  /** Cut to an interior. Call while the shutters are closed. */
+  async enter(who: CharacterId | Outfit, room: SetId = HOME[who]): Promise<void> { if (who !== 'morty') await dress(who); const next = new StageSet(room, who, this.envDay, this.calm); this.renderer.shadowMap.needsUpdate = true; next.photograph(this.renderer); await this.renderer.compileAsync(next.scene, this.cam); this.set?.dispose(); this.clearPins(); this.set = next; }
+  leave(s: State): void { if (!this.set) return; this.set.dispose(); this.set = null; this.stir = 0.3; this.shot = { ...this.wide(), pitch: 0.95, dist: this.wide().dist * 1.35, turn: 0.5 }; void this.move(this.wide(), 1.5); this.pinSites(s); }
+  get inside(): boolean { return this.set !== null; }
+
+  /** Swoops down to the pavement in front of a shop. */
+  focus(site: SiteId): void { const p = SPOT[site], big = site === 'diner'; this.clearPins(); this.move({ at: V(p.x, big ? 2.6 : 1.9, p.z), turn: Math.PI / 4 + 0.16, pitch: 0.17, dist: big ? 27 : 19, fov: 36, lift: 0.265 }, 1.25); }
+  home(s: State): void { this.move(this.wide(), 1.2); this.pinSites(s); }
+  /** The slow drift behind the start screen. */
+  opening(): void { this.shot = { ...this.wide(), turn: 0.35, pitch: 0.58, dist: this.wide().dist * 0.96, lift: -0.05 }; this.drifting = true; }
+
+  /** One sunset. The camera holds still, and every sale is reported so coins can fly to the till. */
+  async sunset(s: State, progress: (k: number) => void, onSale: (site: SiteId) => void): Promise<void> {
+    this.clearPins(); void this.move(this.wide(), 0.6); this.rush = 2; let due = 0.06;
+    await this.tween(this.calm ? 0.8 : 2.5, (k) => { this.hour = AFTERNOON + (NIGHT - AFTERNOON) * k * k * (3 - 2 * k); progress(k); if (k < due || k > 0.86) return; due = k + 0.075; for (const shop of s.shops) if (shop.last!.sold > 0) onSale(shop.site); });
+    this.rush = 1;
+  }
+  /** Morning comes up under the next month. */
+  sunrise(): void { const from = this.hour; if (from === AFTERNOON) return; void this.tween(this.calm ? 0.3 : 1.7, (k) => { this.hour = k === 1 ? AFTERNOON : from + (AFTERNOON + 24 - from) * (1 - (1 - k) ** 2); }); }
+  // ---- the repo run ----
+  private readonly truck = new TowTruck();
+  /** The tow truck waits this many blocks from the cart. The street empties to watch. */
+  async chase(blocks: number): Promise<void> {
+    const cart = SPOT.corner, z = PITCH / 2 - 1.9, goal = cart.x + 1 - blocks * 5.2, first = this.truck.root.parent === null, from = first ? goal - 16 : this.truck.root.position.x;
+    if (first) { this.world.add(this.truck.root); this.traffic.root.visible = false; this.hour = 18.7; void this.move({ at: V(cart.x - 9, 1, cart.z + 3), turn: Math.PI / 4 + 0.1, pitch: 0.5, dist: this.host.clientWidth < this.host.clientHeight ? 74 : 52, fov: 30, lift: 0.2 }, 1.3); }
+    await this.tween(this.calm ? 0.3 : 1.5, (k) => { const e = k * k * (3 - 2 * k); this.truck.root.position.set(from + (goal - from) * e, 0, z); this.stir = 0.3; });
+  }
+  endChase(): void { this.world.remove(this.truck.root); this.traffic.root.visible = true; this.hour = AFTERNOON; }
+  morning(): void { this.hour = AFTERNOON; }
+  /** Finishes whatever is playing right now. */
+  hurry(): void { for (const t of this.tweens) t.t = t.dur; }
+  celebrate(site: SiteId, kind: Burst): void { const p = SPOT[site]; this.burst(V(p.x, 3, p.z), kind, { coins: 10, jackpot: 60, dust: 30, sparks: 40 }[kind]); }
+  jolt(): void { if (!this.calm) this.shake = 0.6; }
+
+  private burst(at: THREE.Vector3, kind: Burst, n: number): void { for (const b of this.bits) { if (n <= 0) return; if (b.alive) continue; n--; const a = Math.random() * 6.28, v = (kind === 'jackpot' ? 6 : 3) * Math.random(); b.alive = true; b.kind = kind; b.p.copy(at); b.v.set(Math.cos(a) * v, (kind === 'dust' ? 3 : 7) + Math.random() * (kind === 'jackpot' ? 9 : 4), Math.sin(a) * v); b.w.set(Math.random() * 14, Math.random() * 14, Math.random() * 14); b.life = 1.1 + Math.random() * 0.9; } }
+  private arrive(o: THREE.Object3D, big: boolean, site: SiteId | null): void {
+    const y = o.position.y; if (!big) { if (site) this.celebrate(site, 'sparks'); return; }
+    if (site) this.focus(site); o.position.y = y + 26;
+    void this.tween(0.75, (k) => { o.position.y = y + 26 * (1 - k * k * k); }).then(() => { this.jolt(); this.flash = 0.25; this.burst(o.position.clone(), 'sparks', 60); if (site) this.burst(o.position.clone().add(V(0, 1.5, 0)), 'jackpot', 40); return this.tween(0.4, (k) => { o.scale.set(1 + Math.sin(k * 3.14) * 0.05, 1 - Math.sin(k * 3.14) * 0.08, 1 + Math.sin(k * 3.14) * 0.05); }); });
+  }
+  private moveId = 0; private drifting = false;
+  /** The camera is on its way somewhere. Until it gets there, fingers and mouse can't touch it. */
+  private travelling = false;
+  private async move(to: Shot, dur: number): Promise<void> {
+    const id = ++this.moveId, a: Shot = { ...this.shot, at: this.shot.at.clone() }; this.drifting = false; this.travelling = true;
+    await this.tween(dur, (k) => { if (id !== this.moveId) return; const e = k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2, mix = (x: number, y: number): number => x + (y - x) * e; this.shot = { at: a.at.clone().lerp(to.at, e), turn: mix(a.turn, to.turn), pitch: mix(a.pitch, to.pitch), dist: Math.exp(mix(Math.log(a.dist), Math.log(to.dist))), fov: mix(a.fov, to.fov), lift: mix(a.lift, to.lift) }; });
+    if (id === this.moveId) this.travelling = false;
+  }
+  private tween(dur: number, step: (k: number) => void): Promise<void> { return new Promise((done) => this.tweens.push({ t: 0, dur, step, done })); }
+
+  private controls(): void {
+    const el = this.renderer.domElement, on = glass, f = new Map<number, { x: number; y: number }>(); let far = 0;
+    const span = () => { const [a, b] = [...f.values()]; return { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), a: Math.atan2(a!.y - b!.y, a!.x - b!.x) }; };
+    const zoom = (k: number) => { this.shot.dist = Math.min(280, Math.max(34, this.shot.dist * k)); }, keep = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
+    el.addEventListener('pointerdown', (e) => { if (!f.size) far = 0; f.set(e.pointerId, on(e)); el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', (e) => {
+      const was = f.get(e.pointerId); if (!was) return; const before = f.size === 2 ? span() : null, at = on(e), dx = at.x - was.x, dy = at.y - was.y; f.set(e.pointerId, at); if (this.set || this.travelling) return; far += Math.hypot(dx, dy); if (far < 6) return; this.onStray();
+      if (before) { const now = span(); zoom(before.d / now.d); this.shot.turn = keep(this.shot.turn + Math.atan2(Math.sin(now.a - before.a), Math.cos(now.a - before.a)), [Math.PI / 4 - 0.6, Math.PI / 4 + 0.6]); return; }
+      const s = this.shot, k = (2 * s.dist * Math.tan((s.fov * Math.PI) / 360)) / this.host.clientHeight, sin = Math.sin(s.turn), cos = Math.cos(s.turn), up = (dy * k) / Math.sin(s.pitch);
+      s.at.x = keep(s.at.x - dx * k * cos - up * sin, LIMIT.x); s.at.z = keep(s.at.z + dx * k * sin - up * cos, LIMIT.z);
+    });
+    const up = (e: PointerEvent) => { if (f.delete(e.pointerId) && !f.size && far < 9 && e.type === 'pointerup') { const at = on(e); this.tapAt(at.x, at.y); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.set || this.travelling) return; this.onStray(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+  }
+  private tapAt(x: number, y: number): void {
+    if (this.set || this.travelling) return; const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x / this.host.clientWidth) * 2 - 1, 1 - (y / this.host.clientHeight) * 2), this.cam);
+    const targets = [...[...this.shops.values()].map((v) => v.view.root), ...[...this.rivals.values()].map((v) => v.root)], hit = targets.map((o) => ({ o, d: ray.ray.intersectBox(new THREE.Box3().setFromObject(o).expandByScalar(0.8), V(0, 0, 0))?.distanceTo(this.cam.position) })).filter((h) => h.d !== undefined).sort((a, b) => a.d! - b.d!)[0];
+    if (hit) this.onTap(hit.o.userData['tap'] as StageTap);
+  }
+
+  // ---- every frame ----
+  private tick(dt: number): void {
+    this.time += dt; this.pace(dt);
+    const step = Math.min(dt, 0.05); for (const t of [...this.tweens]) { t.t += step; const k = Math.min(1, t.t / t.dur); t.step(k); if (k === 1) { this.tweens.splice(this.tweens.indexOf(t), 1); t.done(); } }
+    const ease = 1 - Math.exp(-dt * 3.2); this.vision += (this.visionGoal - this.vision) * ease; this.gloom += (this.gloomGoal - this.gloom) * ease * 0.5; this.wet += ((this.gloomGoal === 1 ? 1 : 0) - this.wet) * ease * 0.5; this.shake *= Math.exp(-dt * 5); this.flash *= Math.exp(-dt * 6);
+    const { clientWidth: w, clientHeight: h } = this.host, u = this.grade.uniforms; u['time']!.value = this.time % 10; u['flash']!.value = this.flash;
+    let lift: number;
+    if (this.set) { u['tilt']!.value = 0; this.renderer.shadowMap.needsUpdate = true; this.set.tick(this.calm ? 0.02 : dt, this.cam, this.room); this.pass.scene = this.set.scene; this.airPass.air = this.set.air; this.renderer.toneMappingExposure = this.set.exposure; this.bloom.strength = 0.1; lift = 0; }
+    else { lift = this.shot.lift; this.pass.scene = this.world; this.airPass.air = this.outside; this.outdoors(dt); }
+    this.cam.setViewOffset(w, h, 0, lift * h, w, h); this.cam.updateProjectionMatrix();
+    this.composer.render(dt); this.placePins(w, h);
+  }
+
+  /** If the phone can't keep up, draws at a lower resolution. It never goes back up, so the picture stays steady. */
+  private slow = 1 / 60; private judged = 3;
+  private pace(dt: number): void {
+    this.slow += (dt - this.slow) * 0.05; if (this.time < this.judged) return; this.judged = this.time + 3;
+    const now = this.renderer.getPixelRatio(); if (this.slow < 1 / 45 || now <= 0.8) return;
+    const less = Math.max(0.8, now * 0.8); this.renderer.setPixelRatio(less); this.composer.setPixelRatio(less);
+  }
+
+  private readonly outside: Air = { light: this.sky.sun, beam: new THREE.Color(), shade: new THREE.Color(), density: 0, height: 4.5, patch: 0.055, reach: 2.8, strength: 1 };
+  private outdoors(dt: number): void {
+    const u = this.grade.uniforms;
+    const s = this.city, mood = this.market, hurry = this.rush * (1 + mood.boom * 0.8 + mood.crash * 0.5), rush = this.calm ? Math.min(1.4, hurry) : hurry, light: Light = this.sky.set(Math.max(this.hour, this.hour + mood.crash * (DUSK - this.hour)) + (this.rush === 1 ? Math.sin(this.time * 0.05) * 0.12 : 0), this.gloom, this.vision, this.shot.dist);
+    const { beam, shade } = this.outside, near = Math.min(1, 40 / this.shot.dist); beam.copy(this.sky.sun.color).multiplyScalar(this.sky.sun.intensity * 0.2); shade.copy(this.sky.fog.color).multiplyScalar(0.42); this.outside.density = (0.006 + near * 0.004 + this.gloom * 0.012) * (1 - this.vision);
+    this.stir -= dt; if (this.stir > 0 || this.sunWas.distanceTo(this.sky.sun.position) > 3) { this.sunWas.copy(this.sky.sun.position); this.renderer.shadowMap.needsUpdate = true; }
+    this.world.environmentIntensity = light.env; this.renderer.toneMappingExposure = light.expo; u['tilt']!.value = Math.min(1, this.shot.dist / 80); this.bloom.strength = 0.06 + light.lamps * 0.4 + this.vision * 0.5; this.sky.dome.material.uniforms['time']!.value = this.time + this.hour * 3;
+    for (const [i, m] of s.windows.entries()) m.emissiveIntensity = light.lamps * 0.95 * (this.calm ? 1 : mood.power(this.time, i)); for (const [i, m] of s.signs.entries()) m.emissiveIntensity = (0.22 + light.lamps * 0.8) * (this.calm ? 1 : mood.power(this.time, i + 3)) * (m.userData['power'] as number) * (1 - this.vision * 0.85); for (const m of s.halos) m.opacity = light.lamps * 0.55; for (const [i, l] of s.lamps.entries()) { const blue = i % 2 === 1, lean = mood.siren(this.time) * (blue ? 1 : -1); l.color.setHex(0xffb878).lerp(blue ? SIREN_BLUE : SIREN_RED, mood.crash); l.intensity = light.lamps * 60 * (1 - mood.crash) + mood.crash * (20 + Math.max(0, lean) * 260); }
+    for (const v of [...[...this.shops.values()].map((x) => x.view), ...this.rivals.values()]) v.setLamps(light.lamps * (1 - this.vision * 0.6));
+    for (const [i, m] of s.ground.entries()) { m.roughness = 1 - this.wet * 0.62; m.color.setScalar(1 - this.wet * 0.42).lerp(new THREE.Color(1.9, 1.95, 2.05), i === 0 ? this.snowing * 0.16 : this.snowing * 0.75); }
+    for (const m of s.water) m.roughness = 0.07 + Math.sin(this.time * 1.7) * 0.03;
+    const ba = this.time * 0.045 + 1.9; s.blimp.position.set(-8 + Math.cos(ba) * 34, 38 + Math.sin(this.time * 0.6) * 0.5, -12 + Math.sin(ba) * 30); s.blimp.rotation.set(0, -ba - Math.PI / 2, Math.sin(this.time * 0.4) * 0.03);
+    const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), fa = this.time * 0.22; for (let i = 0; i < s.birds.count; i++) { const row = Math.ceil(i / 2) * (i % 2 ? 1 : -1), a = fa - Math.abs(row) * 0.05, r = 30 + row * 1.5; bm.compose(V(Math.cos(a) * r, 26 + Math.sin(this.time * 1.1 + i) * 0.4, Math.sin(a) * r), bq.setFromEuler(new THREE.Euler(0, -a + Math.PI, 0)), V(0.6, 0.6 + Math.sin(this.time * 9 + i * 1.3) * 1.2, 0.6)); s.birds.setMatrixAt(i, bm); } s.birds.instanceMatrix.needsUpdate = true;
+    this.truck.tick(this.time); this.traffic.tick(dt, rush, light.lamps, this.isBuilt); this.crowd.tick(dt, rush); mood.tick(dt, this.time, this.calm); for (const { view } of this.shops.values()) if (view instanceof PlayerStall) view.hum(this.time);
+    for (const p of s.steam) { const d = p.userData as { x: number; z: number; t: number }, k = (d.t + this.time * 0.11) % 1; p.position.set(d.x + Math.sin(k * 4 + d.z) * 0.5 + k * 1.6, 0.1 + k * 6, d.z); p.scale.setScalar(1 + k * 4); p.material.opacity = Math.sin(k * Math.PI) * 0.3 * (1 - this.vision); p.material.color.copy(this.sky.sun.color).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(light.night ? 0.35 : 0.9); }
+    const wind = (o: THREE.BufferGeometry, step: number, fall: number, high: number) => { const a = o.attributes['position'] as THREE.BufferAttribute; for (let i = 0; i < a.count; i += step) { let y = a.getY(i) - fall * dt; if (y < 0) y += high; a.setY(i, y); if (step === 2) a.setY(i + 1, y + 1.3); else a.setX(i, a.getX(i) + Math.sin(this.time + i) * dt * 0.35); } a.needsUpdate = true; };
+    (this.weather.material as THREE.LineBasicMaterial).opacity = this.wet * 0.36; this.weather.visible = this.wet > 0.02; if (this.weather.visible) wind(this.weather.geometry, 2, 46, 40); (this.snow.material as THREE.PointsMaterial).opacity = this.snowing * 0.8 * (1 - this.vision); this.snow.visible = this.snowing > 0; if (this.snow.visible) wind(this.snow.geometry, 1, 3.2, 40);
+    this.weather.position.set(this.shot.at.x, 0, this.shot.at.z); this.snow.position.copy(this.weather.position);
+    this.flows.visible = this.vision > 0.02; for (const { m } of this.tubes) { m.uniforms['t']!.value = this.time; m.uniforms['a']!.value = this.vision; }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), zero = V(0, 0, 0), one = V(1, 1, 1);
+    this.bits.forEach((b, i) => { if (b.alive) { b.life -= dt; b.v.y -= 18 * dt; b.p.addScaledVector(b.v, dt); b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; if (b.p.y < 0.2) { b.p.y = 0.2; b.v.multiplyScalar(0.45); b.v.y = Math.abs(b.v.y); } if (b.life < 0) b.alive = false; } const coin = b.kind === 'coins' || b.kind === 'jackpot'; m4.compose(b.p, q.setFromEuler(b.r), b.alive && coin ? one : zero); this.coins.setMatrixAt(i, m4); m4.compose(b.p, q, b.alive && !coin ? one : zero); this.specks.setMatrixAt(i, m4); }); this.coins.instanceMatrix.needsUpdate = this.specks.instanceMatrix.needsUpdate = true;
+    if (this.drifting) this.shot.turn += dt * 0.022;
+    const { at, turn, pitch, dist, fov } = this.shot, sway = this.calm ? 0 : 1, yaw = turn + Math.sin(this.time * 0.21) * 0.012 * sway, flat = Math.cos(pitch) * dist;
+    this.cam.fov = fov; this.cam.position.set(at.x + Math.sin(yaw) * flat, at.y + Math.sin(pitch) * dist, at.z + Math.cos(yaw) * flat).add(V(Math.sin(this.time * 61) * this.shake * 0.5, Math.cos(this.time * 73) * this.shake * 0.5, 0)); this.cam.lookAt(at);
+  }
+
+  private placePins(w: number, h: number): void {
+    const taken = [{ x: w / 2, y: this.roof / 2, w, h: this.roof }, { x: w - 40, y: this.roof + 28, w: 64, h: 116 }]; // the top bar with the goal, and the round buttons
+    for (const p of this.pins) {
+      const v = p.at.clone().project(this.cam), bw = p.el.offsetWidth, bh = p.el.offsetHeight, behind = v.z > 1;
+      const x = Math.min(w - bw / 2 - 16, Math.max(bw / 2 + 16, ((v.x + 1) / 2) * w)); let y = ((1 - v.y) / 2) * h;
+      for (const t of taken) if (Math.abs(t.x - x) < (t.w + bw) / 2 + 8 && Math.abs(t.y - y) < (t.h + bh) / 2 + 8) y = t.y + (t.h + bh) / 2 + 8;
+      taken.push({ x, y, w: bw, h: bh }); p.el.style.transform = `translate(${x - bw / 2}px, ${y - bh / 2}px)`; p.el.style.visibility = behind || y < 84 || y > h - 120 ? 'hidden' : 'visible';
+    }
+  }
+}

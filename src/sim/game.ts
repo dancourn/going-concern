@@ -1,0 +1,213 @@
+import { MANAGERS, SITES } from '../content/sites';
+import { EVENTS } from '../content/events';
+import { CAST } from '../content/cast';
+import { FIRSTS } from '../content/firsts';
+import { goalMet, isOpen } from '../content/levels';
+import type { Report, Scene, State } from './types';
+import { debt, netWorth, paymentFor, post } from './books';
+import { OUTFITS } from '../content/outfits';
+import { turnMarket } from './market-mood';
+import { remember } from './wire';
+import { hasPartner } from './partners';
+import { startPitch } from './scenes/pitch';
+import { startPoker } from './scenes/poker';
+import { startRepo } from './scenes/repo';
+import { startTax, taxDue } from './scenes/tax';
+import { MOVES } from './actions';
+import { WAGE, activeShocks, clamp, driftReputation, managerPlan, trade } from './market';
+import { printPaper } from './press';
+import { rivalMove, scoreRival } from './rival';
+import { chance, pick } from './rng';
+import { margeSays } from './marge';
+
+export const LIVING = 700;
+export const INSURANCE = 110;
+const WEAR = 0.02;
+
+export function newGame(seed: number, now: number): State {
+  const s: State = {
+    version: 3, level: 1, rng: seed, month: 1, phase: 'event', moves: MOVES, cash: 1800, openingCash: 1800,
+    shops: [{ site: 'corner', price: 3, staff: 0, supplier: 'standard', kitchen: 1, looks: 0, reputation: 45, buzz: 1, rent: SITES.corner.rent, equipment: 2400, manager: null, last: null }],
+    ownerAt: 'corner',
+    loans: [{ id: 'morty', label: "Morty's debt", balance: 12000, rate: 0.14, payment: paymentFor(12000, 0.14, 48) }],
+    receivables: [], holdings: [], partners: [], taxable: 0, credit: 42, insured: false, ingredientDeal: 1, staffSkill: 1,
+    traits: { shark: 0, builder: 0, gambler: 0, champion: 0 },
+    memories: {}, eventsSeen: {}, event: 'will', scene: null, wire: [], market: { mood: 'calm', left: 0 }, outfit: 'you-wrinkled',
+    rival: { price: 5.5, quality: 62, reach: { corner: 0, station: 0, plaza: 0, stadium: 0, diner: 0 }, grudge: 0, lessons: [], losingStreak: 0, returnsOn: null, defeats: 0 },
+    paper: { lead: '', leadBody: '', headlines: [], ad: '' },
+    ledger: [], report: null, history: [], firsts: {}, newFirsts: [], lastSeen: now,
+  };
+  s.paper = printPaper(s, ["Local hot dog legend Morty dies owing everyone", 'Cart, debts and one "lucky" spatula pass to a relative nobody had heard of.']);
+  return s;
+}
+
+export function collectFirsts(s: State): void {
+  for (const f of FIRSTS) {
+    if (s.firsts[f.id] === undefined && f.when(s)) {
+      s.firsts[f.id] = s.month;
+      s.newFirsts.push(f.id);
+    }
+  }
+}
+
+export function choose(s: State, index: number): string {
+  const event = EVENTS.find((e) => e.id === s.event);
+  if (!event) throw new Error(`No event "${s.event}"`);
+  const choice = event.choices[index];
+  if (!choice) throw new Error(`Event ${event.id} has no choice ${index}`);
+  if (choice.cost !== undefined && s.cash < choice.cost) throw new Error(`Can't afford "${choice.label}"`);
+  const outcome = choice.run(s);
+  s.eventsSeen[event.id] = s.month;
+  s.event = null;
+  s.phase = 'plan';
+  collectFirsts(s);
+  return outcome;
+}
+
+export function endMonth(s: State): Report {
+  if (s.phase !== 'plan') throw new Error(`Can't end the month during "${s.phase}"`);
+  const shocks = activeShocks(s);
+  const shops: Report['shops'] = [];
+  let yourSales = 0;
+  let hisSales = 0;
+
+  for (const shop of s.shops) {
+    if (shop.manager) Object.assign(shop, managerPlan(s, shop));
+    const m = trade(s, shop, shocks);
+    const name = SITES[shop.site].name;
+    shop.last = m;
+    shops.push({ site: shop.site, result: m });
+    if (s.rival.reach[shop.site] > 0) { yourSales += m.sold; hisSales += m.rivalTook; }
+
+    post(s, { label: `Sales at ${name}`, cash: m.sales, profit: m.sales, group: 'sales', why: `${m.sold.toLocaleString()} hot dogs at $${m.price.toFixed(2)}.${m.turnedAway > 0 ? ` Another ${m.turnedAway.toLocaleString()} people wanted one, but you could only make ${m.capacity.toLocaleString()}.` : ''}` });
+    post(s, { label: `Ingredients, ${name}`, cash: -m.ingredients, profit: -m.ingredients, group: 'costs', why: `$${m.unitCost.toFixed(2)} per hot dog. A variable cost: sell more, pay more.` });
+    if (m.wages > 0) post(s, { label: `Wages, ${name}`, cash: -m.wages, profit: -m.wages, group: 'costs', why: `${shop.staff} staff at about $${WAGE.toLocaleString()}. Due whether they're busy or not.` });
+    if (shop.manager) post(s, { label: `${MANAGERS[shop.manager].name}'s salary`, cash: -m.managerPay, profit: -m.managerPay, group: 'costs', why: 'The price of not having to be there yourself.' });
+    post(s, { label: `Rent, ${name}`, cash: -m.rent, profit: -m.rent, group: 'costs', why: 'A fixed cost: the same in a great month or a terrible one.' });
+
+    const wear = Math.round(shop.equipment * WEAR);
+    shop.equipment -= wear;
+    post(s, { label: `Wear and tear, ${name}`, profit: -wear, group: 'costs', why: "Depreciation. No cash left your pocket this month, but your equipment is worth a bit less, so it counts against profit." });
+    driftReputation(shop, m);
+    if (hasPartner(s, 'zane')) shop.buzz += 0.1;
+  }
+
+  post(s, { label: 'Your rent and ramen', cash: -LIVING, profit: -LIVING, group: 'costs', why: 'You also need to live somewhere.' });
+  if (s.insured) post(s, { label: 'Insurance', cash: -INSURANCE, profit: -INSURANCE, group: 'costs', why: 'A small certain loss, so you never have a huge surprise one.' });
+
+  for (const loan of s.loans) {
+    const interest = Math.round((loan.balance * loan.rate) / 12);
+    const principal = Math.min(loan.payment - interest, loan.balance);
+    loan.balance -= principal;
+    post(s, { label: `Interest, ${loan.label}`, cash: -interest, profit: -interest, group: 'finance', why: `The cost of owing money: ${(loan.rate * 100).toFixed(1)}% a year.` });
+    post(s, { label: `Repaid, ${loan.label}`, cash: -principal, group: 'finance', why: "Paying back what you borrowed uses cash but isn't a cost. Your debt shrinks by the same amount." });
+  }
+  s.loans = s.loans.filter((l) => l.balance > 0);
+
+  for (const r of s.receivables.filter((x) => x.due <= s.month)) {
+    post(s, { label: `${r.from} finally paid`, cash: r.amount, group: 'sales', why: 'You counted this as profit when you did the work. The cash only turned up now.' });
+    remember(s, 'got-paid');
+  }
+  s.receivables = s.receivables.filter((x) => x.due > s.month);
+
+  const profitSoFar = sumProfit(s);
+  for (const p of profitSoFar > 0 ? s.partners : []) {
+    const cut = Math.round(profitSoFar * p.share * 0.5), name = CAST[p.who].name.split(' ').at(p.who === 'rudy' ? -1 : 0)!;
+    post(s, { label: `${name}'s dividend`, cash: -cut, capital: -cut, group: 'finance', why: `${name} owns ${Math.round(p.share * 100)}% of the business. Half that share of the profit is paid out, for as long as they own it.` });
+  }
+  s.taxable += s.ledger.filter((e) => e.group !== 'tax').reduce((a, e) => a + e.profit, 0);
+
+  scoreRival(s, yourSales, hisSales);
+  s.credit = clamp(s.credit + (s.cash >= 0 ? 1.2 : -8) - (debt(s) > 6 * Math.max(1000, yourMonthlySales(s)) ? 1 : 0), 0, 100);
+
+  const report: Report = {
+    month: s.month, entries: s.ledger, opening: s.openingCash, closing: s.cash, profit: sumProfit(s), shops,
+    shocks: shocks.map((x) => x.result), marge: '',
+  };
+  report.marge = margeSays(report);
+  s.report = report;
+  s.ledger = [];
+  s.openingCash = s.cash;
+  s.history.push({ month: s.month, cash: s.cash, profit: report.profit, netWorth: netWorth(s) });
+  s.phase = 'report';
+  collectFirsts(s);
+  return report;
+}
+
+const sumProfit = (s: State): number => s.ledger.reduce((a, e) => a + e.profit, 0);
+const yourMonthlySales = (s: State): number => s.shops.reduce((a, x) => a + (x.last?.sales ?? 0), 0);
+
+/** Does something, and levels up on the spot if that is what completed the goal. */
+export function achieve(s: State, act: () => void): boolean {
+  const had = goalMet(s);
+  act();
+  if (had || s.phase !== 'plan' || !goalMet(s)) return false;
+  s.level += 1;
+  return true;
+}
+
+/** You buy better clothes when you can afford them, and keep wearing them. */
+function dressUp(s: State): void {
+  const now = OUTFITS.findIndex((o) => o.id === s.outfit), can = OUTFITS.findLastIndex((o) => netWorth(s) >= o.from);
+  s.outfit = OUTFITS[Math.max(now, can)]!.id;
+}
+
+export function nextMonth(s: State): void {
+  if (s.phase !== 'report') throw new Error(`Can't start a month during "${s.phase}"`);
+  s.month += 1;
+  s.moves = MOVES;
+  s.report = null;
+  const broke = s.cash < 0, promoted = !broke && goalMet(s);
+  if (promoted) s.level += 1;
+  turnMarket(s);
+  dressUp(s);
+  s.paper = printPaper(s, rivalMove(s));
+  s.phase = 'plan';
+  if (promoted) return; // one new thing at a time
+  if (broke) startScene(s, 'repo');
+  else if (isOpen(s, 'tax') && taxDue(s)) startScene(s, 'tax');
+  else callVisitor(s);
+}
+
+const START = { tax: startTax, poker: startPoker, pitch: startPitch, repo: startRepo };
+/** Opens one of the four scenes. The month waits until it's over. */
+export function startScene(s: State, kind: Scene['kind']): void {
+  if (s.phase !== 'plan') throw new Error(`Can't start "${kind}" during "${s.phase}"`);
+  s.scene = START[kind](s);
+  s.phase = 'scene';
+}
+export function endScene(s: State): void {
+  if (s.phase !== 'scene') throw new Error(`No scene to end during "${s.phase}"`);
+  s.scene = null;
+  s.phase = 'plan';
+  collectFirsts(s);
+}
+
+/** Lets in whoever is waiting at the door, if anyone is. */
+export function callVisitor(s: State): void {
+  s.event = pickEvent(s);
+  if (s.event) s.phase = 'event';
+}
+
+function pickEvent(s: State): string | null {
+  if (!isOpen(s, 'visitors')) return null;
+  const ready = EVENTS.filter((e) => (e.needs === undefined || isOpen(s, e.needs)) && s.eventsSeen[e.id] === undefined && e.when(s));
+  const urgent = ready.filter((e) => e.followUp);
+  if (urgent.length > 0) return urgent[0]!.id;
+  const settled = Object.keys(s.eventsSeen).length > 2; // the first two visitors come straight away
+  if (ready.length === 0 || (settled && !chance(s, 0.5))) return null;
+  return pick(s, ready).id;
+}
+
+const FULL_PURSE_HOURS = 24;
+
+/** Managed shops bank up to one month of last month's profit while the app is closed. */
+export function collectOffline(s: State, now: number): number {
+  const hours = (now - s.lastSeen) / 3_600_000;
+  s.lastSeen = now;
+  const monthly = s.shops.filter((x) => x.manager).reduce((a, x) => a + (x.last?.profit ?? 0), 0);
+  const amount = Math.floor(Math.max(0, monthly) * clamp(hours / FULL_PURSE_HOURS, 0, 1));
+  if (amount > 0) post(s, { label: 'Banked while you were away', cash: amount, profit: amount, group: 'sales', why: 'Your managers kept the lights on. This is profit after their costs, capped at one month.' });
+  return amount;
+}
+

@@ -1,0 +1,78 @@
+import type { State } from '../sim/types';
+import { shopAt } from '../sim/actions';
+import { debt } from '../sim/books';
+import { calendarMonth } from '../sim/market';
+import type { Unlock } from './levels';
+
+export type Menu = 'shop' | 'lease' | 'rival' | 'paper' | 'money' | 'office' | 'report';
+/** What the player can see right now. */
+export interface View { s: State; menu: Menu | null; vision: boolean; busy: boolean; opened: boolean }
+
+export interface Step {
+  say: string;
+  /** Said as a short list of pictures and lines. */
+  points?: [pic: string, line: string][];
+  /** What to light up. Leave out to speak over the whole city. */
+  target?: string;
+  /** A button that moves on. Without it, the player moves on by doing the thing. */
+  next?: string;
+  /** Lets the player use everything else too. */
+  free?: boolean;
+  ready: (v: View) => boolean;
+  done?: (v: View) => boolean;
+}
+const map = (v: View): boolean => v.s.phase === 'plan' && !v.menu && !v.vision;
+
+/** The whole game in four lines. Everyone sees it: at the end of the tour, or straight away if they skip it. */
+export const BRIEF: [string, string][] = [
+  ['hotdog', '**Tap your cart** and set a price. Too low and you give money away. Too high and nobody stops.'],
+  ['paper', '**End the month** to see what you sold. Tap any line on the receipt to see why.'],
+  ['key', '**Reach the goal** at the top of the screen. Each one opens something new.'],
+  ['coins', "**Don't run out of cash.** Rent and debt come due every month, busy or not."],
+];
+
+/** Marge walks you through your first real month. Skipping jumps to the last step. */
+export const TOUR: Step[] = [
+  { say: "I'm *Marge*. I did Morty's books for 31 years. He left you a cart and a debt. Let's make the first one pay for the second.", next: "Let's go", ready: map },
+  { say: "That's the family business. *Tap your cart*.", target: '.pin.mine', ready: map, done: (v) => v.menu === 'shop' },
+  { say: 'At $3 you sell out by noon. **Every day.** People would pay more. Tap *plus* a few times.', target: '.dial', ready: (v) => v.menu === 'shop', done: (v) => shopAt(v.s, 'corner').price >= 4 },
+  { say: 'Red pays for the food. **Green is yours**, and it still has to cover the rent.', target: '.split', next: 'Got it', ready: (v) => v.menu === 'shop' },
+  { say: "That'll do. *Close up*, and let's see if they buy.", target: '.x', ready: (v) => v.menu === 'shop', done: (v) => !v.menu },
+  { say: "This is your **goal**. Reach it and something new opens. There's always exactly one.", target: '.goal', next: 'Got it', ready: map },
+  { say: 'Now *end the month* and see how you did.', target: '.deck .go', ready: map, done: (v) => v.s.phase !== 'plan' },
+  { say: 'Every dollar that came or went is on here. *Tap any line* and it tells you why.', target: '.lines details', free: true, ready: (v) => v.menu === 'report', done: (v) => v.opened || v.s.phase !== 'report' },
+  { say: 'The short version:', points: BRIEF, next: 'Got it', ready: map },
+];
+
+export interface Tip { id: string; title: string; text: string; needs?: Unlock; when: (s: State) => boolean }
+const corner = (s: State) => shopAt(s, 'corner');
+const bills = (s: State): number => s.shops.reduce((a, x) => a + x.rent, 0) + s.loans.reduce((a, l) => a + l.payment, 0) + 700;
+
+/** Each one shows once, the first time it is true, and then lives in the notebook. Most urgent first. */
+export const TIPS: Tip[] = [
+  { id: 'boom', needs: 'paper', title: 'Look at the street', text: 'Gold in the air and people running? That is a **boom**. More customers, cheaper loans, and investors who overpay. It never lasts.', when: (s) => s.market.mood === 'boom' },
+  { id: 'crash', needs: 'paper', title: 'Hear those phones?', text: "That's a **crash**. Fewer customers and dearer loans, but shares are cheap to buy back.", when: (s) => s.market.mood === 'crash' },
+  { id: 'tight', title: 'Cash is tight', text: "You may not have enough for next month's bills. Bills come due even when sales don't.", when: (s) => s.cash < bills(s) && s.month > 1 },
+  { id: 'loss', title: 'That was a loss', text: 'One bad month is weather. Find the biggest red line on the receipt before you change anything.', when: (s) => (s.history.at(-1)?.profit ?? 0) < 0 },
+  { id: 'queue', needs: 'crew', title: 'People leave hungry', text: "They wanted to buy and you couldn't serve them. More hands would help. So would a higher price.", when: (s) => s.shops.some((x) => x.last && x.last.turnedAway > x.last.sold * 0.15) },
+  { id: 'idle', needs: 'crew', title: 'The grill is bored', text: "You can make far more than you sell. You're paying for that spare room every month.", when: (s) => s.shops.some((x) => x.last && x.last.sold < x.last.capacity * 0.6) },
+  { id: 'alone', needs: 'managers', title: "Nobody's in charge", text: "One of your shops has no manager, and you can't be in two places. It runs at 75%.", when: (s) => s.shops.some((x) => x.site !== s.ownerAt && !x.manager) },
+  { id: 'owed', needs: 'visitors', title: 'Owed is not paid', text: "You've earned that money, but you can't spend it until it lands. Plan around the gap.", when: (s) => s.receivables.length > 0 },
+  { id: 'byline', needs: 'paper', title: 'Read the byline', text: 'Some of what the Daily Grind prints comes true. Watch *who* wrote it.', when: () => true },
+  { id: 'fade', needs: 'ads', title: 'Buzz fades', text: 'Advertising loses nearly half its pull each month. Make sure you can serve the crowd it brings.', when: (s) => s.shops.some((x) => x.buzz > 1.12) },
+  { id: 'taste', needs: 'suppliers', title: 'Word gets around', text: 'Your reputation is slipping. Cheap ingredients save money today and lose regulars tomorrow.', when: (s) => corner(s).reputation < 38 },
+  { id: 'cold', needs: 'crew', title: 'Winter is coming', text: 'Fewer people walk past in the cold. Rent stays exactly as warm as before.', when: (s) => calendarMonth(s.month) === 10 },
+  { id: 'setaside', needs: 'tax', title: 'That isn\'t all yours', text: 'A fifth of your profit belongs to Walter, and you hold less than that in cash. He comes in **April**.', when: (s) => s.taxable > 0 && s.cash < s.taxable * 0.2 },
+  { id: 'slices', needs: 'pitch', title: 'Partners eat first', text: 'You paid dividends this month. A loan ends one day. A share is paid **every** month you do well.', when: (s) => s.partners.length > 0 && s.history.length > 0 && s.memories['pitch'] !== s.month },
+  { id: 'payoff', needs: 'bank', title: 'Debt has a price', text: 'Paying off a 14% loan early is like earning 14%, with no risk at all.', when: (s) => debt(s) > 0 && s.cash > debt(s) },
+];
+
+export const HELP: Record<Menu, string> = {
+  shop: 'Set your **price** with plus and minus. The bar shows what is left after ingredients. More options appear here as you level up. Each one costs one of your three monthly **moves**.',
+  lease: 'A new shop earns more, but its **rent is due every month**, busy or not. The price to open covers equipment you will own.',
+  rival: 'Chip watches what works for you, then copies it. He takes the most customers when he beats you on **both** price and quality.',
+  paper: 'At most two of these small stories hint at what happens **this month**. The rest is nonsense. Spend a move to check one, or learn which reporters to trust.',
+  money: "What you **own**, minus what you **owe**, is your net worth. You can also borrow here, pay loans off early, and see who else owns a slice.",
+  office: 'Your mementos, your reputation and every tip I have given you. **Reputation** opens some doors and shuts others.',
+  report: '**Profit** is what you earned. **Cash change** is what moved in the bank. Loans, equipment and unpaid invoices are why the two differ.',
+};
