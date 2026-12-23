@@ -14,7 +14,7 @@ r.setSize(512, 512);
 const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 30);
 for (const id of location.hash.slice(1).split(',')) {
   const person = CREW.includes(id as Living); let o: THREE.Object3D, done = () => {};
-  if (person) { await dress(id as Living); const f = figure(id as Living); f.root.rotation.y = 0.24; f.head.rotation.y = -0.14; f.root.updateMatrixWorld(true); const y = new THREE.Vector3().setFromMatrixPosition(f.head.matrixWorld).y; cam.position.set(0, y + 0.16, 1.75); cam.lookAt(0, y + 0.14, 0); key.target.position.y = rim.target.position.y = y; key.position.y = y + 2.4; rim.position.y = y + 1; o = f.root; done = f.dispose; }
+  if (person) { await dress(id as Living); const f = figure(id as Living); f.root.traverse((x) => { if (x instanceof THREE.Mesh) x.material.alphaToCoverage = false; /* or the clear background shines through the hair */ }); f.root.rotation.y = 0.24; f.head.rotation.y = -0.14; f.root.updateMatrixWorld(true); const y = new THREE.Vector3().setFromMatrixPosition(f.head.matrixWorld).y; cam.position.set(0, y + 0.16, 1.75); cam.lookAt(0, y + 0.14, 0); key.target.position.y = rim.target.position.y = y; key.position.y = y + 2.4; rim.position.y = y + 1; o = f.root; done = f.dispose; }
   else { o = prop(id); o.rotation.set(0.3, -0.48, 0); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3()); o.position.sub(c); const d = Math.max(size.x, size.y) * 3.05; cam.position.set(0, 0, d); cam.lookAt(0, 0, 0); key.target.position.y = 0; key.position.y = 4; rim.position.y = 2.4; }
   s.add(o); r.render(s, cam); save(id, 512, person ? 256 : 192); s.remove(o); done();
 }

@@ -17,16 +17,16 @@ export interface Face { lo: number[]; hi: number[]; eye: Spot; r: Spot; rim: Spo
 export interface Look { skin: string; hair: string; iris: string; curve: number; open: number; brow: number; tilt: number; lid: number; lash?: boolean; lips?: string }
 interface Person { neck: number[]; look: Look; face: Face; glasses: string | null; top: number; parts: Part[]; own?: Cousin; floor?: number }
 const RELATIVES = data as unknown as Record<Baked, Person>;
-/** One relative's head on another's clothes. The body is sized around the neck until the two fit, so the floor moves. */
+/** One relative's head on another's clothes, with the hair of a third. The body is sized around the neck until the two fit, so the floor moves. The hair is sized to the skull. */
 function cousin(own: Cousin): Person {
-  const a = RELATIVES[own.head], b = RELATIVES[own.body], [, ay, az] = a.neck as Spot, [, by, bz] = b.neck as Spot, k = own.fit, floor = ay - by * k, move = [0, floor, az - bz * k];
+  const a = RELATIVES[own.head], b = RELATIVES[own.body], c = RELATIVES[own.mane], find = (who: Person, kind: Kind) => who.parts.find((p) => p.kind === kind)!, face = find(a, 'face'), skull = find(c, 'face'), mane = find(c, 'hair'), wide = face.span.map((v, i) => v / skull.span[i]!), [, ay, az] = a.neck as Spot, [, by, bz] = b.neck as Spot, k = own.fit, floor = ay - by * k, move = [0, floor, az - bz * k];
   const body = b.parts.filter((p) => p.kind === 'skin' || p === b.parts[0]).map((p): Part => ({ ...p, lo: p.lo.map((v, i) => v * k + move[i]!), span: p.span.map((v) => v * k), ...(p.map ? { dye: own.cloth } : {}) }));
-  return { ...a, own, floor, glasses: null, top: a.top - floor, look: { ...a.look, ...own.look }, parts: [...body, ...a.parts.filter((p) => p.kind === 'face' || p.kind === 'hair').map((p): Part => (p.map ? { ...p, dye: own.hair } : p))] };
+  return { ...a, own, floor, glasses: null, top: a.top - floor, look: { ...a.look, ...own.look }, parts: [...body, face, { ...mane, dye: own.hair, lo: mane.lo.map((v, i) => face.lo[i]! + (v - skull.lo[i]!) * wide[i]!), span: mane.span.map((v, i) => v * wide[i]!) }] };
 }
 const PEOPLE = { ...RELATIVES, ...Object.fromEntries(Object.entries(COUSINS).map(([id, own]) => [id, cousin(own)])) } as Record<Living, Person>;
 
 /** How tall everyone stands, in metres, big heads included. */
-const TALL: Record<Living, number> = { marge: 1.72, penelope: 1.86, lorraine: 1.8, zane: 1.92, chip: 1.96, sal: 1.76, toni: 1.76, bloom: 1.94, kiki: 1.78, dev: 1.84, rudy: 1.8, edna: 1.56, gil: 1.98, brenda: 1.9, gus: 1.98, priya: 1.76, dale: 1.88, quill: 1.74, delphine: 1.92, 'you-wrinkled': 1.82, 'you-pressed': 1.84, 'you-tailored': 1.86, 'you-linen': 1.87, nell: 1.62, skip: 1.86, coco: 1.76, sterling: 1.98 };
+const TALL: Record<Living, number> = { marge: 1.72, penelope: 1.86, lorraine: 1.8, zane: 1.92, chip: 1.96, sal: 1.76, toni: 1.76, bloom: 1.94, kiki: 1.78, dev: 1.84, rudy: 1.8, edna: 1.56, gil: 1.98, brenda: 1.9, gus: 1.98, priya: 1.76, dale: 1.88, quill: 1.74, delphine: 1.92, 'you-wrinkled': 1.82, 'you-pressed': 1.84, 'you-tailored': 1.86, 'you-linen': 1.87, nell: 1.76, skip: 1.8, coco: 1.76, sterling: 1.98 };
 
 export interface Figure { root: THREE.Group; head: THREE.Bone; chest: THREE.Bone; blink(k: number): void; lift(k: number): void; dispose(): void }
 
@@ -62,8 +62,8 @@ function redye(from: THREE.Texture, { shades, range: [lo, hi], print }: Dye): TH
   const im = from.image as HTMLImageElement, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true })!, inks = shades.map((s) => new THREE.Color(s)), look = new Uint8Array(1024), ink = new THREE.Color(); c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0);
   for (let i = 0; i < 256; i++) { const at = Math.min(1, Math.max(0, (i / 255 - lo) / (hi - lo))) * (inks.length - 1), n = Math.min(inks.length - 2, Math.floor(at)); ink.copy(inks[n]!).lerp(inks[n + 1]!, at - n).convertLinearToSRGB(); look.set([ink.r * 255, ink.g * 255, ink.b * 255], i * 4); }
   const shot = g.getImageData(0, 0, c.width, c.height), d = shot.data;
-  // Clear pixels keep a trace of color, or the ends of the hair would go black.
-  for (let i = 0; i < d.length; i += 4) { const clear = d[i + 3]! < 26, l = clear ? 512 : ((d[i]! * 77 + d[i + 1]! * 151 + d[i + 2]! * 28) >> 8) * 4; d[i] = look[l]!; d[i + 1] = look[l + 1]!; d[i + 2] = look[l + 2]!; if (clear) d[i + 3] = 26; }
+  // The see-through ends of the hair all get the middle shade and never go quite clear, or they would frame it in white or black.
+  for (let i = 0; i < d.length; i += 4) { const l = d[i + 3]! < 200 ? 512 : ((d[i]! * 77 + d[i + 1]! * 151 + d[i + 2]! * 28) >> 8) * 4; d[i] = look[l]!; d[i + 1] = look[l + 1]!; d[i + 2] = look[l + 2]!; d[i + 3] = Math.max(26, d[i + 3]!); }
   g.putImageData(shot, 0, 0); print?.(g, c.width);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
@@ -123,12 +123,12 @@ export function figure(id: Living): Figure {
     if (p.kind === 'hair' && p.mask) m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: paint.map!, alphaTest: 0.32 });
   }
   const ray = new THREE.Raycaster(), solid = new THREE.Mesh(face.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), surface = (x: number, y: number): number => { ray.set(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1)); const hit = ray.intersectObject(solid)[0]; if (!hit) throw new Error(`${id} has no face at ${x}, ${y}`); return hit.point.z; };
-  const lids: THREE.Object3D[] = [], brows: { o: THREE.Object3D; y: number }[] = [], ink = gloss(0x1a1016, 0.08), white = gloss(0xffffff, 0.2), hairy = new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.55 }), lidSkin = material({ kind: 'skin' } as Part); lidSkin.color.set(look.skin).lerp(new THREE.Color(0xf04a38), look.lash ? 0.22 : 0.1); lidSkin.side = THREE.DoubleSide;
+  const rest = own?.droop ?? 0, lids: THREE.Object3D[] = [], brows: { o: THREE.Object3D; y: number }[] = [], ink = gloss(0x1a1016, 0.08), white = gloss(0xffffff, 0.2), hairy = new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.55 }), lidSkin = material({ kind: 'skin' } as Part); lidSkin.color.set(look.skin).lerp(new THREE.Color(0xf04a38), look.lash ? 0.22 : 0.1); lidSkin.side = THREE.DoubleSide;
   for (const s of [-1, 1]) {
     const [ex, , ez] = at.eye, eye = new THREE.Group(), R = at.r[0]; eye.position.copy(local([s * ex, at.ey, ez])); eye.scale.set(1, at.r[1] / R, at.r[2] / R); head.add(eye);
     add(new THREE.SphereGeometry(R, 40, 30), white, 0, 0, 0, eye); const cap = (a: number, m: THREE.Material, k: number) => { add(new THREE.SphereGeometry(R * k, 36, 14, 0, Math.PI * 2, 0, a).rotateX(Math.PI / 2), m, 0, 0, 0, eye).rotation.y = -s * 0.12; }; cap(0.7, gloss(look.iris, 0.25), 1.006); cap(0.42, ink, 1.012);
-    const shine = new THREE.MeshBasicMaterial({ color: 0xffffff }); add(new THREE.SphereGeometry(R * 0.14, 16, 10).scale(1, 1, 0.12), shine, R * 0.2, R * 0.3, R * 0.93, eye).castShadow = false; add(new THREE.SphereGeometry(R * 0.07, 12, 8).scale(1, 1, 0.12), shine, -R * 0.24, -R * 0.24, R * 0.94, eye).castShadow = false;
-    lids.push(add(new THREE.SphereGeometry(R * 1.022, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), lidSkin, 0, 0, 0, eye));
+    const shine = new THREE.MeshBasicMaterial({ color: 0xffffff }); add(new THREE.SphereGeometry(R * 0.14, 16, 10).scale(1, 1, 0.12), shine, R * 0.2, R * (0.3 - rest), R * Math.sqrt(0.955 - (0.3 - rest) ** 2), eye).castShadow = false; add(new THREE.SphereGeometry(R * 0.07, 12, 8).scale(1, 1, 0.12), shine, -R * 0.24, -R * 0.24, R * 0.94, eye).castShadow = false;
+    const lid = add(new THREE.SphereGeometry(R * (rest ? 1.05 : 1.022), 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), lidSkin, 0, 0, 0, eye); lids.push(lid); if (rest) add(new THREE.TorusGeometry(R * 1.045, R * 0.038, 8, 48).rotateX(Math.PI / 2), ink, 0, 0, 0, lid);
     if (look.lash) { const rim = at.rim.map(([x, y, z]) => local([s * x, y, z], gap * 0.012)); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim), 30, gap * 0.022, 8), ink, 0, 0, 0); for (const i of [9, 10, 11]) { const p = rim[i]!, flick = new THREE.QuadraticBezierCurve3(p, p.clone().add(new THREE.Vector3(s * gap * 0.06, gap * 0.03, gap * 0.05)), p.clone().add(new THREE.Vector3(s * gap * 0.13, gap * 0.12, gap * 0.05))); add(new THREE.TubeGeometry(flick, 8, gap * 0.014, 6), ink, 0, 0, 0); } }
     const by = at.ey + at.r[1] * 1.85 + (own && s > 0 ? own.cock * gap * 0.3 : 0), bx = s * gap * 0.5, path = Array.from({ length: 9 }, (_, i) => { const u = i / 4 - 1, x = bx + s * u * gap * 0.29, y = by + gap * (0.07 - 0.13 * u * u) - u * gap * 0.33 * look.tilt; return local([x, y, surface(x, y)], gap * 0.006); }); brows.push({ o: add(hairline(path, (u) => gap * 0.075 * look.brow * Math.sin(Math.PI * Math.min(1, 0.14 + u * 0.8)) ** 0.7), hairy, 0, 0, 0), y: 0 });
   }
@@ -141,6 +141,6 @@ export function figure(id: Living): Figure {
     const R = gap * 0.42, T = R * 0.12, frame = gloss(who.glasses, 0.2), y = at.ey - ny, z = at.eye[2] + at.r[2] * 1.5 - nz, lens = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02 });
     for (const s of [-1, 1]) { add(new THREE.TorusGeometry(R, T, 14, 48).scale(1.06, 1.08, 1), frame, s * gap * 0.49, y, z); add(new THREE.CircleGeometry(R, 36).scale(1.06, 1.08, 1), lens, s * gap * 0.49, y, z).castShadow = false; add(new THREE.CapsuleGeometry(T * 0.8, gap * 1.5, 4, 10).rotateX(Math.PI / 2), frame, s * gap * 1.2, y + R * 0.2, z - gap * 0.8).rotation.y = -s * 0.2; } add(new THREE.CapsuleGeometry(T * 0.8, gap * 0.1, 4, 10).rotateZ(Math.PI / 2), frame, 0, y + R * 0.1, z);
   }
-  const k = TALL[id] / who.top, rest = own?.droop ?? 0; root.scale.setScalar(k); root.position.y = -(who.floor ?? 0) * k; if (own) { head.scale.set(...own.skull); own.wear({ head, chest, at, gap, add, gloss, hairline, cloth: (color, map) => { const m = material({ kind: 'cloth' } as Part); m.color.set(color); m.map = map ?? null; return m; }, skin: (x, y, off = 0) => local([x, y, surface(x, y)], off) }); }
+  const k = TALL[id] / who.top; root.scale.setScalar(k); root.position.y = -(who.floor ?? 0) * k; if (own) { head.scale.set(...own.skull); own.wear({ head, chest, at, gap, add, gloss, hairline, cloth: (color, map) => { const m = material({ kind: 'cloth' } as Part); m.color.set(color); m.map = map ?? null; return m; }, skin: (x, y, off = 0) => local([x, y, surface(x, y)], off) }); }
   const f: Figure = { root, head, chest, blink: (k) => { for (const o of lids) o.rotation.x = -0.75 + (rest + k * (1 - rest)) * 1.75; }, lift: (k) => { for (const b of brows) b.o.position.y = b.y + k * gap * 0.12; }, dispose: () => { root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshPhysicalMaterial; if (m.map instanceof THREE.CanvasTexture) m.map.dispose(); m.dispose(); } }); skeleton.dispose(); } }; f.blink(0); return f;
 }
