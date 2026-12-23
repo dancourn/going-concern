@@ -1,9 +1,27 @@
 import { settings } from '../settings';
 
-/** How a piece of the screen goes away, set with `data-leave`. */
+/** How a piece of the screen goes away, set with `data-leave`. No starting point is given, so each leaves from wherever it is, even halfway through arriving. How things arrive is in entrances.css. */
 const LEAVE: Record<string, Keyframe[]> = {
-  drop: [{ transform: 'none' }, { transform: 'translateY(105%)' }],
-  fade: [{ opacity: 1 }, { opacity: 0 }],
+  drop: [{ transform: 'translateY(105%)' }],
+  fade: [{ opacity: 0 }],
+  tuck: [{ transform: 'translateY(24px) scale(.9)', opacity: 0 }],
+  /** An answered visitor's card is dealt with, and off it goes. */
+  flick: [{ transform: 'translate(-118%, 6%) rotate(-14deg)' }],
+  /** The paper is read. Over the shoulder it goes. */
+  toss: [{ transform: 'translate(-30%, -16%) rotate(-24deg) scale(.7)', offset: 0.45 }, { transform: 'translate(-120%, 40%) rotate(-80deg) scale(.4)' }],
+  /** A tug, and the receipt comes off the till. */
+  tear: [{ transform: 'translateY(-8px) rotate(1.2deg)', offset: 0.3 }, { transform: 'translateY(110%) rotate(-7deg)' }],
+  cut: [{ transform: 'translateX(115%) skewX(-16deg)' }],
+  /** A booklet closes, and the credits roll on up. */
+  shut: [{ transform: 'perspective(900px) rotateX(-84deg)', opacity: 1, offset: 0.8 }, { transform: 'perspective(900px) rotateX(-90deg)', opacity: 0 }],
+  scroll: [{ transform: 'translateY(-130%)' }],
+  unlatch: [{ transform: 'translateY(110%)' }],
+  /** A tip is filed in the notebook, down in the office. */
+  file: [{ transform: 'translateY(84px) scale(.2)', opacity: 0 }],
+  up: [{ transform: 'translateY(-140%)' }],
+  /** The light closes in on the goal at the top, or on the shelf in the office. */
+  iris: [{ clipPath: 'circle(90% at 50% 40%)' }, { clipPath: 'circle(0% at 50% 14%)' }],
+  shelve: [{ clipPath: 'circle(90% at 50% 40%)' }, { clipPath: 'circle(0% at 50% 94%)' }],
 };
 
 /**
@@ -24,12 +42,12 @@ function patch(live: Element, next: Node): void {
   const wanted = [...next.childNodes];
   wanted.forEach((b, i) => {
     const a = old[i];
-    if (!a) { live.append(b); return; }
-    if (!same(a, b)) { a.before(b); retire(a); return; }
+    if (!a) { live.append(b); arrive(b); return; }
+    if (!same(a, b)) { a.before(b); arrive(b); void retire(a); return; }
     if (a instanceof Element && b instanceof Element) { attributes(a, b); patch(a, b); return; }
     if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
   });
-  old.slice(wanted.length).forEach(retire);
+  old.slice(wanted.length).forEach((n) => void retire(n));
 }
 
 function attributes(a: Element, b: Element): void {
@@ -37,10 +55,14 @@ function attributes(a: Element, b: Element): void {
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
 }
 
-function retire(n: ChildNode): void {
+/** With less motion, everything simply fades in. */
+export function arrive(n: Node): void { if (settings.calm && n instanceof HTMLElement) n.animate([{ opacity: 0, offset: 0 }], 120); }
+
+export async function retire(n: ChildNode): Promise<void> {
   if (!(n instanceof HTMLElement) || n.dataset['leave'] === undefined) { n.remove(); return; }
   const way = LEAVE[n.dataset['leave']];
   if (!way) throw new Error(`No way to leave called "${n.dataset['leave']}"`);
   n.dataset['leaving'] = '';
-  void n.animate(way, { duration: settings.calm ? 1 : 230, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' }).finished.then(() => n.remove());
+  await n.animate(settings.calm ? LEAVE['fade']! : way, { duration: settings.calm ? 100 : 220, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' }).finished;
+  n.remove();
 }

@@ -1,4 +1,5 @@
 import './ui/style.css';
+import './ui/entrances.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
 import type { FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
@@ -369,7 +370,7 @@ class Game {
     let text = '';
     this.reached = achieve(s, () => { text = choose(s, index); }) || this.reached;
     const chips = (Object.keys(traits) as Trait[]).filter((k) => s.traits[k] > traits[k]).map((k) => `<span style="color:${view.TRAITS[k].color}">${view.TRAITS[k].name} +${s.traits[k] - traits[k]}</span>`);
-    if (s.cash !== cash) chips.unshift(`<span class="num ${s.cash < cash ? 'down' : 'up'}">${signed(s.cash - cash)}</span>`);
+    if (s.cash !== cash) chips.unshift(`<span class="num ${s.cash < cash - 800 ? 'down steep' : s.cash < cash ? 'down' : 'up'}">${signed(s.cash - cash)}</span>`);
     if (Object.keys(s.memories).some((k) => !known.has(k)) && event.who !== 'morty') chips.push(`<span>${CAST[event.who].name.split(' ').at(event.who === 'rudy' ? -1 : 0)!} will remember this</span>`);
     this.cards.push({ kind: 'outcome', who: event.who, text, chips });
     sound.play(s.cash < cash - 800 ? 'bad' : s.cash > cash ? 'coin' : 'stamp');
