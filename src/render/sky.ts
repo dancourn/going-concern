@@ -9,6 +9,7 @@ const HOURS: Hour[] = [
   { t: 12, top: 0x2f6fb4, low: 0xbcd4e4, glow: 0xffffff, sun: 0xffeccc, power: 4.4, fill: 0xb4d4ff, ambient: 1.1, fog: 0xbfe0f4, haze: 0.004, env: 0.9, lamps: 0, expo: 0.9 },
   { t: 17.6, top: 0x35598a, low: 0xf4b878, glow: 0xffd08a, sun: 0xffbe74, power: 5, fill: 0x9ab4e0, ambient: 0.95, fog: 0xe4bc9a, haze: 0.0044, env: 0.9, lamps: 0.12, expo: 1.02 },
   { t: 19.2, top: 0x1c2748, low: 0xd86a4a, glow: 0xff8a50, sun: 0xff7a48, power: 2.2, fill: 0x5a5a80, ambient: 0.7, fog: 0x8a5450, haze: 0.0075, env: 0.5, lamps: 1, expo: 1.08 },
+  { t: 20, top: 0x2b2560, low: 0xe8708e, glow: 0xff8a7a, sun: 0xff8a7a, power: 1.3, fill: 0x62568a, ambient: 0.68, fog: 0x8a5272, haze: 0.0073, env: 0.42, lamps: 1, expo: 1.12 },
   { t: 21, top: 0x070a18, low: 0x2a2a4a, glow: 0x4a4468, sun: 0x8fa9d8, power: 0.5, fill: 0x2c3454, ambient: 0.6, fog: 0x1a1d34, haze: 0.007, env: 0.32, lamps: 1, expo: 1.18 },
   { t: 24, top: 0x05070f, low: 0x1a2238, glow: 0x35405e, sun: 0x8fa9d8, power: 0.55, fill: 0x2a3350, ambient: 0.55, fog: 0x141a2b, haze: 0.0068, env: 0.3, lamps: 1, expo: 1.18 },
 ];
@@ -34,7 +35,7 @@ float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.
 void main(){ vec3 d=normalize(v); float y=max(d.y,0.); vec3 c=mix(low,top,pow(min(y*1.7,1.),.62));
 float s=max(dot(d,normalize(dir)),0.); c+=glow*(pow(s,7.)*.55+pow(s,60.)*.8+smoothstep(.9994,.9998,s)*9.*(1.-night*.6));
 if(d.y>.015){ vec2 p=d.xz/(d.y+.14)*1.5+vec2(time*.012,0.); float k=smoothstep(1.-cover-.12,1.-cover+.32,fbm(p)); vec3 cl=mix(low*.95,glow*1.05+.08,pow(s,2.)*.75+.18); c=mix(c,cl,k*.72*smoothstep(.0,.2,d.y)); }
-if(night>.3&&d.y>.1){ vec2 g=floor(d.xy/d.z*170.); c+=step(.9972,h(g))*night*.55; }
+if(night>.0&&d.y>.02){ vec2 p=d.xz/(1.+d.y)*110.,g=floor(p); float w=h(g); c+=step(.97,w)*smoothstep(.42,.0,length(fract(p)-.5))*(.25+.75*h(g+9.))*(.75+.25*sin(time*3.+w*900.))*night*smoothstep(.02,.2,d.y)*1.3; }
 gl_FragColor=vec4(c*dim,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -68,9 +69,9 @@ gl_FragColor=vec4(c*dim,1.);
     this.fill.color.copy(col('fill')); this.fill.groundColor.set(0x6a5648).lerp(this.sun.color, 0.35).multiplyScalar(0.55 + 0.1 * num('power')); this.fill.intensity = num('ambient') * 1.5 * (1 - gloom * 0.15) * (1 - vision * 0.93);
     this.fog.color.copy(col('fog').lerp(grey, gloom * 0.55 * num('env')).lerp(deep, vision)); this.fog.density = num('haze') * Math.min(1, 30 / distance) * (1 + gloom * 0.7);
     const u = this.dome.material.uniforms, set = (key: string, c: THREE.Color) => (u[key]!.value as THREE.Color).copy(c);
-    set('top', col('top').lerp(grey, gloom * 0.5 * num('env'))); set('low', col('low').lerp(grey, gloom * 0.6 * num('env'))); set('glow', col('glow').multiplyScalar(1 - gloom * 0.85));
+    set('top', col('top').lerp(grey, gloom * 0.5 * num('env'))); set('low', col('low').lerp(grey, gloom * 0.6 * num('env'))); set('glow', col('glow').multiplyScalar((1 - gloom * 0.85) * handover));
     (u['dir']!.value as THREE.Vector3).copy(dir); u['cover']!.value = 0.44 + gloom * 0.42; u['dim']!.value = 1 - vision * 0.94;
-    const night = t < 5.6 || t > 20; u['night']!.value = night ? 1 : 0;
+    const night = t < 5.6 || t > 20; u['night']!.value = night ? handover : 0;
     return { lamps: Math.max(num('lamps'), gloom * 0.8) * (1 - vision * 0.85), expo: num('expo'), env: num('env') * (1 - gloom * 0.35) * (1 - vision * 0.94), night };
   }
 }
