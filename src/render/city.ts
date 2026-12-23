@@ -9,13 +9,29 @@ const std = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMateria
 /** One square of the board: a block and its half of the streets around it. */
 export interface Tile { i: number; j: number; root: THREE.Group }
 
+/** What the stage needs from any city. Lowside is made here, Costa Plenty in beach.ts. */
 export interface CityModel {
-  root: THREE.Group; tiles: Tile[]; windows: THREE.MeshStandardMaterial[]; signs: THREE.MeshStandardMaterial[]; halos: THREE.SpriteMaterial[]; lamps: THREE.PointLight[];
-  ground: THREE.MeshStandardMaterial[]; leaves: THREE.MeshStandardMaterial; steam: THREE.Sprite[]; blimp: THREE.Group; birds: THREE.InstancedMesh; water: THREE.MeshStandardMaterial[];
+  root: THREE.Group; tiles: Tile[];
+  /** The stage dims these with the time of day. There are always exactly 4 lamps, so no shader is ever built twice. */
+  windows: THREE.MeshStandardMaterial[]; signs: THREE.MeshStandardMaterial[]; halos: THREE.SpriteMaterial[]; lamps: THREE.PointLight[];
+  /** Ground that gets wet or snowy, and the colour of the leaves. */
+  ground: THREE.MeshStandardMaterial[]; leaves: THREE.MeshStandardMaterial;
+  /** Only Lowside has one, and only once Fränk is in town. */
+  blimp: THREE.Group | null;
+  /** Everything that moves by itself. Called every frame. `light` is how much the lamps are on, from 0 to 1. */
+  tick(time: number, dt: number, light: number): void;
+  /** How full the beach is, from 0 (January) to 1 (July). */
+  season(busy: number): void;
+  /** Gives every geometry, material and texture back. */
+  dispose(): void;
 }
+/** One part of a city, put on its tiles by a function that finds the tile for a spot. */
+export interface Piece { windows: THREE.MeshStandardMaterial[]; signs: THREE.MeshStandardMaterial[]; halos: THREE.SpriteMaterial[]; tick(time: number, dt: number, light: number): void; season(busy: number): void }
+
+export const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d), cyl = (a: number, b: number, h: number, n = 20): THREE.BufferGeometry => new THREE.CylinderGeometry(a, b, h, n);
 
 /** A building body with rounded corners: `u` runs round the walls, `v` up them. */
-function prism(w: number, d: number, h: number, r: number, bay: number, floor: number, flare = 0): THREE.BufferGeometry {
+export function prism(w: number, d: number, h: number, r: number, bay: number, floor: number, flare = 0): THREE.BufferGeometry {
   const ring: [number, number, number, number][] = [], seg = 5;
   for (const [cx, cz, a0] of [[w / 2 - r, d / 2 - r, 0], [-w / 2 + r, d / 2 - r, 1], [-w / 2 + r, -d / 2 + r, 2], [w / 2 - r, -d / 2 + r, 3]] as const) for (let i = 0; i <= seg; i++) { const a = ((a0 + i / seg) * Math.PI) / 2; ring.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, Math.cos(a), Math.sin(a)]); }
   ring.push(ring[0]!);
@@ -24,30 +40,34 @@ function prism(w: number, d: number, h: number, r: number, bay: number, floor: n
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
 /** A solid rounded slab: ledges, roofs, kerbs. */
-function slab(w: number, d: number, h: number, r: number): THREE.BufferGeometry {
+export function slab(w: number, d: number, h: number, r: number): THREE.BufferGeometry {
   const s = new THREE.Shape(), x = w / 2, y = d / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
   return new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 5 }).rotateX(-Math.PI / 2);
 }
 
 interface Lot { x: number; z: number; w: number; d: number; h: number; wall: Wall; color: string; shop?: [string, string]; top?: 'garden' | 'tank' | 'pool' | 'board' | 'solar' | 'heli' | 'crown' | 'plain' }
 
-export function buildCity(): CityModel {
+/** Runs a slow build to its end in one go. */
+export function atOnce(slowly: Generator<void, CityModel>): CityModel { let step = slowly.next(); while (!step.done) step = slowly.next(); return step.value; }
+export const buildCity = (): CityModel => atOnce(buildCitySlowly());
+
+/** Builds Lowside a little at a time, so a ship can sail while it does. */
+export function* buildCitySlowly(): Generator<void, CityModel> {
   const root = new THREE.Group(), rnd = seeded(77), tiles: Tile[] = [];
   for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) { const t = { i, j, root: new THREE.Group() }; t.root.visible = false; tiles.push(t); root.add(t.root); }
   const tileAt = (x: number, z: number): THREE.Group => { const i = Math.round(x / PITCH), j = Math.round(z / PITCH), t = tiles.find((o) => o.i === i && o.j === j); if (!t) throw new Error(`Nothing can stand at ${x}, ${z}`); return t.root; };
-  const windows: THREE.MeshStandardMaterial[] = [], signs: THREE.MeshStandardMaterial[] = [], halos: THREE.SpriteMaterial[] = [], lamps: THREE.PointLight[] = [], water: THREE.MeshStandardMaterial[] = [];
+  const windows: THREE.MeshStandardMaterial[] = [], signs: THREE.MeshStandardMaterial[] = [], halos: THREE.SpriteMaterial[] = [], lamps: THREE.PointLight[] = [];
   const put = (g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], x: number, y: number, z: number, ry = 0, shadow = true): THREE.Mesh => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = shadow; o.receiveShadow = true; tileAt(x, z).add(o); return o; };
-  const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d), cyl = (a: number, b: number, h: number, n = 20): THREE.BufferGeometry => new THREE.CylinderGeometry(a, b, h, n);
   const lit = (o: THREE.MeshStandardMaterialParameters, power: number): THREE.MeshStandardMaterial => { const m = std(o); m.userData = { power }; signs.push(m); return m; };
   const M = {
     kerb: std({ color: 0xc9c3b6, roughness: 0.85 }), trim: std({ color: 0xf1e6d2, roughness: 0.7 }), roof: std({ color: 0x6d6a70, roughness: 0.95 }), roofWarm: std({ color: 0x9a7d6a, roughness: 0.95 }), steel: std({ color: 0xaab4bc, roughness: 0.35, metalness: 0.8 }), iron: std({ color: 0x242832, roughness: 0.55, metalness: 0.5 }),
     timber: std({ color: 0x9a6236, roughness: 0.8 }), grass: std({ color: 0x6fa544, roughness: 0.95 }), paint: std({ color: 0xf4efe0, roughness: 0.75 }), yellow: std({ color: 0xf2b52c, roughness: 0.7 }), red: std({ color: 0xd8402e, roughness: 0.5 }), teal: std({ color: 0x1f8f8a, roughness: 0.5 }), stone: std({ color: 0xe6dcc8, roughness: 0.75 }), gold: std({ color: 0xf0b848, roughness: 0.24, metalness: 0.95 }), bark: std({ color: 0x6b4a30, roughness: 1 }), copper: std({ color: 0x5fae98, roughness: 0.55, metalness: 0.2 }),
   };
   const glass = std({ color: 0x7fc4dc, roughness: 0.08, metalness: 0.55 });
-  const pond = std({ color: 0x2f9fc0, roughness: 0.06, metalness: 0.3 }); water.push(pond);
+  const pond = std({ color: 0x2f9fc0, roughness: 0.06, metalness: 0.3 });
 
   // Ground
-  const a = asphalt(), p = paving();
+  const a = asphalt(); yield; const p = paving(); yield;
   const road = std({ color: 0xb8bcc8, map: texture(a.map, true, 26, 26), roughnessMap: texture(a.rough, false, 12, 12), normalMap: texture(a.normal, false, 26, 26) });
   const walk = std({ map: texture(p.map, true, 0.2, 0.2), roughnessMap: texture(p.rough, false, 0.2, 0.2), normalMap: texture(p.normal, false, 0.2, 0.2) });
   const soil = std({ color: 0xb98d62, roughness: 0.95 });
@@ -98,7 +118,7 @@ export function buildCity(): CityModel {
   };
 
   for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) {
-    const x = i * PITCH, z = j * PITCH, key = `${i},${j}`;
+    yield; const x = i * PITCH, z = j * PITCH, key = `${i},${j}`;
     street(x, z); put(slab(HALF * 2 + 0.5, HALF * 2 + 0.5, 0.16, 2.4), M.kerb, x, 0, z, 0, false); put(slab(HALF * 2, HALF * 2, 0.2, 2.2), walk, x, 0, z, 0, false);
     const own = LOTS[key]; if (own) { for (const l of own) raise({ ...l, x: x + l.x, z: z + l.z }); continue; } if (SPECIAL.has(key)) continue;
     const back = Math.max(0, -(i + j)), front = i + j >= 2;
@@ -106,27 +126,27 @@ export function buildCity(): CityModel {
     for (const [lx, lz, w, d] of cut as [number, number, number, number][]) { const wall = (['brick', 'stone', 'concrete', 'glass'] as const)[Math.floor(rnd() * (front ? 2 : 4))]!; raise({ x: x + lx, z: z + lz, w, d, h: (front ? 4 : 9) + back * 5 + rnd() * (6 + back * 5), wall, color: TONES[wall][Math.floor(rnd() * TONES[wall].length)]!, ...(rnd() < 0.7 ? { shop: SHOPS[Math.floor(rnd() * SHOPS.length)]! } : {}), top: (['garden', 'tank', 'pool', 'solar', 'plain', 'board'] as const)[Math.floor(rnd() * 6)]! }); }
   }
 
-  // Station: a glass barrel hall and a clock tower.
+  yield; // Station: a glass barrel hall and a clock tower.
   { const x = 0, z = -PITCH; put(slab(15, 11, 5, 0.8), skin('stone', '#f0dcb4'), x - 1, 0.2, z - 2); put(slab(15.8, 11.8, 0.5, 1), M.trim, x - 1, 5.2, z - 2); put(new THREE.CylinderGeometry(5.2, 5.2, 14.4, 40, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.86, 1), glass, x - 1, 5.6, z - 2); for (let k = 0; k < 8; k++) put(new THREE.TorusGeometry(5.25, 0.14, 8, 34, Math.PI).rotateY(Math.PI / 2).scale(1, 0.86, 1), M.copper, x - 8 + k * 2, 5.6, z - 2);
     put(slab(3.6, 3.6, 14, 0.5), skin('stone', '#f0dcb4'), x - 7.2, 0.2, z + 5.4); put(slab(4.4, 4.4, 0.5, 0.6), M.trim, x - 7.2, 14.2, z + 5.4); put(new THREE.ConeGeometry(2.9, 4, 4).rotateY(Math.PI / 4), M.copper, x - 7.2, 16.7, z + 5.4);
     const dial = texture(canvas(256, 256, (c) => { c.fillStyle = '#fff6e0'; c.beginPath(); c.arc(128, 128, 124, 0, 7); c.fill(); c.lineWidth = 14; c.strokeStyle = '#1f3a44'; c.stroke(); c.lineCap = 'round'; for (let t = 0; t < 12; t++) { const q0 = (t / 12) * 6.283; c.lineWidth = 9; c.beginPath(); c.moveTo(128 + Math.cos(q0) * 88, 128 + Math.sin(q0) * 88); c.lineTo(128 + Math.cos(q0) * 102, 128 + Math.sin(q0) * 102); c.stroke(); } c.lineWidth = 13; c.beginPath(); c.moveTo(182, 160); c.lineTo(128, 128); c.lineTo(132, 46); c.stroke(); }), true), face = lit({ map: dial, emissiveMap: dial, emissive: 0xffffff, emissiveIntensity: 0.5 }, 1.2); put(new THREE.CircleGeometry(1.45, 36), face, x - 7.2, 12, z + 7.24, 0, false); put(new THREE.CircleGeometry(1.45, 36), face, x - 5.36, 12, z + 5.4, Math.PI / 2, false);
     const t = texture(lettering('CENTRAL', 768, 128, '#fff4d8', '#1f6f78'), true), m = lit({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.5 }, 1.2); put(box(8, 1.5, 0.2), M.teal, x, 4.1, z + 3.65); put(new THREE.PlaneGeometry(7.7, 1.25), m, x, 4.1, z + 3.77, 0, false); for (let k = 0; k < 6; k++) put(cyl(0.32, 0.38, 3.2, 16), M.stone, x - 6 + k * 2.3, 1.8, z + 4.4); put(box(14.5, 0.35, 1.8), M.trim, x - 0.3, 3.5, z + 4.3); tree(x + 9, z - 7); tree(x + 9, z - 2, 0.9); }
   // Plaza: a fountain in front of glass towers.
   { const x = -PITCH, z = 0; put(cyl(2.7, 2.9, 0.6, 40), M.stone, x + 3.4, 0.5, z + 3.4); put(cyl(2.4, 2.4, 0.1, 40), pond, x + 3.4, 0.79, z + 3.4); put(cyl(0.35, 0.6, 1.8, 20), M.stone, x + 3.4, 1.4, z + 3.4); put(cyl(1.15, 0.5, 0.35, 26), M.stone, x + 3.4, 2.3, z + 3.4); put(new THREE.SphereGeometry(0.42, 20, 14), M.gold, x + 3.4, 2.8, z + 3.4); for (const [tx, tz] of [[8.4, -3], [8.4, -7], [-6, 8.6], [-2, 8.6]] as const) tree(x + tx, z + tz, 0.95); }
-  // Stadium
+  yield; // Stadium
   { const x = -PITCH, z = -PITCH, bowl = new THREE.LatheGeometry([[5.2, 0.4], [6.2, 0.7], [8.6, 5.4], [9.3, 5.6], [9.6, 5.2], [9.9, 0]].map(([r, y]) => new THREE.Vector2(r!, y!)), 60), seats = std({ map: texture(canvas(1024, 256, (c) => { const r = seeded(3); c.fillStyle = '#d94f34'; c.fillRect(0, 0, 1024, 256); for (let i = 0; i < 5200; i++) { c.fillStyle = `hsl(${r() * 360},${40 + r() * 50}%,${40 + r() * 40}%)`; c.fillRect(Math.floor(r() * 170) * 6, Math.floor(r() * 42) * 6, 4, 5); } }), true, 3, 1), roughness: 0.9, side: THREE.DoubleSide }); put(bowl, seats, x, 0.2, z); put(cyl(10, 10.1, 5.2, 60), std({ color: 0xf3e3c4, roughness: 0.7 }), x, 0.25 - 2.6 + 0.2, z); put(cyl(5.4, 5.4, 0.2, 50), M.grass, x, 0.55, z); put(new THREE.TorusGeometry(1.4, 0.07, 6, 40).rotateX(Math.PI / 2), M.paint, x, 0.68, z); put(box(0.14, 0.05, 9.6), M.paint, x, 0.67, z); for (let k = 0; k < 26; k++) { const a0 = (k / 26) * 6.283; put(box(0.35, 5.6, 0.5), M.red, x + Math.cos(a0) * 9.95, 2.9, z + Math.sin(a0) * 9.95, -a0); }
     const bulbs = lit({ color: 0xffffff, emissive: 0xe8f2ff, emissiveIntensity: 1 }, 5); for (const [sx, sz] of [[-7.6, -7.6], [7.6, -7.6], [-7.6, 7.6]] as const) { put(cyl(0.18, 0.28, 13, 10), M.steel, x + sx, 6.5, z + sz); const ry = Math.atan2(-sx, -sz); put(box(3.4, 1.7, 0.3), M.iron, x + sx, 13.2, z + sz, ry); put(box(3.1, 1.4, 0.05), bulbs, x + sx - Math.sign(sx) * 0.14, 13.2, z + sz - Math.sign(sz) * 0.14, ry, false); } }
-  // Bank: columns, a pediment and a dome.
+  yield; // Bank: columns, a pediment and a dome.
   { const x = PITCH, z = -PITCH; put(slab(17, 17, 0.7, 1), M.stone, x - 1, 0.2, z - 1); put(slab(15.6, 15.6, 0.7, 1), M.stone, x - 1, 0.9, z - 1); put(slab(12.4, 12.4, 7.4, 0.4), skin('stone', '#e4dccb'), x - 1.8, 1.5, z - 1.8); for (const f of [0, 1]) for (let k = 0; k < 6; k++) { const t = -6.8 + k * 2.4, px = f ? 5.2 : t, pz = f ? t : 5.2; put(cyl(0.42, 0.52, 6.2, 22), M.trim, x - 0.6 + px, 5.1, z - 0.6 + pz); put(box(1.2, 0.35, 1.2), M.trim, x - 0.6 + px, 8.2, z - 0.6 + pz); put(box(1.2, 0.35, 1.2), M.trim, x - 0.6 + px, 1.95, z - 0.6 + pz); } put(slab(15.2, 15.2, 1.3, 0.4), M.trim, x - 1, 8.4, z - 1); put(slab(16, 16, 0.4, 0.5), M.stone, x - 1, 9.7, z - 1); put(cyl(4.6, 4.9, 1.6, 48), M.trim, x - 1.4, 10.9, z - 1.4); put(new THREE.SphereGeometry(4.5, 48, 24, 0, 6.3, 0, Math.PI / 2), M.copper, x - 1.4, 11.6, z - 1.4); put(cyl(0.7, 0.8, 1.2, 20), M.trim, x - 1.4, 16.5, z - 1.4); put(new THREE.SphereGeometry(0.75, 24, 16), M.gold, x - 1.4, 17.7, z - 1.4);
     const t = texture(lettering('FIRST RELUCTANT BANK', 1024, 96, '#6a4a1c', '#f1e6d2'), true), m = std({ map: t, roughness: 0.6 }); put(new THREE.PlaneGeometry(11.6, 1.08), m, x - 1, 9.05, z + 6.63, 0, false); put(new THREE.PlaneGeometry(11.6, 1.08), m, x + 6.63, 9.05, z - 1, Math.PI / 2, false); tree(x - 8.6, z + 8.4, 0.8); tree(x + 8.6, z - 8.4, 0.8); }
   // Park
   { const x = 0, z = PITCH; put(slab(18.4, 18.4, 0.12, 2), M.grass, x, 0.2, z, 0, false); put(cyl(4, 4.1, 0.14, 48), M.stone, x - 1, 0.36, z - 1); put(cyl(3.5, 3.5, 0.16, 48), pond, x - 1, 0.38, z - 1); for (const [tx, tz, s] of [[-7, -7, 1.15], [-7.4, 0, 1], [-6, 6.6, 1.2], [0.4, 7.2, 1], [6.8, 6.6, 1.15], [7.4, 0, 1], [6.6, -6.8, 0.95], [0, -7.6, 1]] as const) tree(x + tx, z + tz, s, 0.3); for (const [bx, bz, r] of [[4.2, 2.4, 0.7], [-4, 4.6, 0.6]] as const) { put(box(2, 0.12, 0.6), M.timber, x + bx, 0.85, z + bz, r); put(box(2, 0.6, 0.1), M.timber, x + bx, 1.2, z + bz - 0.3, r); } }
   // The Roxy, behind the diner's lot
   { const x = PITCH, z = 0, t = texture(canvas(256, 768, (c) => { c.fillStyle = '#c8302a'; c.fillRect(0, 0, 256, 768); c.fillStyle = '#fff2c8'; c.textAlign = 'center'; c.font = '190px "Bagel Fat One"'; 'ROXY'.split('').forEach((ch, k) => c.fillText(ch, 128, 176 + k * 180)); }), true), m = lit({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6 }, 1.8); put(box(0.5, 6.6, 2.2), M.red, x - 3, 9.4, z + 2.2); put(new THREE.PlaneGeometry(2.1, 6.3), m, x - 2.74, 9.4, z + 2.2, Math.PI / 2, false); put(new THREE.PlaneGeometry(2.1, 6.3), m, x - 3.26, 9.4, z + 2.2, -Math.PI / 2, false); for (let k = 0; k < 4; k++) put(box(0.14, 0.03, 4), M.paint, x + 3 + k * 2.2, 0.22, z - 6, 0, false); tree(x + 9, z - 8.8, 0.9); }
-  // FRÄNK tower
+  yield; // FRÄNK tower
   { const x = -2 * PITCH, z = -2 * PITCH; let y = 0.2; for (const [w, h] of [[17, 30], [13, 20], [9, 13]] as const) { put(prism(w, w, h, 1.6, 2.2, 2.7), skin('glass', '#4a5a78'), x, y, z); y += h; put(slab(w + 0.8, w + 0.8, 0.8, 1.8), M.gold, x, y, z); y += 0.8; } put(new THREE.ConeGeometry(4.4, 14, 4).rotateY(Math.PI / 4), M.gold, x, y + 7, z); const t = texture(lettering('FRÄNK', 1024, 256, '#ffe2a0', null), true), m = lit({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6, transparent: true }, 2.4); put(new THREE.PlaneGeometry(12, 3), m, x, 44, z + 6.62, 0, false); put(new THREE.PlaneGeometry(12, 3), m, x + 6.62, 44, z, Math.PI / 2, false); }
 
-  // Kerbside
+  yield; // Kerbside
   const bulb = lit({ color: 0xffffff, emissive: 0xffcf8a, emissiveIntensity: 1 }, 4), gm = texture(glow(), true), poles: [number, number][] = [];
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [dx, dz] of [[HALF - 0.8, -3], [-3, HALF - 0.8]] as const) poles.push([i * PITCH + dx, j * PITCH + dz]);
   for (const [x, z] of poles) { put(cyl(0.09, 0.15, 4.4, 10), M.iron, x, 2.4, z); put(cyl(0.26, 0.3, 0.5, 12), M.iron, x, 0.45, z); put(new THREE.SphereGeometry(0.42, 18, 14), bulb, x, 4.9, z, 0, false); put(new THREE.ConeGeometry(0.5, 0.35, 16), M.iron, x, 5.32, z); const sm = new THREE.SpriteMaterial({ map: gm, color: 0xffb860, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }); halos.push(sm); const s = new THREE.Sprite(sm); s.position.set(x, 4.9, z); s.scale.setScalar(4.4); tileAt(x, z).add(s); const fl = new THREE.Mesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: gm, color: 0xff9c40, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); fl.position.set(x, 0.24, z); tileAt(x, z).add(fl); halos.push(fl.material as unknown as THREE.SpriteMaterial); }
@@ -144,8 +164,23 @@ export function buildCity(): CityModel {
   const blimp = new THREE.Group(), hull = new THREE.Mesh(new THREE.SphereGeometry(2.6, 40, 24).scale(2.5, 1, 1), std({ map: texture(canvas(1024, 512, (c) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#1d2230' : '#262c3d'; c.fillRect(0, i * 32, 1024, 32); } c.fillStyle = '#f0b848'; c.fillRect(0, 214, 1024, 84); const w = lettering('ELEVATED TUBES', 460, 84, '#1d2230', null); c.drawImage(w, 26, 214); c.drawImage(w, 538, 214); }), true), roughness: 0.4 })), car = new THREE.Mesh(box(1.8, 0.7, 0.8), M.gold); car.position.y = -2.7; blimp.add(hull, car); for (let k = 0; k < 4; k++) { const fin = new THREE.Mesh(box(1.8, 1.5, 0.12), M.gold); fin.position.set(-5.4, Math.sin((k * Math.PI) / 2) * 1.6, Math.cos((k * Math.PI) / 2) * 1.6); fin.rotation.x = (k * Math.PI) / 2 + Math.PI / 2; blimp.add(fin); } blimp.visible = false; root.add(blimp);
   const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, -0.9, 0.25, -0.1, 0, 0, -0.25, 0, 0, 0.3, 0, 0, -0.25, 0.9, 0.25, -0.1], 3)); wing.computeVertexNormals(); const birds = new THREE.InstancedMesh(wing, std({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 }), 14); birds.frustumCulled = false; root.add(birds);
 
-  for (const tile of tiles) mergeStatic(tile.root);
-  return { root, tiles, windows, signs, halos, lamps, ground: [road, walk], leaves, steam, blimp, birds, water };
+  for (const tile of tiles) { yield; mergeStatic(tile.root); }
+  const day = new THREE.Color(0xffeccc).lerp(new THREE.Color(0xffbe74), 3 / 7).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(0.9), night = new THREE.Color(0x8fa9d8).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(0.35), spot = new THREE.Vector3(), size = new THREE.Vector3();
+  const tick = (time: number, _dt: number, light: number): void => {
+    pond.roughness = 0.07 + Math.sin(time * 1.7) * 0.03;
+    const ba = time * 0.045 + 1.9; blimp.position.set(-8 + Math.cos(ba) * 34, 38 + Math.sin(time * 0.6) * 0.5, -12 + Math.sin(ba) * 30); blimp.rotation.set(0, -ba - Math.PI / 2, Math.sin(time * 0.4) * 0.03);
+    const fa = time * 0.22; for (let i = 0; i < birds.count; i++) { const row = Math.ceil(i / 2) * (i % 2 ? 1 : -1), a = fa - Math.abs(row) * 0.05, r = 30 + row * 1.5; birds.setMatrixAt(i, M4.compose(spot.set(Math.cos(a) * r, 26 + Math.sin(time * 1.1 + i) * 0.4, Math.sin(a) * r), Q.setFromAxisAngle(UP, -a + Math.PI), size.set(0.6, 0.6 + Math.sin(time * 9 + i * 1.3) * 1.2, 0.6))); } birds.instanceMatrix.needsUpdate = true;
+    for (const p of steam) { const d = p.userData as { x: number; z: number; t: number }, k = (d.t + time * 0.11) % 1; p.position.set(d.x + Math.sin(k * 4 + d.z) * 0.5 + k * 1.6, 0.1 + k * 6, d.z); p.scale.setScalar(1 + k * 4); p.material.opacity = Math.sin(k * Math.PI) * 0.3; p.material.color.lerpColors(day, night, Math.max(0, light - 0.8) / 0.2); }
+  };
+  return { root, tiles, windows, signs, halos, lamps, ground: [road, walk], leaves, blimp, tick, season: () => {}, dispose: () => giveBack(root) };
+}
+/** Hands a whole city's geometry, materials and textures back. The two materials every city shares stay. */
+export function giveBack(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (o instanceof THREE.InstancedMesh) o.dispose();
+    if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line) o.geometry.dispose();
+    for (const m of [(o as THREE.Mesh).material ?? []].flat() as THREE.Material[]) { if (m === PLAIN || m === METAL) continue; for (const t of Object.values(m)) if (t instanceof THREE.Texture) t.dispose(); m.dispose(); }
+  });
 }
 
 const BOARDS = ['BUY MORE', 'SAL & FAMILY', 'MOVE FAST', 'NAP LATER', 'SYNRGY'];
@@ -161,9 +196,9 @@ const LOTS: Record<string, Lot[]> = {
 };
 const SPECIAL = new Set(['0,-1', '-1,-1', '1,-1', '0,1', '-2,-2']);
 
-const PLAIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), METAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.75 });
+export const PLAIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), METAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.75 });
 /** Within a tile nothing moves, so plain colours become one mesh and everything else one mesh per material. */
-function mergeStatic(tile: THREE.Group): void {
+export function mergeStatic(tile: THREE.Group): void {
   const groups = new Map<string, { m: THREE.Material; shadow: boolean; gs: THREE.BufferGeometry[] }>();
   for (const o of [...tile.children]) {
     if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || !(o.material instanceof THREE.MeshStandardMaterial)) continue;
