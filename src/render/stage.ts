@@ -11,7 +11,7 @@ import { isOpen, siteOpen, unlocks, type Unlock } from '../content/levels';
 import { settings } from '../settings';
 import { framed, glass } from '../ui/phone';
 import { SHOCKS } from '../content/news';
-import type { FlowId, Outfit, Shop, SiteId, State } from '../sim/types';
+import type { CityId, FlowId, Outfit, Shop, SiteId, State } from '../sim/types';
 import { lastFlows } from '../sim/books';
 import { FLOWS } from '../content/flows';
 import { pic } from '../ui/pictures';
@@ -203,6 +203,8 @@ export class Stage {
     if (what === 'rival') this.city.blimp.visible = true;
     this.sync(s, false);
   }
+  /** Crosses to the city the game is now in, from the one it was in, without a cut. */
+  async voyage(s: State, _from: CityId): Promise<void> { this.clearPins(); this.lay(s); this.sync(s, false); await this.move(this.wide(), 1.2); }
   /** Where a shop is on the screen, in pixels. */
   spot(site: SiteId): { x: number; y: number } { const p = SPOT[site], v = V(p.x, 3, p.z).project(this.cam); return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight }; }
 
