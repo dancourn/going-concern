@@ -6,6 +6,8 @@ export const COIN = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" f
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
+/** Waits until what was just changed can be seen. */
+export const shown = async (): Promise<void> => { await frame(); await frame(); };
 
 /** How the screen is covered: the shop doors, blinds, a runaway hot dog, a metal shutter, a clapperboard, or just the coin. */
 export type Look = 'coin' | 'doors' | 'blinds' | 'dog' | 'drop' | 'clapper';
@@ -36,7 +38,7 @@ export class Curtain {
     this.sound.hush();
     await wait(360);
     await Promise.all([change(), wait(620)]); // one full flip of the coin
-    await frame(); await frame(); // let the new scene draw once before showing it
+    await shown();
     this.host.classList.replace('shut', 'gone');
     this.sound.play(LOOKS[look].open);
     this.sound.swell();

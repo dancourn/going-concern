@@ -4,6 +4,13 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
+    version: '0.9.1', lead: 'Mustard now applied evenly', pic: 'hotdog',
+    body: 'The opening used to jump from one number to the next while you waited. It now climbs **one percent at a time**, and the mustard, the sign and the crowd keep up with it.',
+    fresh: [],
+    fixed: ['The loading screen stood still and then leapt ahead. It has been asked to walk.'],
+    ad: 'HIRING: person to count to one hundred. Must not skip.',
+  },
+  {
     version: '0.9.0', lead: 'Cart opens with fireworks. Neighbors file complaint', pic: 'crown',
     body: 'The whole city got **louder, sharper and better at making an entrance**. Nothing in your books has changed. Everything around them has.',
     fresh: [

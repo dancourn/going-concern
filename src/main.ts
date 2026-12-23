@@ -39,7 +39,7 @@ import * as travel from './ui/travel';
 import { contractView } from './ui/contract';
 import { Phone, boxOf, framed, glass, screenH, screenW } from './ui/phone';
 import { morph } from './ui/morph';
-import { Curtain, type Look } from './ui/curtain';
+import { Curtain, shown, type Look } from './ui/curtain';
 import { Toasts } from './ui/toast';
 import { Guide } from './ui/guide';
 import { Bursts, type Pop } from './ui/burst';
@@ -795,29 +795,31 @@ class Game {
 }
 
 // ---- opening up ----
-const boot = $('boot'), line = boot.querySelector<HTMLElement>('.quip')!, count = boot.querySelector<HTMLElement>('.count')!;
-/** More mustard on the hot dog, more letters lit on the sign, more people at the door. It gives the screen a moment to show it. */
-const squeeze = async (done: number, quip: string): Promise<void> => {
-  boot.style.setProperty('--done', String(done)); line.textContent = quip; count.textContent = `${Math.round(done * 100)}%`;
-  for (const el of boot.querySelectorAll<HTMLElement>('[data-at]')) el.classList.toggle('on', Number(el.dataset['at']) <= done);
-  await wait(60);
-};
+declare global {
+  /** Counts the loading screen up to a percentage, taking about this many milliseconds (index.html). */
+  function fillTo(goal: number, ms: number): Promise<unknown>;
+}
+const boot = $('boot');
+/** Says what comes next, and lets the count climb to `goal` while it happens. The screen has to be moving before the phone gets busy again. */
+const squeeze = async (goal: number, ms: number, quip: string): Promise<void> => { await shown(); boot.querySelector('.quip')!.textContent = quip; void fillTo(goal, ms); await shown(); };
 
 const phone = framed ? new Phone() : null;
 await phone?.launched();
-await squeeze(0.2, 'Finding the good napkins');
+await squeeze(38, 700, 'Finding the good napkins');
 await Promise.all(['20px "Bagel Fat One"', '20px "Alfa Slab One"', '600 16px "Instrument Sans Variable"'].map((f) => document.fonts.load(f)));
-await squeeze(0.35, 'Waking up the neighbors');
+await squeeze(52, 1200, 'Waking up the neighbors');
 await unpackPeople();
-await squeeze(0.5, 'Paving the streets');
+await squeeze(76, 3000, 'Paving the streets');
 const city = new Stage($('city'), $('pins'), load()?.city ?? 'lowside');
 city.onLost = lightsOut;
-await squeeze(0.75, 'Turning on the lights');
+await squeeze(95, 3600, 'Turning on the lights');
 const game = new Game(city);
 if (phone) { phone.onLeave = () => game.away(); phone.onReturn = () => game.back(); }
 await city.ready();
 if (city.unaided) toasts.add(view.slowNote());
-await squeeze(1, 'Open for business');
+await shown();
+boot.querySelector('.quip')!.textContent = 'Open for business';
+await fillTo(100, 900);
 boot.classList.add('ready');
 boot.querySelector<HTMLElement>('.enter')!.focus({ preventScroll: true });
 await new Promise((go) => boot.addEventListener('click', go, { once: true })); // one tap to raise the shutter, which is also what lets the music in
