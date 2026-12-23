@@ -321,10 +321,11 @@ export function infoPanel(): string {
 /** What changed, as a special edition of the paper. */
 export function extraPanel(): string {
   const [now, ...before] = EDITIONS;
+  const news = (x: Edition): string => (x.fresh.length ? `<ul class="brief">${x.fresh.map(([art, title, text]) => `<li>${pic(art)}<span><strong>${title}</strong>${text}</span></li>`).join('')}</ul>` : '');
   const corrections = (x: Edition): string => `<ul class="fixes">${x.fixed.map((line) => `<li>${line}</li>`).join('')}</ul>`;
   return `<div class="scrim" data-leave="fade" data-do="shut"></div><div class="object panel news extra col" data-key="extra" data-leave="toss"><div class="mast"><div class="lid"><h2>Special edition</h2><button class="round x" data-do="shut" aria-label="Close">${ICON.close}</button></div><p><span>Version ${now.version}</span><span>All of it is true</span></p></div><div class="sheet"><h3 class="lead">${now.lead}</h3><div class="front"><div class="photo">${pic(now.pic)}</div><p><span>${rich(now.body)}</span></p></div>
-<div class="inside"><h4>New today</h4><ul class="brief">${now.fresh.map(([art, title, text]) => `<li>${pic(art)}<span><strong>${title}</strong>${text}</span></li>`).join('')}</ul></div><div class="inside"><h4>Corrections</h4>${corrections(now)}</div><p class="ad">${now.ad}</p>
-<div class="inside"><h4>Back issues</h4>${before.map((x) => `<details><summary>${x.lead}<span>${x.version}</span></summary><p>${rich(x.body)}</p>${corrections(x)}</details>`).join('')}</div></div></div>`;
+${now.fresh.length ? `<div class="inside"><h4>New today</h4>${news(now)}</div>` : ''}<div class="inside"><h4>Corrections</h4>${corrections(now)}</div><p class="ad">${now.ad}</p>
+<div class="inside"><h4>Back issues</h4>${before.map((x) => `<details><summary>${x.lead}<span>${x.version}</span></summary><p>${rich(x.body)}</p>${news(x)}${corrections(x)}</details>`).join('')}</div></div></div>`;
 }
 
 export function creditsPanel(): string {

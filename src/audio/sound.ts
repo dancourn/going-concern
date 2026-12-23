@@ -19,9 +19,9 @@ export class Sound {
   private bar = 0;
   private nextBar = 0;
 
-  /** Browsers only allow audio after a tap, so the first tap calls this. */
+  /** Browsers only allow audio after a tap, so every tap calls this: the first one builds it, and a later one turns it back on if it was refused. */
   start(): void {
-    if (this.ctx) return;
+    if (this.ctx) return this.ctx.state === 'running' ? undefined : this.wake();
     const c = (this.ctx = new AudioContext()), squash = c.createDynamicsCompressor();
     squash.connect(c.destination);
     this.out = c.createGain(); this.out.connect(squash);
@@ -44,7 +44,8 @@ export class Sound {
   private fade(to: number, pace: number): void { if (this.ctx) this.fader.gain.setTargetAtTime(to, this.ctx.currentTime, pace); }
   /** Goes quiet while the game is in the background. */
   sleep(): void { void this.ctx?.suspend(); }
-  wake(): void { void this.ctx?.resume(); }
+  /** The speakers aren't ours: a call, another app or the browser itself can refuse them for now. Then the game plays on in silence until the next tap. */
+  wake(): void { this.ctx?.resume().catch((e: DOMException) => { if (e.name !== 'InvalidStateError' && e.name !== 'NotAllowedError') throw e; }); }
 
   private tone(freq: number, at: number, len: number, vol: number, type: OscillatorType = 'triangle', to = freq): void {
     const c = this.ctx!, o = c.createOscillator(), g = c.createGain();

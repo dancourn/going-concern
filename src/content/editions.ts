@@ -4,6 +4,15 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
+    version: '0.6.1', lead: 'Speakers refuse to speak. City carries on', pic: 'mic',
+    body: 'Coming back to the game could stop everything because **the sound would not start**. The show now goes on without it.',
+    fresh: [],
+    fixed: [
+      'We reported that "something broke" when another app was using your speakers. Nothing had. The sound comes back with your next tap.',
+    ],
+    ad: 'QUIET PLEASE. Lost one trombone player, last seen in another app.',
+  },
+  {
     version: '0.6.0', lead: 'Hot dog boss buys ticket. City "will cope"', pic: 'ship',
     body: 'Across the water lies **Costa Plenty**: huge summers, dead winters, and a landlord who smiles too much.',
     fresh: [
