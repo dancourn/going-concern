@@ -243,8 +243,8 @@ class Game {
       case 'workhere': return this.did('stamp', () => act.workAt(s, here()));
       case 'manager': return this.did('open', () => act.hireManager(s, here(), arg as ManagerId), 'jackpot', 'confetti');
       case 'dismiss': return this.did('bad', () => act.dismissManager(s, here()));
-      case 'openshop': act.openShop(s, here()); this.sheet = null; return this.did('open', () => {});
-      case 'closeshop': act.closeShop(s, here()); this.sheet = null; this.city.home(s); return this.did('bad', () => {});
+      case 'openshop': this.sheet = null; return this.did('open', () => act.openShop(s, here()));
+      case 'closeshop': this.sheet = null; this.city.home(s); return this.did('bad', () => act.closeShop(s, here()));
       case 'borrow': this.did('coin', () => act.takeLoan(s, this.draft.borrow)); return this.seal('Approved');
       case 'repay': return this.did('stamp', () => act.repay(s, arg, Number(args[1])));
       case 'buyback': return this.did('stamp', () => act.buyBack(s, arg as CharacterId), 'sparks', 'confetti');
@@ -298,7 +298,7 @@ class Game {
 
   // ---- moving between scenes ----
   private toTitle(): void {
-    this.atTitle = true; this.sheet = null; this.cards = [];
+    this.atTitle = true; this.sheet = null; this.cards = []; this.reached = false;
     this.city.leave(this.s); this.city.morning();
     this.city.lay(this.saved);
     this.city.sync(this.s, false); this.city.hidePins();

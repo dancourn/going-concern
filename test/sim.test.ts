@@ -7,7 +7,7 @@ import { answer, canPitch, makeAsk, setAsk, shake } from '../src/sim/scenes/pitc
 import { scramble } from '../src/sim/scenes/repo';
 import { hasPartner, soldShare, MOST_SOLD } from '../src/sim/partners';
 import { equity, netWorth } from '../src/sim/books';
-import { advertise, bankOffer, hire, hireManager, isHired, letGo, openShop, setPrice, setSupplier, shopAt, takeLoan, upgrade, kitchenCost } from '../src/sim/actions';
+import { advertise, bankOffer, hire, hireManager, isHired, letGo, openShop, repay, setPrice, setSupplier, shopAt, takeLoan, upgrade, kitchenCost } from '../src/sim/actions';
 import { EVENTS } from '../src/content/events';
 import { SITES } from '../src/content/sites';
 import { trade } from '../src/sim/market';
@@ -90,6 +90,12 @@ describe('the books', () => {
   it('replay identically from the same seed', () => {
     const run = () => { const s = newGame(7, 0); for (let m = 0; m < 30; m++) audited(s, sensible); return JSON.stringify(s); };
     expect(run()).toBe(run());
+  });
+  it('tell every loan apart, so paying one off never touches another', () => {
+    const s = newGame(1, 0);
+    for (let m = 0; m < 14; m++) audited(s, sensible);
+    audited(s, (x) => takeLoan(x, 1000));
+    audited(s, (x) => { const old = x.loans.find((l) => l.id.startsWith('bank'))!; takeLoan(x, 1000); repay(x, old.id, old.balance); takeLoan(x, 1000); expect(new Set(x.loans.map((l) => l.id)).size).toBe(x.loans.length); });
   });
 });
 
