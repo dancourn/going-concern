@@ -35,12 +35,12 @@ function draw(c: BaseAudioContext, tones: Tones): AudioBuffer {
   for (const [times, vol, bloom, fade] of tones) for (let i = 0; i < Math.min(d.length, rate * fade * 8); i++) { const t = i / rate; d[i]! += vol * (1 - Math.exp(-t / bloom)) * Math.exp(-t / fade) * Math.sin(2 * Math.PI * NOTE(72) * times * t); }
   drawn.set(tones, buf); return buf;
 }
-/** Starts a touch sharp, as anything does when you hit it. */
-function strike({ c, out, mix }: Mixed, tones: Tones, midi: number, at: number, vol: number, ring = 3): void {
+/** Starts a touch sharp, as anything does when you hit it, and has died away after `ring` seconds. */
+function strike({ c, out, mix }: Mixed, tones: Tones, midi: number, at: number, vol: number, ring: number): void {
   const s = c.createBufferSource(), g = c.createGain(), rate = NOTE(midi) / NOTE(72);
   s.buffer = drawn.get(tones) ?? draw(c, tones); s.playbackRate.setValueAtTime(rate * 1.012, at); s.playbackRate.exponentialRampToValueAtTime(rate, at + 0.05);
-  g.gain.setValueAtTime(vol * mix, at); g.gain.setTargetAtTime(0, at + ring, 0.05);
-  s.connect(g).connect(out); s.start(at); s.stop(at + ring + 0.2);
+  g.gain.setValueAtTime(vol * mix, at); g.gain.setTargetAtTime(0, at + ring / 2, ring / 8);
+  s.connect(g).connect(out); s.start(at); s.stop(at + ring);
 }
 
 interface Bar { chord: number[]; root: number; tune: [beat: number, note: number, length: number][] }
@@ -67,6 +67,8 @@ const walk = ({ b, t, beat, bar: { chord, root }, next }: Part, vol: number, typ
 
 /** The beach doesn't swing: off-beats fall exactly halfway. */
 const even = (k: number): number => Math.round(k * 2) / 2;
+/** What the guitar plays when nobody is singing: [beat, which note of the chord]. */
+const LICKS: [beat: number, note: number][][] = [[[0, 1], [0.5, 2], [1.5, 3], [3, 2]], [[0.5, 3], [1, 2], [2, 1], [2.5, 0]], [[0, 1], [0.5, 2], [1.5, 3], [3, 2]], [[0, 3], [1.5, 2], [2, 0]]];
 /** The nearest note of the chord that is at least a third below. */
 const under = (n: number, chord: number[]): number => Math.max(...chord.flatMap((x) => [x, x + 12]).filter((x) => x < n - 2));
 
@@ -112,31 +114,33 @@ export const STYLES: Style[] = [
       else if (k % 1 === 0) note(b, n + 12, { at: t + k * beat, len: 1.3, vol: 0.06, type: 'sine' });
     } },
   { // The Sixth Shop: high summer. A steel pan, a nylon guitar, and nobody in a hurry.
-    bpm: 104, bars: MAJOR, hall: 0.16, mix: 1, play: ({ b, t, beat, bar, next, sung, count }) => {
-      const { chord, root, tune } = bar;
+    bpm: 104, bars: MAJOR, hall: 0.16, mix: 0.92, play: ({ b, t, beat, bar: { chord, root, tune }, next, sung, count }) => {
       for (const [k, n, len] of [[0, root, 1.4], [1.5, root + 7, 0.45], [2, root + 7, 1.4], [3.5, next.root + 7, 0.45]] as const) note(b, n, { at: t + k * beat, len: len * beat, vol: 0.4, cut: 600 });
-      for (const k of count % 2 ? [1, 2.5, 3.5] : [0.5, 1.5, 3]) (k > 3 ? next.chord : chord).forEach((n, i) => strike(b, NYLON, n, t + k * beat + i * 0.009, 0.13, 0.24));
-      for (let i = 0; i < 8; i++) hit(b, t + (i / 2) * beat, 0.05, i % 2 ? 0.07 : 0.04, 5200, 1.2);
-      for (const k of count % 2 ? [1, 2.5] : [0, 1.5, 3]) hit(b, t + k * beat, 0.03, 0.14, 1900, 4);
-      if (sung) for (const [k, n] of tune) strike(b, PAN, n, t + even(k) * beat, 0.34, 1.1);
-      else for (const [k, i] of count % 2 ? [[0.5, 3], [1, 2], [2, 1], [2.5, 0]] as const : [[0, 1], [0.5, 2], [1.5, 3], [3, 2]] as const) strike(b, NYLON, chord[i]! + 12, t + k * beat, 0.3, 0.9);
+      for (const k of count % 2 ? [1, 2.5, 3.5] : [0.5, 1.5, 3]) (k > 3 ? next.chord : chord).forEach((n, i) => strike(b, NYLON, n, t + k * beat + i * 0.009, 0.09, 0.42));
+      for (let i = 0; i < 8; i++) hit(b, t + (i / 2) * beat, 0.06, i % 2 ? 0.12 : 0.06, 5200, 1.2);
+      for (const k of count % 2 ? [1, 2.5] : [0, 1.5, 3]) hit(b, t + k * beat, 0.03, 0.24, 1900, 4);
+      if (sung) for (const [k, n, len] of tune) { strike(b, PAN, n, t + even(k) * beat, 0.34, 1.3); if (count % 32 > 15 && len > 1.3) strike(b, PAN, under(n, chord), t + k * beat, 0.2, 1.3); }
+      else { for (const [k, i] of LICKS[count % 4]!) strike(b, NYLON, chord[i]! + 12, t + k * beat, 0.3, 1.2); if (count % 2) for (const k of [3, 3.5]) strike(b, PAN, next.chord[k > 3 ? 3 : 2]! + 12, t + k * beat, 0.16, 1.2); }
     } },
   { // The Long Winter: the same town with nobody in it, and an accordion a long way off.
-    bpm: 68, bars: MINOR, hall: 0.5, mix: 1.4, play: ({ b, t, beat, bar: { chord, root, tune }, sung, count }) => {
-      strike(b, NYLON, root, t, 0.5, beat * 3);
-      if (sung) for (const [k, n, len] of tune) { note(b, n, { at: t + k * beat, len: len * beat, vol: 0.05, type: 'square', soft: 0.12, cut: 1000 }); note(b, n - 12, { at: t + k * beat, len: len * beat, vol: 0.04, type: 'sawtooth', soft: 0.14, cut: 700 }); }
-      else strike(b, PAN, tune[0]![1], t, 0.2);
-      if (count % 2) strike(b, PAN, chord[2]! + 12, t + 3 * beat, 0.12);
+    bpm: 68, bars: MINOR, hall: 0.5, mix: 1.95, play: ({ b, t, beat, bar: { chord, root, tune }, sung, count }) => {
+      strike(b, NYLON, root, t, 0.28, beat * 3.4);
+      if (sung || count % 2 === 0) chord.forEach((n, i) => strike(b, NYLON, n, t + beat + i * 0.03, 0.08, beat * 2.8));
+      if (sung) for (const [k, n, len] of tune) { note(b, n, { at: t + k * beat, len: len * beat, vol: 0.075, type: 'square', soft: 0.12, cut: 1000 }); note(b, n - 12, { at: t + k * beat, len: len * beat, vol: 0.05, type: 'sawtooth', soft: 0.14, cut: 700 }); }
+      else for (const [k, n] of count % 2 ? [tune[0]!] : [tune[0]!, tune.at(-1)!]) strike(b, PAN, n, t + k * beat, 0.26, 3);
+      if (sung && count % 2) strike(b, PAN, chord[0]! + 24, t + 3 * beat, 0.14, 3);
     } },
   { // Shop Six: the pier lights up, and the whole beach is in the band.
-    bpm: 124, bars: MAJOR, hall: 0.18, mix: 1, play: (p) => {
+    bpm: 124, bars: MAJOR, hall: 0.18, mix: 0.92, play: (p) => {
       const { b, t, beat, bar: { chord, tune }, sung, count } = p; walk(p, 0.42, 'triangle', 900);
-      const pans = (k: number, n: number, vol: number): void => { strike(b, PAN, n, t + k * beat, vol, 0.5); strike(b, PAN, under(n, chord), t + k * beat, vol * 0.7, 0.5); };
-      const horns = (k: number): void => { for (const n of chord) note(b, n, { at: t + k * beat, len: 0.2, vol: 0.05, type: 'sawtooth', soft: 0.014, cut: 2300 }); };
-      for (let i = 0; i < 4; i++) { hit(b, t + (i + 0.5) * beat, 0.07, 0.07, 6500, 2); if (i % 2) { hit(b, t + i * beat, 0.012, 0.16, 1700, 1.5); hit(b, t + i * beat + 0.016, 0.1, 0.2, 1500, 1.2); } else sing(b, 90, { at: t + i * beat, len: 0.16, vol: 0.32, type: 'sine', to: 48 }); }
+      const pans = (k: number, n: number, vol: number): void => { strike(b, PAN, n, t + k * beat, vol, 0.8); strike(b, PAN, under(n, chord), t + k * beat, vol * 0.7, 0.8); };
+      const horns = (k: number, up = 0): void => chord.forEach((n, i) => note(b, i < up ? n + 12 : n, { at: t + k * beat, len: 0.19, vol: 0.075, type: 'sawtooth', soft: 0.014, cut: 2300 }));
+      for (let i = 0; i < 8; i++) hit(b, t + (i / 2) * beat, 0.07, i % 2 ? 0.12 : 0.05, 6500, 2);
+      for (const k of [1, 3]) { hit(b, t + k * beat, 0.012, 0.3, 1700, 1.5); hit(b, t + k * beat + 0.016, 0.1, 0.36, 1500, 1.2); sing(b, 90, { at: t + (k - 1) * beat, len: 0.16, vol: 0.32, type: 'sine', to: 48 }); }
       if (sung) { for (const [k, n] of tune) pans(even(k), n, 0.26); for (const k of count % 2 ? [3, 3.5] : [0, 1.5]) horns(k); }
-      else if (count % 2) for (const k of [0, 0.5, 1.5, 3, 3.5]) horns(k);
-      else for (const [k, i] of [[0, 1], [0.5, 2], [1, 3], [2, 2], [2.5, 3]] as const) pans(k, chord[i]! + 12, 0.24);
+      else if (count % 8 === 7) { horns(0); [72, 74, 77, 79, 81, 84, 86, 89].forEach((n, i) => strike(b, PAN, n, t + (2 + i / 4) * beat, 0.2 + i * 0.01, 0.7)); }
+      else if (count % 2) [0, 0.5, 1.5, 3, 3.5].forEach((k, i) => horns(k, Math.max(0, i - 1)));
+      else [0, 0.5, 1, 2, 2.5].forEach((k, i) => pans(k, chord[(count % 4 ? [3, 2, 1, 2, 0] : [1, 2, 3, 2, 3])[i]!]! + 12, 0.26));
     } },
 ];
 
