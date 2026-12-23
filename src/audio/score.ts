@@ -138,7 +138,7 @@ export const STYLES: Style[] = [
       for (let i = 0; i < 8; i++) hit(b, t + (i / 2) * beat, 0.07, i % 2 ? 0.12 : 0.05, 6500, 2);
       for (const k of [1, 3]) { hit(b, t + k * beat, 0.012, 0.3, 1700, 1.5); hit(b, t + k * beat + 0.016, 0.1, 0.36, 1500, 1.2); sing(b, 90, { at: t + (k - 1) * beat, len: 0.16, vol: 0.32, type: 'sine', to: 48 }); }
       if (sung) { for (const [k, n] of tune) pans(even(k), n, 0.26); for (const k of count % 2 ? [3, 3.5] : [0, 1.5]) horns(k); }
-      else if (count % 8 === 7) { horns(0); [72, 74, 77, 79, 81, 84, 86, 89].forEach((n, i) => strike(b, PAN, n, t + (2 + i / 4) * beat, 0.2 + i * 0.01, 0.7)); }
+      else if (count % 8 === 7) { horns(0); [72, 74, 77, 79, 81, 84, 86, 89].forEach((n, i) => strike(b, PAN, n, t + (2 + i / 4) * beat, 0.2 + i * 0.01, 0.45)); }
       else if (count % 2) [0, 0.5, 1.5, 3, 3.5].forEach((k, i) => horns(k, Math.max(0, i - 1)));
       else [0, 0.5, 1, 2, 2.5].forEach((k, i) => pans(k, chord[(count % 4 ? [3, 2, 1, 2, 0] : [1, 2, 3, 2, 3])[i]!]! + 12, 0.26));
     } },
