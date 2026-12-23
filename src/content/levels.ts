@@ -49,7 +49,7 @@ export const LEVELS: Level[] = [
   { text: 'Open the Station Kiosk', hint: 'It costs $7,500. Keep enough back for a bad month.', need: 1, now: has('station'), show: 'count',
     opens: { id: 'managers', name: 'Managers', pic: 'gus', what: 'You cannot be in two places. A manager runs a shop, even while you are away.', how: 'Look for **Manager** at either shop.' } },
   { text: 'Hire a manager', hint: 'They cost a salary, and save you three moves a month.', need: 1, now: (s) => s.shops.filter((x) => x.manager).length, show: 'count',
-    opens: { id: 'rush', name: 'Lunch rush', pic: 'rush', what: "Twelve o\\'clock. Everyone at once. You put on the apron and do it yourself.", how: '**Once a month**, tap Work the lunch rush at your own stand. The more you serve, the more tips, and the more people hear about it.' } },
+    opens: { id: 'rush', name: 'Lunch rush', pic: 'rush', what: "Twelve o'clock. Everyone at once. You put on the apron and do it yourself.", how: '**Once a month**, tap Work the lunch rush at your own stand. The more you serve, the more tips, and the more people hear about it.' } },
   { text: 'Serve 8 people in one lunch rush', hint: 'Tap what they ask for. Quick is good. Right is better.', need: 8, now: (s) => s.rushBest, show: 'count',
     opens: { id: 'tax', name: 'Tax season', pic: 'quill', what: 'You have been making money. The city has noticed. A very calm man is here about it.', how: 'What you spent on the business **lowers the bill**. He comes every April.' } },
   { text: 'Serve 5,000 people in a month', hint: 'Two busy stands with enough crew will get you there.', need: 5000, now: sold, show: 'count',

@@ -4,8 +4,11 @@ import './ui/travel.css';
 import './ui/contract.css';
 import './ui/empire.css';
 import './ui/story.css';
+import './ui/show.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
+import { VOICES } from './audio/voices';
+import { beatsFor, speaker } from './ui/arrivals';
 import type { BuildId, DishId, IdeaId, StockId, CityId, ClauseId, FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
 import { achieve, callVisitor, choose, collectFirsts, collectOffline, endMonth, endScene, newGame, nextMonth, startScene } from './sim/game';
 import { taxDue, claim } from './sim/scenes/tax';
@@ -34,9 +37,9 @@ import * as view from './ui/views';
 import * as scene from './ui/scenes';
 import * as travel from './ui/travel';
 import { contractView } from './ui/contract';
-import { Phone, boxOf, framed, screenH, screenW } from './ui/phone';
+import { Phone, boxOf, framed, glass, screenH, screenW } from './ui/phone';
 import { morph } from './ui/morph';
-import { Curtain } from './ui/curtain';
+import { Curtain, type Look } from './ui/curtain';
 import { Toasts } from './ui/toast';
 import { Guide } from './ui/guide';
 import { Bursts, type Pop } from './ui/burst';
@@ -61,12 +64,14 @@ const ui = $('ui'), overlay = $('overlay'), panels = $('panel');
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const FLIP: Keyframe[] = [{ transform: 'none' }, { transform: 'perspective(700px) rotateY(180deg) scale(1.1)' }, { transform: 'perspective(700px) rotateY(360deg)' }];
 /** How the city pays you, from a quiet clink to the whole till. `coins` fly per sale, and `rain` falls at the end. */
-const PAYOFF: Record<Payday, { say: string; cue: Parameters<Sound['play']>[0]; secs: number; coins: number; rain: number; buzz: number }> = {
-  loss: { say: 'In the red', cue: 'bad', secs: 1.3, coins: 1, rain: 0, buzz: 60 },
-  small: { say: 'A little extra', cue: 'coin', secs: 1.1, coins: 1, rain: 0, buzz: 0 },
-  good: { say: 'Good month', cue: 'ching', secs: 1.5, coins: 2, rain: 26, buzz: 20 },
-  huge: { say: 'Cha-ching!', cue: 'jackpot', secs: 2.3, coins: 4, rain: 130, buzz: 90 },
+const PAYOFF: Record<Payday, { say: string; cue: Parameters<Sound['play']>[0]; secs: number; coins: number; rain: number; buzz: number; crowd?: 'cheer' | 'aww'; fireworks: number }> = {
+  loss: { say: 'In the red', cue: 'bad', secs: 1.3, coins: 1, rain: 0, buzz: 60, crowd: 'aww', fireworks: 0 },
+  small: { say: 'A little extra', cue: 'coin', secs: 1.1, coins: 1, rain: 0, buzz: 0, fireworks: 0 },
+  good: { say: 'Good month', cue: 'ching', secs: 1.5, coins: 2, rain: 26, buzz: 20, crowd: 'cheer', fireworks: 0 },
+  huge: { say: 'Cha-ching!', cue: 'jackpot', secs: 2.3, coins: 4, rain: 130, buzz: 90, crowd: 'cheer', fireworks: 7 },
 };
+/** A name tag bobs while its owner talks. */
+const CHAT: Keyframe[] = [{ transform: 'none' }, { transform: 'translateY(-4px) rotate(-2.4deg)' }, { transform: 'none' }];
 const THUMP: Keyframe[] = [{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }];
 
 function fault(message: string): void {
@@ -98,6 +103,8 @@ function load(): State | null {
   return raw === null ? null : openSave(raw);
 }
 
+/** How the screen opens on each scene. */
+const WAY_IN: Record<Scene['kind'], Look> = { tax: 'drop', poker: 'blinds', pitch: 'clapper', repo: 'dog', contract: 'doors', rush: 'dog', idea: 'coin' };
 /** Every way a finger leaves a button. */
 const LET_GO = ['pointerup', 'pointercancel', 'keyup', 'visibilitychange', 'blur'];
 class Game {
@@ -131,6 +138,8 @@ class Game {
     city.onTap = (t) => this.tapCity(t);
     city.onCue = (cue) => sound.play(cue);
     document.addEventListener('click', (e) => { if (this.repeated) { this.repeated = false; return; } this.click(e.target as Element); });
+    for (const touch of ['pointerup', 'keydown']) document.addEventListener(touch, () => { if (phone?.open ?? true) sound.start(); }); // an iPhone only reports a click on a button, and the music shouldn't wait for one
+    document.addEventListener('pointerdown', (e) => { const p = glass(e); if ((e.target as Element).closest('button:not(:disabled)')) pops.at(p.x, p.y, 'touch'); });
     document.addEventListener('pointerdown', (e) => { this.hold(e.target as Element); this.swear(e.target as Element); });
     for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => clearInterval(this.holding));
     document.addEventListener('input', (e) => this.slide(e.target as HTMLInputElement));
@@ -163,7 +172,6 @@ class Game {
   // ---- input ----
   private click(target: Element): void {
     if (phone && !phone.open) return; // that was the home screen
-    sound.start();
     if (this.playing) return this.city.hurry();
     const b = target.closest<HTMLElement>('[data-do]');
     if (!b || (b as HTMLButtonElement).disabled || curtain.busy || this.growing || this.turning || b.closest('[data-leaving]') || !this.guide.allows(b)) return;
@@ -212,8 +220,7 @@ class Game {
     this.sheet = sheet;
     this.draft.helping = this.draft.hint = false; this.draft.pick = null;
     if (sheet.kind === 'land' && this.s.city === 'lowside') this.city.survey(Math.max(0, this.s.land.length - 1));
-    if (sheet.kind === 'paper') { this.paperRead = this.s.month; sound.play('paper'); void wait(330).then(() => pops.at(screenW() / 2, screenH() * 0.3, 'dust')); }
-    if (sheet.kind === 'ship') sound.play('flap');
+    if (sheet.kind === 'paper') { this.paperRead = this.s.month; }
     if (sheet.kind === 'money') { this.draft.borrow = Math.max(500, Math.floor(act.bankOffer(this.s).limit / 1000) * 500); void wait(1000).then(() => { const hole = overlay.querySelector('.hole'); if (hole) pops.from(hole, 'coins'); }); }
     this.draw();
   }
@@ -257,7 +264,7 @@ class Game {
       case 'choose': return this.choose(Number(arg));
       case 'continue': return this.dismiss();
       case 'showme': this.cards.shift(); return this.showMe(arg as Unlock);
-      case 'first': this.cards.push({ kind: 'first', id: arg }); sound.play('first'); return this.draw();
+      case 'first': this.cards.push({ kind: 'first', id: arg }); return this.draw();
       case 'end': void this.endMonth(); return;
       case 'next': return this.next();
 
@@ -305,7 +312,7 @@ class Game {
       case 'openshop': this.sheet = null; return this.did('open', () => act.openShop(s, here()));
       case 'shutter': return this.did('anchor', () => act.closeForSeason(s, here()));
       case 'sail': void this.sail(arg as CityId, args[1] as ManagerId); return;
-      case 'soon': this.sheet = null; this.cards.push({ kind: 'ending' }); sound.play('flap'); return this.draw();
+      case 'soon': this.sheet = null; this.cards.push({ kind: 'ending' }); return this.draw();
       case 'closeshop': this.sheet = null; this.city.home(s); return this.did('bad', () => act.closeShop(s, here()));
       case 'borrow': this.did('coin', () => act.takeLoan(s, this.draft.borrow)); return this.seal('Approved');
       case 'repay': return this.did('stamp', () => act.repay(s, arg, Number(args[1])));
@@ -396,7 +403,12 @@ class Game {
     if (x?.kind !== kind) throw new Error(`This isn't the ${kind} scene`);
     return x as Extract<Scene, { kind: K }>;
   }
-  private setTheScene(): void { this.save(); sound.play('open'); void curtain.over(async () => { await this.arrive(); this.draw(); }); }
+  private setTheScene(): void { this.save(); void curtain.over(async () => { await this.arrive(); this.draw(); }, this.wayIn()); }
+  /** Every kind of scene has its own way of opening. */
+  private wayIn(): Look {
+    const x = this.s.scene;
+    return x ? WAY_IN[x.kind] : this.s.phase === 'event' ? 'doors' : 'blinds';
+  }
   /** Puts whoever this scene needs in front of the camera. */
   private async stand(): Promise<void> {
     const x = this.s.scene!;
@@ -430,7 +442,7 @@ class Game {
     this.reached = achieve(this.s, () => endScene(this.s)) || this.reached;
     this.save();
     sound.play('tap');
-    void curtain.over(async () => { if (repo) this.city.endChase(); this.playing = opened; this.city.sync(this.s, opened); await this.arrive(); this.draw(); }).then(async () => { if (opened) await this.lightsOn(); this.showMedals(); if (this.reached) this.celebrate(); });
+    void curtain.over(async () => { if (repo) this.city.endChase(); this.playing = opened; this.city.sync(this.s, opened); await this.arrive(); this.draw(); }, 'blinds').then(async () => { if (opened) await this.lightsOn(); this.showMedals(); if (this.reached) this.celebrate(); });
   }
 
   // ---- lunch rush ----
@@ -495,7 +507,7 @@ class Game {
     const chips = (Object.keys(traits) as Trait[]).filter((k) => s.traits[k] > traits[k]).map((k) => `<span style="color:${view.TRAITS[k].color}">${view.TRAITS[k].name} +${s.traits[k] - traits[k]}</span>`);
     if (s.cash !== cash) chips.unshift(`<span class="num ${s.cash < cash - 800 ? 'down steep' : s.cash < cash ? 'down' : 'up'}">${signed(s.cash - cash)}</span>`);
     if (Object.keys(s.memories).some((k) => !known.has(k)) && event.who !== 'morty') chips.push(`<span>${CAST[event.who].name.split(' ').at(event.who === 'rudy' ? -1 : 0)!} will remember this</span>`);
-    if (isFork(event)) { this.draft.side = null; const c = event.choices[index]!; this.cards.push({ kind: 'verdict', side: index, chips, text, label: c.label, gains: c.side!.gains, loses: c.side!.loses }); sound.play('verdict'); this.save(); this.showMedals(); return this.draw(); }
+    if (isFork(event)) { this.draft.side = null; const c = event.choices[index]!; this.cards.push({ kind: 'verdict', side: index, chips, text, label: c.label, gains: c.side!.gains, loses: c.side!.loses }); this.save(); this.showMedals(); return this.draw(); }
     this.cards.push({ kind: 'outcome', who: event.who, text, chips, done: changes(s, was) });
     sound.play(s.cash < cash - 800 ? 'bad' : s.cash > cash ? 'coin' : 'stamp');
     this.save();
@@ -505,12 +517,12 @@ class Game {
 
   private dismiss(): void {
     const done = this.cards.shift();
-    sound.play(this.cards[0]?.kind === 'level' ? 'level' : 'tap');
+    sound.play('tap');
     if (done?.kind === 'rank') { heard(this.s, done.trait, done.rank); this.save(); }
     if (done?.kind === 'outfit') return this.openMonth(done.before);
     if (this.reached && !this.cards.length && !this.city.inside) return this.celebrate();
     if (this.cards.length || !this.city.inside || this.s.phase !== 'plan') { this.draw(); return; }
-    void curtain.over(async () => { this.city.sync(this.s, false); await this.arrive(); this.draw(); }).then(() => { this.showMedals(); if (this.reached) this.celebrate(); });
+    void curtain.over(async () => { this.city.sync(this.s, false); await this.arrive(); this.draw(); }, 'dog').then(() => { this.showMedals(); if (this.reached) this.celebrate(); });
   }
 
   // ---- travelling ----
@@ -563,10 +575,15 @@ class Game {
     const p = PAYOFF[how], el = document.createElement('div');
     el.className = `payoff ${how}`; el.innerHTML = `<b>${p.say}</b><span class="num"></span><small>${made < 0 ? 'lost' : 'made'} this month</small>`;
     $('app').append(el);
-    sound.play(p.cue); buzz(p.buzz); pops.rain(p.rain);
+    sound.play(p.cue); buzz(p.buzz); pops.rain(p.rain); pops.fireworks(p.fireworks, () => sound.play('bang'));
+    if (p.crowd) sound.play(p.crowd);
     if (how === 'huge' || how === 'loss') this.city.jolt();
     const num = el.querySelector('span')!, sign = made < 0 ? '' : '+';
-    await this.city.tween(settings.calm ? 0.8 : p.secs, (k) => { num.textContent = `${sign}${brief(Math.round(made * (1 - (1 - Math.min(1, k * 1.8)) ** 3)))}`; });
+    let clicks = 0;
+    await this.city.tween(settings.calm ? 0.8 : p.secs, (k) => {
+      const up = 1 - (1 - Math.min(1, k * 1.8)) ** 3; num.textContent = `${sign}${brief(Math.round(made * up))}`;
+      if (up * 14 > clicks + 1) { clicks++; sound.play('tick'); } // the till counts along, and slows down with it
+    });
     void el.animate({ opacity: 0, transform: 'scale(1.08)' }, { duration: 220, fill: 'forwards' }).finished.then(() => el.remove());
   }
 
@@ -576,14 +593,14 @@ class Game {
     this.save();
     sound.play('tap');
     if (s.outfit === wore) return this.openMonth(level);
-    void curtain.over(async () => { this.city.morning(); await this.city.enter(s.outfit); this.cards.push({ kind: 'outfit', before: level }); this.draw(); }).then(() => { sound.play('first'); const tag = overlay.querySelector('.plate'); if (tag) pops.from(tag, 'confetti'); });
+    void curtain.over(async () => { this.city.morning(); await this.city.enter(s.outfit); this.cards.push({ kind: 'outfit', before: level }); this.draw(); }, 'clapper');
   }
   /** Starts the month: a visitor, a scene, or the city, and then whatever the last goal opened. */
   private openMonth(level: number): void {
     const s = this.s;
     if (s.phase !== 'plan' || this.city.inside) {
       this.growing = s.level > level;
-      void curtain.over(async () => { this.city.morning(); this.city.sync(s, false); await this.arrive(); this.draw(); }).then(() => { if (this.growing) void this.levelUp(); });
+      void curtain.over(async () => { this.city.morning(); this.city.sync(s, false); await this.arrive(); this.draw(); }, this.wayIn()).then(() => { if (this.growing) void this.levelUp(); });
       return;
     }
     this.city.sunrise();
@@ -603,7 +620,6 @@ class Game {
     if (turned) this.cards.push({ kind: 'chapter', chapter });
     this.cards.push({ kind: 'level', level: this.s.level });
     if (this.s.level === LAST_LEVEL) this.cards.push({ kind: 'ending' });
-    sound.play(turned ? 'paper' : 'level');
     buzz(30);
     this.draw();
     const prize = overlay.querySelector('.gift, .coin');
@@ -713,8 +729,33 @@ class Game {
     if (bubble) this.city.room = bubble.offsetTop / screenH();
     if (!this.playing && !this.atTitle) this.rollCash();
     this.countUp();
+    for (const host of [overlay, panels]) for (const el of host.children) this.greet(el);
+    if (this.talker && (!this.talker.isConnected || this.talker.hasAttribute('data-leaving'))) { sound.shush(); this.talker = null; }
     this.look();
     this.listen();
+  }
+
+  private talker: Element | null = null;
+  private readonly met = new WeakSet<Element>();
+  /** Something new is on its way in: you hear it, feel it, and then it speaks. */
+  private greet(el: Element): void {
+    if (this.met.has(el) || el.hasAttribute('data-leaving')) return;
+    this.met.add(el);
+    const there = (): boolean => el.isConnected && !el.hasAttribute('data-leaving');
+    void curtain.lifted.then(() => {
+      for (const b of beatsFor(el)) setTimeout(() => {
+        if (!there()) return;
+        if (b.cue) sound.play(b.cue);
+        if (b.shake) { this.city.jolt(); buzz(20); }
+        if (b.pop) { const r = boxOf(el); pops.at(r.left + r.width / 2, r.top + (r.height > screenH() * 0.9 ? r.height * 0.43 : Math.min(r.height / 2, 90)), b.pop); }
+        if (b.fireworks) pops.fireworks(b.fireworks, () => { if (there()) sound.play('bang'); });
+      }, b.at);
+      const says = speaker(el), tag = el.querySelector('.plate');
+      if (!says || !tag) return;
+      this.talker = el;
+      const secs = sound.talk(VOICES[says.who], says.letters, 0.55);
+      if (!settings.calm) tag.animate(CHAT, { duration: 260, delay: 550, iterations: Math.round((secs * 1000) / 260) });
+    });
   }
 
   /** The street is only heard from the street, and a shop's machines only from beside them. */
@@ -754,9 +795,13 @@ class Game {
 }
 
 // ---- opening up ----
-const bar = document.querySelector<HTMLElement>('#boot .mustard')!, line = document.querySelector<HTMLElement>('#boot .quip')!;
-/** Squeezes more mustard onto the hot dog, and gives the screen a moment to show it. */
-const squeeze = async (done: number, quip: string): Promise<void> => { bar.style.setProperty('--done', String(done)); line.textContent = quip; await wait(60); };
+const boot = $('boot'), line = boot.querySelector<HTMLElement>('.quip')!, count = boot.querySelector<HTMLElement>('.count')!;
+/** More mustard on the hot dog, more letters lit on the sign, more people at the door. It gives the screen a moment to show it. */
+const squeeze = async (done: number, quip: string): Promise<void> => {
+  boot.style.setProperty('--done', String(done)); line.textContent = quip; count.textContent = `${Math.round(done * 100)}%`;
+  for (const el of boot.querySelectorAll<HTMLElement>('[data-at]')) el.classList.toggle('on', Number(el.dataset['at']) <= done);
+  await wait(60);
+};
 
 const phone = framed ? new Phone() : null;
 await phone?.launched();
@@ -773,11 +818,22 @@ if (phone) { phone.onLeave = () => game.away(); phone.onReturn = () => game.back
 await city.ready();
 if (city.unaided) toasts.add(view.slowNote());
 await squeeze(1, 'Open for business');
-await wait(settings.calm ? 200 : 650);
-$('boot').classList.add('open');
+boot.classList.add('ready');
+boot.querySelector<HTMLElement>('.enter')!.focus({ preventScroll: true });
+await new Promise((go) => boot.addEventListener('click', go, { once: true })); // one tap to raise the shutter, which is also what lets the music in
+sound.start();
+city.rest(false);
+sound.play('shutter');
+buzz(40);
+boot.classList.add('open');
 document.body.classList.add('started');
 if (phone && !phone.open) game.away(); // they went back to the home screen while it was loading
+if (!settings.calm) {
+  // The two words of the name land on the city (show.css), and the city celebrates.
+  for (const at of [760, 1000]) setTimeout(() => { sound.play('slam'); city.jolt(); buzz(30); pops.at(screenW() / 2, screenH() * (at < 800 ? 0.17 : 0.27), 'dust'); }, at);
+  setTimeout(() => { sound.play('fanfare'); pops.fireworks(5, () => sound.play('bang')); }, 1250);
+}
 await wait(settings.calm ? 50 : 1700);
-$('boot').remove();
+boot.remove();
 game.deliver();
-if (import.meta.env.DEV) Object.assign(window, { game, city });
+if (import.meta.env.DEV) Object.assign(window, { game, city, sound, curtain, pops, Sound });

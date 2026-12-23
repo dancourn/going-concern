@@ -1,11 +1,15 @@
 import type { Mood } from '../sim/types';
 import { settings } from '../settings';
+import type { Voice } from './voices';
 import { NOTE, STYLES, echo, playBar, sing, type Note } from './score';
 
 /** Every sound is synthesized, so there are no audio files to load. */
-type Cue = 'tap' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot' | 'horn' | 'gull' | 'splash' | 'bell' | 'anchor' | 'lights' | 'flap' | 'storm' | 'heart' | 'verdict';
+export type Cue = 'tap' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot' | 'horn' | 'gull' | 'splash' | 'bell' | 'anchor' | 'lights' | 'flap' | 'storm' | 'heart' | 'verdict' | 'whoosh' | 'slap' | 'slam' | 'step' | 'rattle' | 'shutter' | 'creak' | 'ratchet' | 'slash' | 'print' | 'boing' | 'skid' | 'notify' | 'spooky' | 'sizzle' | 'ding' | 'sparkle' | 'cheer' | 'aww' | 'drum' | 'fanfare' | 'bang' | 'tick';
 /** Where you are standing, and so what you hear behind the music. */
 export type Place = 'street' | 'inside' | 'shore' | 'winter shore' | 'sea';
+
+/** The two notes your mouth makes for ah, eh, ee, oh and oo, in Hz. */
+const VOWELS = [[730, 1090], [530, 1840], [310, 2100], [570, 840], [340, 900]] as const;
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -19,7 +23,7 @@ export class Sound {
   private bar = 0;
   private nextBar = 0;
 
-  /** Browsers only allow audio after a tap, so every tap calls this. If nothing is really playing, it starts over with new speakers. */
+  /** Browsers only allow audio after a touch, so every touch calls this. If nothing is really playing, it starts over with new speakers. */
   start(): void {
     this.wanted = true;
     if (!this.ctx || this.dead) this.build();
@@ -32,8 +36,8 @@ export class Sound {
   private last = 0;
   private beat = 0;
   private build(): void {
-    // Without this an iPhone treats a game like a ringtone, and the switch on its side turns it off.
-    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession; if (session) session.type = 'playback';
+    // An iPhone then plays this like a game: the switch on its side silences it, and lets it through again the moment it is flipped back.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession; if (session) session.type = 'ambient';
     this.stop(); this.dead = false; this.last = -1;
     const c = (this.ctx = new AudioContext()), squash = c.createDynamicsCompressor();
     squash.connect(c.destination);
@@ -47,7 +51,8 @@ export class Sound {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.nextBar = c.currentTime + 0.1;
     this.arrive();
-    this.swell();
+    this.fade(1, 0.08);
+    this.compose();
     this.beat = window.setInterval(() => { this.dead = c.currentTime === this.last; this.last = c.currentTime; this.compose(); }, 300);
   }
   /** Applies the volumes from Settings. */
@@ -58,7 +63,7 @@ export class Sound {
   /** Goes quiet while the game is in the background. The speakers are given back, because the ones you left behind can't be trusted when you return. */
   sleep(): void { this.stop(); }
   wake(): void { if (this.wanted && !this.ctx) this.build(); }
-  private stop(): void { clearInterval(this.beat); void this.ctx?.close(); this.ctx = null; }
+  private stop(): void { clearInterval(this.beat); void this.ctx?.close(); this.ctx = null; this.mouth = null; }
   /** The speakers aren't ours: a call, another app or the browser itself can refuse them for now. Then the game plays on in silence until the next tap. */
   private allow(asked: Promise<void>): void { asked.catch((e: DOMException) => { if (e.name !== 'InvalidStateError' && e.name !== 'NotAllowedError') throw e; }); }
 
@@ -97,11 +102,55 @@ export class Sound {
   /** An old cash register: the drawer slams, then the bell. */
   private till(t: number, loud: number): void { this.noise(t, 0.06, 0.4 * loud, 1800); this.tone(180, t, 0.09, 0.35 * loud, 'square', 90); for (const n of [88, 95, 100]) this.tone(NOTE(n), t + 0.09, 0.8, 0.1 * loud, 'sine'); }
 
+  private mouth: GainNode | null = null;
+  /** Whoever is talking has left the room. */
+  shush(): void { if (this.mouth && this.ctx) this.mouth.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); this.mouth = null; }
+  /** Somebody says something of about this many letters. Returns how long they take, in seconds. */
+  talk(v: Voice, letters: number, wait: number): number {
+    const n = Math.min(13, Math.max(3, Math.round(letters / 9))), c = this.ctx;
+    if (!c) return n * v.pace;
+    this.shush();
+    const mouthpiece = (this.mouth = c.createGain()); mouthpiece.gain.value = v.vol; mouthpiece.connect(this.out);
+    let at = c.currentTime + wait;
+    for (let i = 0; i < n; i++) {
+      const o = c.createOscillator(), g = c.createGain(), len = v.pace * (0.7 + Math.random() * 0.5), mouth = VOWELS[Math.floor(Math.random() * VOWELS.length)]!, f = v.pitch * (1 + (Math.random() - 0.4) * v.swing) * (i === n - 1 ? 0.86 : 1);
+      o.type = v.wave; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * (0.9 + Math.random() * 0.16), at + len);
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.5, at + 0.014); g.gain.setValueAtTime(0.5, at + len * 0.6); g.gain.linearRampToValueAtTime(0, at + len);
+      for (const [hz, q, vol] of [[mouth[0], 6, 1], [mouth[1], 9, 0.6]] as const) { const b = c.createBiquadFilter(), k = c.createGain(); b.type = 'bandpass'; b.frequency.value = hz; b.Q.value = q; k.gain.value = vol; o.connect(b).connect(k).connect(g); }
+      g.connect(mouthpiece); o.start(at); o.stop(at + len + 0.02);
+      at += len + (i % 5 === 4 ? v.pace * 0.9 : v.pace * 0.12);
+    }
+    return at - c.currentTime - wait;
+  }
+
   play(cue: Cue): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     switch (cue) {
-      case 'tap': this.tone(520, t, 0.06, 0.16, 'triangle', 760); break;
+      case 'tap': { const n = NOTE([72, 74, 76, 79, 81][Math.floor(Math.random() * 5)]!); this.tone(n, t, 0.07, 0.15, 'triangle', n * 1.35); this.noise(t, 0.015, 0.14, 2600); break; }
+      case 'tick': this.tone(1500, t, 0.025, 0.1, 'square', 1100); this.noise(t, 0.012, 0.3, 3000); break;
+      case 'whoosh': this.wash(t, 0.1, 0.24, 0.42, 260, 2600); break;
+      case 'slash': this.wash(t, 0.03, 0.2, 0.5, 900, 7000); this.tone(1900, t, 0.16, 0.05, 'sawtooth', 500); break;
+      case 'slap': this.noise(t, 0.08, 0.9, 1500); this.tone(150, t, 0.12, 0.6, 'sine', 60); break;
+      case 'slam': this.tone(110, t, 0.45, 1.3, 'sine', 38); this.noise(t, 0.22, 1.1, 300); this.noise(t, 0.04, 0.5, 1900); break;
+      case 'step': this.tone(130, t, 0.07, 0.4, 'sine', 70); this.noise(t, 0.03, 0.22, 700); break;
+      case 'rattle': for (let i = 0; i < 12; i++) this.noise(t + i * 0.026, 0.022, 0.16 + (i % 2) * 0.12, 1500 + Math.random() * 1200); this.tone(120, t + 0.3, 0.12, 0.4, 'sine', 60); break;
+      case 'shutter': for (let i = 0; i < 34; i++) { const k = t + 0.95 * (i / 34) ** 1.25; this.noise(k, 0.03, 0.22 + Math.random() * 0.2, 1100 + i * 50); if (i % 4 === 0) this.tone(150 + i * 3, k, 0.05, 0.2, 'square', 90); } this.wash(t, 0.7, 0.5, 0.25, 120, 700); this.tone(80, t + 0.98, 0.4, 0.9, 'sine', 34); this.noise(t + 0.98, 0.14, 0.6, 800); break;
+      case 'creak': for (let i = 0; i < 11; i++) this.tone(170 + i * 13 + Math.random() * 20, t + i * 0.036, 0.034, 0.09, 'sawtooth', 150 + i * 13); break;
+      case 'ratchet': for (let i = 0; i < 8; i++) { this.noise(t + i * 0.042, 0.014, 0.32, 3200); this.tone(900 + i * 40, t + i * 0.042, 0.02, 0.05, 'square'); } break;
+      case 'print': for (let i = 0; i < 15; i++) { this.noise(t + i * 0.028, 0.016, 0.45, 2400 + (i % 3) * 500); this.tone(310 + (i % 3) * 60, t + i * 0.028, 0.02, 0.04, 'square'); } break;
+      case 'boing': this.tone(150, t, 0.15, 0.4, 'sine', 460); this.tone(460, t + 0.14, 0.18, 0.22, 'sine', 230); break;
+      case 'skid': this.tone(1250, t, 0.34, 0.05, 'sawtooth', 820); this.noise(t, 0.34, 0.4, 2500); break;
+      case 'notify': this.tone(NOTE(88), t, 0.12, 0.16, 'sine'); this.tone(NOTE(95), t + 0.11, 0.35, 0.16, 'sine'); for (let i = 0; i < 6; i++) this.tone(72, t + 0.02 + i * 0.05, 0.04, 0.22, 'square'); break;
+      case 'spooky': this.tone(NOTE(74), t, 0.7, 0.1, 'sine', NOTE(81)); this.tone(NOTE(75), t + 0.3, 0.9, 0.08, 'sine', NOTE(69)); this.wash(t, 0.4, 0.8, 0.12, 200, 900, this.out, 10); break;
+      case 'sizzle': for (let i = 0; i < 26; i++) this.noise(t + Math.random() * 0.6, 0.03, 0.12 + Math.random() * 0.2, 4500 + Math.random() * 2500); break;
+      case 'ding': for (const [k, vol] of [[1, 0.13], [2.76, 0.05], [5.4, 0.02]] as const) { this.tone(NOTE(91) * k, t, 0.7, vol, 'sine'); this.tone(NOTE(87) * k, t + 0.13, 0.8, vol * 0.8, 'sine'); } break;
+      case 'sparkle': [96, 100, 103, 108, 112].forEach((n, i) => this.tone(NOTE(n), t + i * 0.045, 0.35, 0.045, 'sine')); break;
+      case 'cheer': this.wash(t, 0.35, 1.5, 0.26, 500, 2100); for (let i = 0; i < 60; i++) this.noise(t + Math.random() * 1.7, 0.028, 0.09 + Math.random() * 0.12, 1000 + Math.random() * 900); for (let i = 0; i < 6; i++) { const f = 300 + Math.random() * 380; this.voice(f, { at: t + Math.random() * 0.4, len: 0.7, vol: 0.035, type: 'sawtooth', soft: 0.1, cut: 1500, to: f * 1.25 }); } break;
+      case 'aww': [58, 57, 56, 55].forEach((n, i) => this.voice(NOTE(n), { at: t + i * 0.28, len: i === 3 ? 0.9 : 0.25, vol: 0.2, type: 'sawtooth', soft: 0.04, cut: 900, to: NOTE(n) * (i === 3 ? 0.93 : 0.99) })); break;
+      case 'drum': for (let i = 0; i < 20; i++) this.noise(t + i * 0.031, 0.05, 0.12 + 0.045 * i, 420 + (i % 2) * 60); break;
+      case 'fanfare': [[0, 67], [0.11, 67], [0.22, 67], [0.33, 72], [0.33, 76], [0.33, 79]].forEach(([k, n]) => this.voice(NOTE(n!), { at: t + k!, len: k === 0.33 ? 1 : 0.1, vol: 0.12, type: 'sawtooth', soft: 0.015, cut: 2600 })); this.tone(65, t + 0.33, 0.5, 0.7, 'sine', 42); this.noise(t + 0.33, 0.9, 0.16, 6000); break;
+      case 'bang': this.tone(90, t, 0.4, 0.6, 'sine', 34); this.noise(t, 0.4, 0.6, 520); for (let i = 0; i < 12; i++) this.noise(t + 0.16 + Math.random() * 0.6, 0.02, 0.1, 3800 + Math.random() * 2500); break;
       case 'coin': { const n = 84 + Math.floor(Math.random() * 4) * 2; this.tone(NOTE(n), t, 0.07, 0.07, 'square'); this.tone(NOTE(n + 5), t + 0.055, 0.2, 0.06, 'square'); break; }
       case 'heart': this.tone(62, t, 0.14, 0.9, 'sine', 40); this.tone(54, t + 0.17, 0.16, 0.6, 'sine', 36); break;
       case 'verdict': this.tone(110, t, 1.2, 0.9, 'sine', 30); this.noise(t, 0.5, 0.5, 300); for (const n of [38, 50, 57, 62]) this.tone(NOTE(n), t + 0.06, 2.6, 0.09, 'triangle'); break;

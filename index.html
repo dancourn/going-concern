@@ -19,30 +19,43 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <style>
-  /* The loading screen: Morty's shop, still closed. Everything here moves with transforms, so it stays smooth while the phone works. */
-  html, body { margin: 0; height: 100%; background: #d93a24; } .framed, .framed body { background: #14183a; } #glass, #app { position: absolute; inset: 0; } .framed #app { visibility: hidden; }
-  #boot { position: absolute; inset: 0; z-index: 20; overflow: hidden; font: 700 18px/1.3 'Bagel Fat One', system-ui, sans-serif; color: #fff4dc; }
-  #boot .shutter { position: absolute; inset: 0; background: repeating-linear-gradient(#e84a34 0 30px, #c93520 30px 34px, #f26a54 34px 36px); transition: transform .95s cubic-bezier(.6, 0, .25, 1); display: grid; justify-items: center; align-content: center; gap: 40px; }
-  #boot .shutter::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: #8e1d0c; box-shadow: 0 10px 24px #0a0f2a80; }
-  #boot .awning { position: absolute; left: 0; right: 0; top: 0; height: calc(76px + var(--notch, env(safe-area-inset-top, 0px))); background: repeating-linear-gradient(90deg, #232946 0 40px, #fff4dc 40px 80px) 50% 0; filter: drop-shadow(0 8px 10px #0a0f2a59); transition: transform .5s .75s cubic-bezier(.5, 0, .9, .4); }
-  #boot .awning::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 20px; background: radial-gradient(circle at 20px 0, #232946 19.5px, #0000 20px) 50% 0 / 80px 20px, radial-gradient(circle at 60px 0, #fff4dc 19.5px, #0000 20px) 50% 0 / 80px 20px; }
-  #boot .sign { width: 216px; height: 132px; perspective: 800px; transform-origin: 50% -46px; animation: sway 3s ease-in-out infinite; position: relative; }
-  #boot .sign::before { content: ''; position: absolute; left: 50%; top: -47px; width: 66px; height: 66px; margin-left: -33px; border: 4px solid #232946; border-width: 4px 0 0 4px; transform: rotate(45deg); }
-  #boot .turn { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.4, 0, .2, 1); }
-  #boot .turn > b { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; border-radius: 16px; font-size: 42px; line-height: 1; font-weight: 400; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #fff4dc; color: #d93a24; box-shadow: inset 0 0 0 6px #fff4dc, inset 0 0 0 9px #d93a24, 0 8px 0 #8e1d0c, 0 18px 24px #0a0f2a59; }
-  #boot .turn > b small { font: 700 15px/1.3 system-ui, sans-serif; color: #232946; margin-top: 6px; }
-  #boot .turn > b + b { transform: rotateY(180deg); color: #0f8059; box-shadow: inset 0 0 0 6px #fff4dc, inset 0 0 0 9px #22b07d, 0 8px 0 #8e1d0c, 0 18px 24px #0a0f2a59; }
-  #boot .dog { position: relative; width: 264px; height: 92px; animation: sizzle .5s steps(2) infinite; } #boot svg { position: absolute; inset: 0; width: 264px; height: 92px; }
-  #boot .mustard { position: absolute; inset: 0; overflow: hidden; --done: .06; transform: translateX(calc((var(--done) - 1) * 100%)); } #boot .mustard svg { transform: translateX(calc((1 - var(--done)) * 100%)); }
-  #boot .mustard, #boot .mustard svg { transition: transform .7s cubic-bezier(.3, 0, .2, 1); }
-  #boot .quip { min-height: 1.3em; margin: -16px 0 0; font-size: 20px; font-weight: 400; text-shadow: 0 2px 0 #8e1d0c; }
-  #boot .puff { position: absolute; left: 50%; bottom: 100%; width: 12px; height: 34px; border-radius: 9px; background: #fff4dc; opacity: 0; animation: puff 2.2s ease-out infinite; }
-  #boot.ready .turn, #boot.open .turn { transform: rotateY(180deg); }
-  #boot.open { pointer-events: none; }
-  #boot.open .shutter { transform: translateY(-104%); transition-delay: .55s; } #boot.open .awning { transform: translateY(-160%); transition-delay: 1.1s; }
-  @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
-  @keyframes sizzle { 50% { transform: translateY(1px); } }
-  @keyframes puff { 0% { transform: translateY(20px) scaleY(.4); opacity: 0; } 35% { opacity: .5; } 100% { transform: translateY(-34px) scaleY(1.2) rotate(8deg); opacity: 0; } }
+  /* The loading screen: Morty's shop, just before opening. The power comes back on as the game loads. Everything moves with transforms and opacity, so it stays smooth while the phone works. */
+  html, body { margin: 0; height: 100%; background: #0c0e22; } .framed, .framed body { background: #14183a; } #glass, #app { position: absolute; inset: 0; } .framed #app { visibility: hidden; }
+  #boot { --done: .02; position: absolute; inset: 0; z-index: 20; overflow: hidden; container-type: size; font: 700 18px/1.3 'Bagel Fat One', system-ui, sans-serif; color: #fff4dc; cursor: pointer; }
+  #boot .shutter { position: absolute; inset: 0; overflow: hidden; background: repeating-linear-gradient(#2a1830 0 30px, #1d1024 30px 34px, #3a2240 34px 36px); }
+  /* The neon and the grill light up the metal around them. */
+  #boot .glow { position: absolute; inset: 0; opacity: calc(.12 + var(--done) * .88); transition: opacity .6s; background: radial-gradient(90% 34% at 50% 29%, #ff3d6ea6, #ff3d6e00), radial-gradient(80% 26% at 50% 60%, #ff9a2eb3, #ff9a2e00); animation: hum 2.3s ease-in-out infinite; }
+  #boot .beam { position: absolute; left: 50%; top: 72%; width: 130px; height: 1200px; margin: -1200px 0 0 -65px; transform-origin: 50% 100%; opacity: calc(var(--done) * .5); background: linear-gradient(#ffe9a800, #ffe9a859); clip-path: polygon(0 0, 100% 0, 54% 100%, 46% 100%); animation: search 5s ease-in-out infinite; } #boot .beam + .beam { animation-duration: 6.4s; animation-direction: reverse; }
+  #boot .awning { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: calc(62px + var(--notch, env(safe-area-inset-top, 0px))); background: repeating-linear-gradient(90deg, #a82a18 0 40px, #d8c7a4 40px 80px) 50% 0; filter: drop-shadow(0 8px 10px #000a); transition: transform .5s .5s cubic-bezier(.5, 0, .9, .4); }
+  #boot .awning::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 20px; background: radial-gradient(circle at 20px 0, #a82a18 19.5px, #0000 20px) 50% 0 / 80px 20px, radial-gradient(circle at 60px 0, #d8c7a4 19.5px, #0000 20px) 50% 0 / 80px 20px; }
+  /* The sign. Every letter is a tube that flickers when its power comes on. */
+  #boot .neon { position: absolute; left: 0; right: 0; top: 20%; text-align: center; font-weight: 400; font-size: min(17.5cqw, 11cqh, 84px); line-height: .98; } #boot .neon span { display: block; white-space: nowrap; }
+  #boot .neon b { position: relative; display: inline-block; font-weight: 400; color: #54324f; } #boot .neon b::after { content: attr(data-c); position: absolute; inset: 0; opacity: 0; color: #fff; text-shadow: 0 0 6px #ff7a9c, 0 0 18px #ff2e63, 0 0 42px #ff2e63; } #boot .neon span + span b::after { text-shadow: 0 0 6px #ffd98a, 0 0 18px #ff9a1f, 0 0 42px #ff7a00; }
+  #boot .neon .on::after { opacity: 1; animation: strike .7s steps(1); } #boot .neon .on.tired::after { animation: strike .7s steps(1), tired 4.4s steps(1) .7s infinite; }
+  /* The grill. */
+  #boot .grill { position: absolute; left: 50%; top: 51%; width: 264px; height: 150px; margin-left: -132px; } #boot .dog { position: absolute; inset: 0 0 auto; height: 92px; animation: sizzle .5s steps(2) infinite; } #boot svg { position: absolute; inset: 0; width: 264px; height: 92px; }
+  #boot .mustard { position: absolute; inset: 0; overflow: hidden; transform: translateX(calc((var(--done) - 1) * 100%)); } #boot .mustard svg { transform: translateX(calc((1 - var(--done)) * 100%)); } #boot .mustard, #boot .mustard svg { transition: transform .7s cubic-bezier(.3, 0, .2, 1); }
+  #boot .fire { position: absolute; left: 22px; right: 22px; top: -34px; height: 150px; display: flex; justify-content: space-between; transform-origin: 50% 100%; transform: scaleY(calc(.35 + var(--done) * .75)); transition: transform .6s; } #boot .fire i { width: 46px; margin: 0 -8px; height: 150px; border-radius: 50% 50% 46% 46% / 72% 72% 28% 28%; transform-origin: 50% 100%; background: radial-gradient(60% 46% at 50% 78%, #fff6c4, #ffc531 50%, #ff6a1f 78%, #e0301000); animation: lick .62s ease-in-out infinite alternate; } #boot .fire i:nth-child(2n) { animation-duration: .47s; animation-delay: -.2s; } #boot .fire i:nth-child(3n) { animation-duration: .74s; animation-delay: -.4s; }
+  #boot .grate { position: absolute; left: 0; right: 0; top: 88px; height: 34px; border-radius: 6px 6px 16px 16px; background: linear-gradient(#5b6178 0 5px, #0000 5px), repeating-linear-gradient(90deg, #3a3f55 0 8px, #1a1c2c 8px 24px); }
+  #boot .ember { position: absolute; bottom: 40px; width: 5px; height: 5px; border-radius: 50%; background: #ffd23a; opacity: 0; animation: ember 1.7s linear infinite; }
+  /* What is happening, and how far along. */
+  #boot .howfar { position: absolute; left: 0; right: 0; top: calc(51% + 138px); text-align: center; } #boot .count { display: block; font-size: 34px; line-height: 1.1; font-weight: 400; color: #ffd23a; } #boot .quip { margin: 2px 0 0; font-size: 18px; font-weight: 400; opacity: .9; }
+  #boot .enter { position: absolute; left: 50%; top: calc(51% + 134px); width: 230px; height: 62px; margin-left: -115px; border: 0; border-radius: 18px; font: 400 24px/1 'Bagel Fat One', system-ui, sans-serif; text-align: center; outline: 0; color: #4a2a00; background: linear-gradient(#ffe07e, #ffc531 45%, #ffb71c); box-shadow: inset 0 2px 0 #fff3c4, 0 6px 0 #b8760c, 0 0 44px #ffb71c99; opacity: 0; scale: .3; visibility: hidden; cursor: pointer; }
+  /* The line outside, one more every few percent. */
+  #boot .line { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 17%; } #boot .line i { position: absolute; left: var(--x); bottom: -26px; width: 62px; height: 104px; margin-left: -31px; transform: translateY(130%) scale(var(--s)); transform-origin: 50% 100%; transition: transform .55s cubic-bezier(.3, 1.5, .5, 1); } #boot .line .on { transform: scale(var(--s)); }
+  #boot .line b { position: absolute; inset: 0; animation: wait 1.5s ease-in-out infinite; animation-delay: calc(var(--x) * -.07 / 1% * 1s); } #boot .line b::before { content: ''; position: absolute; left: 11px; top: 0; width: 40px; height: 44px; border-radius: 50%; background: #090a18; box-shadow: inset 0 3px 0 -1px #ff7a5a; } #boot .line b::after { content: ''; position: absolute; left: 0; right: 0; top: 40px; bottom: 0; border-radius: 28px 28px 0 0; background: #090a18; box-shadow: inset 0 3px 0 -1px #ff7a5a; }
+  /* Everything is on: the crowd jumps, the button lands. */
+  #boot.ready .howfar { opacity: 0; } #boot.ready .enter { opacity: 1; scale: 1; visibility: visible; transition: scale .45s cubic-bezier(.3, 1.8, .5, 1), opacity .1s; animation: beckon 1.1s ease-in-out .5s infinite; } #boot.ready .line b { animation: jump .52s cubic-bezier(.3, 0, .6, 1) infinite alternate; animation-delay: calc(var(--x) * -.03 / 1% * 1s); } #boot.ready .flash { animation: flash .7s; }
+  #boot .flash { position: absolute; inset: 0; background: #fff3c4; opacity: 0; pointer-events: none; }
+  /* Up it goes. */
+  #boot.open { pointer-events: none; } #boot.open .shutter { animation: haul 1s cubic-bezier(.5, 0, .4, 1) forwards; } #boot.open .awning { transform: translateY(-190%); } #boot.open .line { transform: translateY(150%); transition: transform .5s .35s cubic-bezier(.6, 0, 1, .7); } #boot.open .enter { animation: none; scale: 1.5; opacity: 0; transition: scale .2s, opacity .2s; }
+  @keyframes hum { 50% { transform: scale(1.04); } } @keyframes search { 0%, 100% { transform: rotate(-34deg); } 50% { transform: rotate(34deg); } }
+  @keyframes strike { 0% { opacity: 0; } 8% { opacity: 1; } 16% { opacity: .1; } 34% { opacity: .9; } 42% { opacity: .2; } 58% { opacity: 1; } } @keyframes tired { 0%, 100% { opacity: 1; } 61% { opacity: .25; } 63% { opacity: 1; } 66% { opacity: .1; } 68% { opacity: 1; } }
+  @keyframes sizzle { 50% { transform: translateY(1.5px); } } @keyframes lick { from { transform: scale(.86, .62) skewX(-7deg); } to { transform: scale(1.06, 1.12) skewX(8deg); } } @keyframes ember { 0% { transform: none; opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--w), -230px); opacity: 0; } }
+  @keyframes wait { 50% { transform: translateY(-4px) rotate(1.6deg); } } @keyframes jump { from { transform: none; } to { transform: translateY(-26px); } } @keyframes beckon { 50% { transform: scale(1.06); } } @keyframes flash { 12% { opacity: .85; } }
+  @keyframes haul { 0% { transform: none; } 10% { transform: translateY(1.4%); } 24% { transform: translateY(-9%); } 30% { transform: translateY(-7%); } 100% { transform: translateY(-104%); } }
+  @container (max-height: 640px) { #boot .grill { top: 45%; } #boot .howfar { top: calc(45% + 134px); } #boot .enter { top: calc(45% + 130px); } #boot .line { bottom: -34px; height: 11%; } }
+  @media (prefers-reduced-motion: reduce) { #boot *, #boot *::before, #boot *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; } #boot.open .shutter { animation-duration: .01s !important; } }
 </style>
 </head>
 <body>
@@ -58,15 +71,23 @@
 <div id="toast"></div>
 <div id="curtain"></div>
 <canvas id="fx"></canvas>
-<div id="boot" role="status">
+<div id="boot">
   <div class="shutter">
-    <div class="sign"><div class="turn"><b>Closed<small>Back in a minute</small></b><b>Open<small>Watch your step</small></b></div></div>
-    <div class="dog"><i class="puff" style="margin-left:-60px"></i><i class="puff" style="animation-delay:-.8s"></i><i class="puff" style="margin-left:56px;animation-delay:-1.5s"></i>
-      <svg viewBox="0 0 264 92"><rect x="18" y="8" width="228" height="58" rx="29" fill="#c9752c"/><rect x="2" y="22" width="260" height="36" rx="18" fill="#b8301a"/><rect x="2" y="20" width="260" height="34" rx="17" fill="#ff6a4a"/><rect x="16" y="24" width="222" height="7" rx="3.5" fill="#ffa48c"/><rect x="14" y="48" width="236" height="40" rx="20" fill="#f3b45c"/><rect x="26" y="54" width="204" height="7" rx="3.5" fill="#ffd694"/></svg>
+    <div class="beam"></div><div class="beam"></div><div class="glow"></div>
+    <div class="neon" role="img" aria-label="Going Concern"><span><b data-c="G" data-at="0.08">G</b><b data-c="o" data-at="0.15">o</b><b data-c="i" data-at="0.23">i</b><b data-c="n" data-at="0.31">n</b><b data-c="g" data-at="0.39">g</b></span><span><b data-c="C" data-at="0.46">C</b><b data-c="o" data-at="0.54">o</b><b data-c="n" data-at="0.62">n</b><b data-c="c" data-at="0.69" class=tired>c</b><b data-c="e" data-at="0.77">e</b><b data-c="r" data-at="0.85">r</b><b data-c="n" data-at="0.92">n</b></span></div>
+    <div class="grill">
+      <div class="fire"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <i class="ember" style="left:40px;--w:-30px;animation-delay:-0.2s"></i><i class="ember" style="left:88px;--w:22px;animation-delay:-0.9s"></i><i class="ember" style="left:130px;--w:-14px;animation-delay:-1.4s"></i><i class="ember" style="left:176px;--w:34px;animation-delay:-0.5s"></i><i class="ember" style="left:222px;--w:-20px;animation-delay:-1.1s"></i>
+      <div class="grate"></div>
+      <div class="dog"><svg viewBox="0 0 264 92"><rect x="18" y="8" width="228" height="58" rx="29" fill="#c9752c"/><rect x="2" y="22" width="260" height="36" rx="18" fill="#b8301a"/><rect x="2" y="20" width="260" height="34" rx="17" fill="#ff6a4a"/><rect x="16" y="24" width="222" height="7" rx="3.5" fill="#ffa48c"/><rect x="14" y="48" width="236" height="40" rx="20" fill="#f3b45c"/><rect x="26" y="54" width="204" height="7" rx="3.5" fill="#ffd694"/></svg>
       <div class="mustard"><svg viewBox="0 0 264 92"><path d="M20 39q11-15 22 0t22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0" fill="none" stroke="#ffd23a" stroke-width="10" stroke-linecap="round"/></svg></div></div>
-    <p class="quip">Lighting the grill</p>
+    </div>
+    <div class="howfar" role="status"><b class="count">0%</b><p class="quip">Finding the light switch</p></div>
+    <button class="enter">Tap to open</button>
   </div>
   <div class="awning"></div>
+  <div class="line" aria-hidden="true"><i style="--x:4%;--s:0.86" data-at="0.2"><b></b></i><i style="--x:15%;--s:1.05" data-at="0.62"><b></b></i><i style="--x:26%;--s:0.92" data-at="0.36"><b></b></i><i style="--x:37%;--s:1.12" data-at="0.8"><b></b></i><i style="--x:48%;--s:0.84" data-at="0.14"><b></b></i><i style="--x:59%;--s:1.02" data-at="0.5"><b></b></i><i style="--x:70%;--s:0.95" data-at="0.28"><b></b></i><i style="--x:81%;--s:1.1" data-at="0.7"><b></b></i><i style="--x:92%;--s:0.88" data-at="0.44"><b></b></i></div>
+  <div class="flash"></div>
 </div>
 </div>
 <div class="status" aria-hidden="true"><time></time><i></i><span><b></b><b></b><b></b><b></b></span></div>

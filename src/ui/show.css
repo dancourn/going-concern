@@ -1,0 +1,32 @@
+/* ---- between scenes ---- */
+/* The coin is always in the middle. What closes behind it depends on where you are going. Only transforms and opacity, so it never stutters. */
+#curtain { display: grid; place-content: center; justify-items: center; gap: var(--s4); visibility: hidden; } #curtain:is(.shut, .gone) { visibility: visible; pointer-events: auto; }
+#curtain .flip { width: 112px; height: 112px; animation: coin .92s linear infinite paused; } #curtain.shut .flip { animation-play-state: running; } #curtain svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 0 #0004); } #curtain i { width: 74px; height: 12px; border-radius: 50%; background: #0006; animation: under .92s linear infinite; }
+#curtain :is(.flip, i) { position: relative; scale: 0; opacity: 0; } #curtain.shut :is(.flip, i) { scale: 1; opacity: 1; transition: scale .3s cubic-bezier(.3, 1.7, .5, 1) .2s, opacity .1s .2s; } #curtain.gone :is(.flip, i) { scale: 1.7; transition: scale .2s ease-in, opacity .16s; }
+#curtain b { position: absolute; inset: 0; display: none; } #curtain em { position: absolute; display: none; } #curtain:is(.shut, .gone) b { transition: transform .3s cubic-bezier(.6, 0, .3, 1), opacity .3s; }
+#curtain[data-look=coin] b:nth-child(1) { display: block; opacity: 0; background: radial-gradient(circle at 50% 46%, #ff7a48, #d93a24 46%, #8e1d0c); } #curtain[data-look=coin].shut b { opacity: 1; }
+/* Two shop doors, slammed and flung open. */
+#curtain[data-look=doors] b:nth-child(-n+2) { display: block; background: linear-gradient(90deg, #0000 0 calc(100% - 8px), #0007), radial-gradient(120% 60% at 50% 26%, #ffd98a, #f0a03a00 70%) 50% 16% / 66% 52% no-repeat, linear-gradient(#5a2c16, #5a2c16) 50% 16% / 74% 56% no-repeat, repeating-linear-gradient(90deg, #8a4a24 0 34px, #7a3f1d 34px 37px); } #curtain[data-look=doors] b:nth-child(1) { right: 50%; transform: translateX(-102%); } #curtain[data-look=doors] b:nth-child(2) { left: 50%; transform: translateX(102%); }
+#curtain[data-look=doors].shut b { transform: none; transition: transform .3s cubic-bezier(.5, 0, .9, .8); }
+/* Blinds: five slats from both sides, and out the other end. */
+#curtain[data-look=blinds] b { display: block; height: 20.4%; bottom: auto; transform: translateX(-102%); background: linear-gradient(#ffd45a, #ffb71c 80%, #d98a0a); } #curtain[data-look=blinds] b:nth-child(2n) { transform: translateX(102%); background: linear-gradient(#ff6a48, #e0452a 80%, #8e1d0c); }
+#curtain[data-look=blinds] b:nth-child(2) { top: 20%; transition-delay: .03s; } #curtain[data-look=blinds] b:nth-child(3) { top: 40%; transition-delay: .06s; } #curtain[data-look=blinds] b:nth-child(4) { top: 60%; transition-delay: .03s; } #curtain[data-look=blinds] b:nth-child(5) { top: 80%; }
+#curtain[data-look=blinds].shut b { transform: none; } #curtain[data-look=blinds].gone b { transform: translateX(102%); } #curtain[data-look=blinds].gone b:nth-child(2n) { transform: translateX(-102%); }
+/* A hot dog on the run, with the mustard close behind. */
+#curtain[data-look=dog] b:nth-child(-n+3) { display: block; left: -30%; right: -30%; transform: skewX(-14deg) translateX(-104%); background: #ffc531; } #curtain[data-look=dog] b:nth-child(2) { background: #e0452a; transition-delay: .04s; } #curtain[data-look=dog] b:nth-child(3) { background: radial-gradient(circle at 50% 46%, #ff8a48, #d93a24 60%); transition-delay: .08s; }
+#curtain[data-look=dog].shut b { transform: skewX(-14deg); } #curtain[data-look=dog].gone b { transform: skewX(-14deg) translateX(104%); } #curtain[data-look=dog].gone b:nth-child(3) { transition-delay: 0s; } #curtain[data-look=dog].gone b:nth-child(1) { transition-delay: .08s; }
+#curtain[data-look=dog] em { display: block; z-index: 1; left: 0; top: 34%; width: 190px; transform: translateX(-120%) rotate(0); } #curtain[data-look=dog] em img { width: 100%; } #curtain[data-look=dog]:is(.shut, .gone) em { transform: translateX(110cqw) rotate(760deg); transition: transform .5s cubic-bezier(.4, .2, .6, 1); }
+/* The metal shutter comes down. */
+#curtain[data-look=drop] b:nth-child(1) { display: block; transform: translateY(-103%); background: linear-gradient(#0000 calc(100% - 26px), #3a4258 calc(100% - 26px)), repeating-linear-gradient(#aab2ca 0 6px, #8d96b2 6px 22px, #646d8c 22px 26px); } #curtain[data-look=drop].shut b { transform: none; animation: clang .16s .29s; transition-timing-function: cubic-bezier(.6, 0, 1, .7); } @keyframes clang { 40% { transform: translateY(-2.4%); } }
+/* Lights, camera. */
+#curtain[data-look=clapper] b:nth-child(-n+2) { display: block; background: #0c0e1c; transform: translateY(-102%); } #curtain[data-look=clapper] b:nth-child(1) { bottom: 50%; background: repeating-linear-gradient(115deg, #fff 0 38px, #0c0e1c 38px 76px) 0 100% / 100% 44px no-repeat #0c0e1c; } #curtain[data-look=clapper] b:nth-child(2) { top: 50%; transform: translateY(102%); background: repeating-linear-gradient(65deg, #0c0e1c 0 38px, #fff 38px 76px) 0 0 / 100% 44px no-repeat #0c0e1c; } #curtain[data-look=clapper].shut b { transform: none; transition-timing-function: cubic-bezier(.6, 0, 1, .7); }
+.calm #curtain .flip { animation-duration: 2s !important; animation-iteration-count: infinite !important; }
+
+/* ---- the opening ---- */
+/* Each word is dropped on the city. The timing is matched by the sounds in main.ts. */
+.started .title h1 span { animation: dropped .5s both .5s; } .started .title h1 span + span { animation-delay: .74s; } .started .title .sub { animation-delay: 1.15s; } .started .title .acts { animation-delay: 1.3s; }
+@keyframes dropped { from { opacity: 0; transform: translateY(-60cqh) scale(1.7) rotate(-9deg); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 12% { opacity: 1; } 52% { transform: scale(1.12, .8); animation-timing-function: ease-out; } 72% { transform: translateY(-14px) scale(.96, 1.06); } 88% { transform: scale(1.02, .98); } to { opacity: 1; transform: none; } }
+
+/* ---- always alive ---- */
+/* Light runs over the one button that matters. */
+.go:not(.alt, .swear, :disabled) { position: relative; overflow: hidden; } .go:not(.alt, .swear, :disabled)::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; pointer-events: none; background: linear-gradient(100deg, #fff0, #ffffffa6 50%, #fff0); transform: translateX(-140%); animation: sheen 3.6s ease-in-out 1.2s infinite; } @keyframes sheen { 0%, 66% { transform: translateX(-140%); } to { transform: translateX(420%); } }

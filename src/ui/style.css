@@ -34,9 +34,6 @@ h2, h3, h4 { font: 400 var(--t5)/1.05 var(--show); letter-spacing: .005em; text-
 .lid { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--m); min-height: calc(44px + var(--m) * 2); padding: var(--m); } .tools { display: flex; flex: none; gap: var(--s2); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 
-/* Between scenes: a warm curtain with the coin flipping. Only opacity and transforms, so it never stutters. */
-#curtain { display: grid; place-content: center; justify-items: center; gap: var(--s4); opacity: 0; background: radial-gradient(circle at 50% 46%, #ff7a48, #d93a24 46%, #8e1d0c); transition: opacity .26s linear; will-change: opacity; } #curtain.shut { opacity: 1; pointer-events: auto; }
-#curtain .flip { width: 112px; height: 112px; animation: coin .92s linear infinite; animation-play-state: paused; } #curtain.shut .flip { animation-play-state: running; } #curtain svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 0 #7c1306); } #curtain i { width: 74px; height: 12px; border-radius: 50%; background: #7c130699; animation: under .92s linear infinite; }
 
 /* Frame around play. Everything at the top is one column, so nothing in it can cover anything else. */
 #ui::before { content: ''; position: absolute; inset: 0 0 auto; height: 240px; background: linear-gradient(#0a0f2ab3, #0a0f2a59 45%, #0a0f2a00); pointer-events: none; } #ui:empty::before { display: none; }
@@ -215,7 +212,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--red); margin:
 @keyframes lamp { 0%, 91%, 95%, 100% { opacity: 1; } 93% { opacity: .55; } } @keyframes rays { to { transform: rotate(360deg); } } @keyframes bounce { from { opacity: 0; transform: translateY(-90px) rotate(-7deg) scale(.6); } }
 @keyframes ping { from { opacity: 1; } to { opacity: 0; transform: scale(1.12); } } @keyframes nod { 50% { transform: rotate(-3deg); } }
 .calm .wire i { white-space: normal; padding: 6px var(--s3); line-height: 1.3; } .calm .wire, .calm .wire > div { height: auto; }
-.calm *, .calm *::before, .calm *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } .calm #curtain .flip { animation-duration: 2s !important; animation-iteration-count: infinite !important; }
+.calm *, .calm *::before, .calm *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
 @container (max-width: 374px) { .aim > b { font-size: var(--t1); } #app > * { --t3: 16px; --t4: 17px; --t5: 24px; --t6: 32px; } .hud { gap: var(--s1); } .hud > * { padding-inline: var(--s2); } .hud .num { font-size: var(--t2); } .bar .go { padding-inline: var(--s1); } }
 @container (max-height: 700px) { .pin.flow { padding: 3px var(--s2) 6px 3px; gap: 6px; font-size: 11px; } .pin.flow img { width: 28px; height: 28px; border-radius: 7px; } }
 

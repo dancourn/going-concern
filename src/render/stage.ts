@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -55,23 +54,28 @@ const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(
 /** What you can afford to cross the sea in: the ferry, the liner, and then your own yacht. */
 const FLEET: Record<Outfit, Style> = { 'you-wrinkled': 0, 'you-pressed': 0, 'you-tailored': 1, 'you-linen': 2 };
 const AFTERNOON = 14.4, NIGHT = 20.9, BITS = 130;
-/** How much gets drawn, from everything to very little. A computer or phone that can't keep up moves down one step at a time. */
+/** How much gets drawn, from everything to very little. `sharp` is dots per point of screen, and an iPhone has 3. A computer or phone that can't keep up moves down one step at a time. */
 const DETAIL = [
-  { size: 1, smooth: 4, beams: true, glow: true },
-  { size: 0.85, smooth: 2, beams: true, glow: true },
-  { size: 0.8, smooth: 0, beams: false, glow: true },
-  { size: 0.7, smooth: 0, beams: false, glow: false },
-  { size: 0.55, smooth: 0, beams: false, glow: false },
+  { sharp: 2.6, smooth: 4, beams: true, glow: true },
+  { sharp: 2, smooth: 4, beams: true, glow: true },
+  { sharp: 1.6, smooth: 2, beams: true, glow: true },
+  { sharp: 1.25, smooth: 0, beams: false, glow: true },
+  { sharp: 1, smooth: 0, beams: false, glow: false },
 ] as const;
-const SIMPLE = 3;
+const SIMPLE = 4;
 const usd = (n: number): string => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, dark: { value: 0 }, flash: { value: 0 }, tilt: { value: 0 }, px: { value: new THREE.Vector2() } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, dark: { value: 0 }, flash: { value: 0 }, tilt: { value: 0 }, px: { value: new THREE.Vector2() }, dot1: { value: new THREE.Vector2() } },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float time,dark,flash,tilt; uniform vec2 px; varying vec2 u;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time,dark,flash,tilt; uniform vec2 px,dot1; varying vec2 u;
 float r(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453); }
-void main(){ vec2 d=u-.5; float k=dot(d,d), b=smoothstep(.27,.6,abs(u.y-.47))*tilt; vec3 c=texture2D(tDiffuse,u).rgb;
+vec3 at(vec2 o){ return texture2D(tDiffuse,u+o*dot1).rgb; } float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
+/* Finds stair steps in the finished picture and blurs along them, never across. Lit windows and signs are too bright for the usual smoothing. */
+vec3 clean(){ vec3 m=at(vec2(0.)); float a=lum(at(vec2(-1.,-1.))),b=lum(at(vec2(1.,-1.))),c=lum(at(vec2(-1.,1.))),e=lum(at(vec2(1.,1.))),n=lum(m),lo=min(n,min(min(a,b),min(c,e))),hi=max(n,max(max(a,b),max(c,e))); if(hi-lo<max(.04,hi*.1)) return m;
+vec2 v=vec2(c+e-a-b,a+c-b-e); v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+e)*.03125,.0078)),-4.,4.);
+vec3 x=.5*(at(v*-.1667)+at(v*.1667)), y=x*.5+.25*(at(v*-.5)+at(v*.5)); float q=lum(y); return q<lo||q>hi?x:y; }
+void main(){ vec2 d=u-.5; float k=dot(d,d), b=smoothstep(.27,.6,abs(u.y-.47))*tilt; vec3 c=clean();
 if(b>.01){ vec3 s=c; float w=1.; for(int i=0;i<12;i++){ float a=float(i)*2.4, q=sqrt((float(i)+.5)/12.); s+=texture2D(tDiffuse,u+vec2(cos(a),sin(a))*q*b*px).rgb; w+=1.; } c=s/w; }
 float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.2); c=c*vec3(1.02,1.,.985); c*=1.-k*.26; c+=(r(u)-.5)*.018; c=mix(c,vec3(1.,.96,.86),flash); gl_FragColor=vec4(c*(1.-dark),1.); }`,
 };
@@ -90,7 +94,7 @@ export class Stage {
   private readonly traffic = new Traffic();
   private readonly crowd = new Crowd();
   private readonly market = new MarketWeather();
-  private readonly composer: EffectComposer; private readonly pass: RenderPass; private readonly airPass: AirPass; private readonly bloom: UnrealBloomPass; private readonly grade: ShaderPass;
+  private readonly composer: EffectComposer; private readonly airPass: AirPass; private readonly bloom: UnrealBloomPass; private readonly grade: ShaderPass;
   private readonly envDay: THREE.Texture;
   private readonly shops = new Map<SiteId, { key: string; view: Stall }>();
   private readonly rivals = new Map<SiteId, Stall>();
@@ -143,9 +147,9 @@ export class Stage {
     this.weather = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.LineBasicMaterial({ color: 0xb8c8d8, transparent: true, opacity: 0 })); this.snow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(fl, 3)), new THREE.PointsMaterial({ map: this.steamMap, color: 0xffffff, size: 0.42, transparent: true, opacity: 0, depthWrite: false })); this.weather.frustumCulled = this.snow.frustumCulled = false; w.add(this.weather, this.snow);
 
     const size = r.getDrawingBufferSize(new THREE.Vector2());
-    this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y) }));
-    this.pass = new RenderPass(w, this.cam); this.airPass = new AirPass(this.cam); this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.3, 0.6, 1); this.grade = new ShaderPass(GRADE);
-    for (const p of [this.pass, this.airPass, this.bloom, new OutputPass(), this.grade]) this.composer.addPass(p);
+    this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false }));
+    this.airPass = new AirPass(w, this.cam); this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.3, 0.6, 1); this.grade = new ShaderPass(GRADE);
+    for (const p of [this.airPass, this.bloom, new OutputPass(), this.grade]) this.composer.addPass(p);
     new ResizeObserver(() => this.resize()).observe(host); this.resize(); this.controls(); if (this.unaided) this.rung = SIMPLE; this.tune();
     let last = 0; /* The browser's own frame clock from the first frame on, so time never runs backwards. Fast monitors get at most 75 pictures a second, and saving battery halves that. */ this.loop = (now) => { if (now - last < (settings.saver ? 30 : 13)) return; const dt = Math.min(0.25, (now - last) / 1000); last = now; this.tick(dt); };
   }
@@ -157,27 +161,27 @@ export class Stage {
   /** Pictures a second, over the last second and a half. */
   speed = 60;
   private readonly loop: (now: number) => void;
-  /** Stops drawing while nobody is looking. */
-  rest(on: boolean): void { this.renderer.setAnimationLoop(on ? null : this.loop); }
+  /** Stops drawing while nobody is looking. The first moments after that are always rough, so they don't count. */
+  rest(on: boolean): void { this.look(3); this.renderer.setAnimationLoop(on ? null : this.loop); }
   private rung = 0;
   private get level(): number { return Math.max(this.rung, settings.saver ? SIMPLE : 0); }
-  /** Draws at the current level of detail. The phone on a computer is shown smaller than it really is, so it needs less. */
+  /** Draws at the current level of detail. A computer's screen has far fewer dots than a phone's, so the phone on it needs less, and is drawn a little finer than shown. */
   tune(): void {
-    const d = DETAIL[this.level]!, ratio = Math.min(devicePixelRatio, framed ? 1.25 : 1.75) * d.size;
-    this.airPass.enabled = d.beams; this.bloom.enabled = d.glow;
-    for (const x of [this.composer.renderTarget1, this.composer.renderTarget2]) { x.samples = d.smooth; x.dispose(); }
+    const d = DETAIL[this.level]!, ratio = framed ? Math.min(d.sharp * 0.6, devicePixelRatio * 1.5) : Math.min(d.sharp, devicePixelRatio);
+    this.airPass.detail(d.smooth, d.beams); this.bloom.enabled = d.glow;
     this.renderer.setPixelRatio(ratio); this.composer.setPixelRatio(ratio);
+    this.resize();
   }
-  /** Prepares everything the city will ever show, then starts drawing. */
+  /** Prepares everything the city will ever show, and draws it once, so nothing is left to do when the shutter goes up. */
   async ready(): Promise<void> {
     for (const x of this.pictures(this.world)) this.renderer.initTexture(x);
     await this.prepare(this.world);
-    this.rest(false);
+    this.tick(1 / 60);
   }
   private pictures(root: THREE.Object3D): Set<THREE.Texture> { const all = new Set<THREE.Texture>(); root.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) for (const x of Object.values(m)) if (x instanceof THREE.Texture) all.add(x); }); return all; }
   /** Builds the graphics programs a scene needs without holding anything up. They depend on what is being drawn into, so that has to be the real thing. */
   private async prepare(scene: THREE.Scene): Promise<void> {
-    this.renderer.setRenderTarget(this.composer.renderTarget1);
+    this.renderer.setRenderTarget(this.airPass.shot);
     const built = this.renderer.compileAsync(scene, this.cam);
     this.renderer.setRenderTarget(null);
     await built;
@@ -188,7 +192,7 @@ export class Stage {
 
   private wide(): Shot { const grown = Math.min(1, (this.built.size - 1) / 8); return { at: V(1.5 - grown * 1.5, 2, 0.5 - grown * 1.5), turn: Math.PI / 4, pitch: 0.64, dist: this.host.clientWidth < this.host.clientHeight ? (186 + grown * 26) * Math.max(1, 780 / this.host.clientHeight) : 118 + grown * 22, fov: 24, lift: 0.03 }; }
 
-  private resize(): void { const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return; this.w = w; this.h = h; this.renderer.setSize(w, h); this.composer.setSize(w, h); this.bloom.resolution.set(w / 2, h / 2); (this.grade.uniforms['px']!.value as THREE.Vector2).set(9 / w, 9 / h); this.cam.aspect = w / h; }
+  private resize(): void { const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return; this.w = w; this.h = h; this.renderer.setSize(w, h); this.composer.setSize(w, h); this.bloom.resolution.set(w / 2, h / 2); (this.grade.uniforms['px']!.value as THREE.Vector2).set(9 / w, 9 / h); const k = this.renderer.getPixelRatio(); (this.grade.uniforms['dot1']!.value as THREE.Vector2).set(1 / (w * k), 1 / (h * k)); this.cam.aspect = w / h; }
 
   // ---- what the game asks for ----
   /** Lays out the streets this save has reached, in the city it is in. Without a save, everything there is. */
@@ -404,21 +408,30 @@ export class Stage {
     const ease = 1 - Math.exp(-dt * 3.2); this.vision += (this.visionGoal - this.vision) * ease; this.gloom += (this.gloomGoal - this.gloom) * ease * 0.5; this.wet += ((this.gloomGoal === 1 ? 1 : 0) - this.wet) * ease * 0.5; this.shake *= Math.exp(-dt * 5); this.flash *= Math.exp(-dt * 6);
     const { w, h } = this, u = this.grade.uniforms; u['time']!.value = this.time % 10; u['flash']!.value = this.flash;
     let lift: number;
-    if (this.set) { u['tilt']!.value = 0; this.renderer.shadowMap.needsUpdate = true; this.set.tick(this.calm ? 0.02 : dt, this.cam, this.room); this.pass.scene = this.set.scene; this.airPass.air = this.set.air; this.renderer.toneMappingExposure = this.set.exposure; this.bloom.strength = 0.1; lift = 0; }
-    else { lift = this.shot.lift; this.pass.scene = this.world; this.airPass.air = this.outside; this.outdoors(dt); }
+    if (this.set) { u['tilt']!.value = 0; this.renderer.shadowMap.needsUpdate = true; this.set.tick(this.calm ? 0.02 : dt, this.cam, this.room); this.airPass.scene = this.set.scene; this.airPass.air = this.set.air; this.renderer.toneMappingExposure = this.set.exposure; this.bloom.strength = 0.1; lift = 0; }
+    else { lift = this.shot.lift; this.airPass.scene = this.world; this.airPass.air = this.outside; this.outdoors(dt); }
     this.cam.setViewOffset(w, h, 0, lift * h, w, h); this.cam.updateProjectionMatrix();
     this.composer.render(dt); this.keep(); this.placePins(w, h);
   }
 
-  /** Looks every second and a half. If most pictures came late, draws more simply. It never goes back up, so the look stays steady. */
-  private judged = 1.5; private began = 0; private drawn = 0; private late = 0;
+  /**
+   * Looks every second and a half. Too few pictures: draws more simply. If that didn't bring more of them, drawing wasn't what held them up
+   * (a phone saving its battery only ever shows 30 a second), so the detail comes back and that is as fast as this screen goes.
+   */
+  private judged = 1.5; private began = 0; private drawn = 0; private late = 0; private best = 60; private tried: number | null = null;
   private pace(dt: number): void {
-    this.drawn++; if (dt > (settings.saver ? 1 / 24 : 1 / 45)) this.late++;
+    const goal = settings.saver ? Math.min(this.best, 30) : this.best;
+    this.drawn++; if (dt > 1 / (goal * 0.75)) this.late++;
     if (this.time < this.judged) return;
     this.speed = Math.round(this.drawn / (this.time - this.began));
-    if (this.late > this.drawn / 2 && this.level < DETAIL.length - 1) { this.rung = this.level + 1; this.tune(); }
-    this.began = this.time; this.judged = this.time + 1.5; this.drawn = this.late = 0;
+    const { speed, tried } = this;
+    this.tried = null;
+    if (tried !== null && speed < tried * 1.12) { this.rung--; this.tune(); this.best = tried; }
+    else if (this.late > this.drawn / 2 && this.level < DETAIL.length - 1) { this.rung = this.level + 1; this.tune(); this.tried = speed; }
+    else this.best = Math.min(60, Math.max(this.best, speed));
+    this.look(1.5);
   }
+  private look(secs: number): void { this.began = this.time; this.judged = this.time + secs; this.drawn = this.late = 0; }
 
   private readonly outside: Air = { light: this.sky.sun, beam: new THREE.Color(), shade: new THREE.Color(), density: 0, height: 4.5, patch: 0.055, reach: 2.8, strength: 1 };
   private outdoors(dt: number): void {

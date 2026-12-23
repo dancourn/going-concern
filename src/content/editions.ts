@@ -4,6 +4,24 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
+    version: '0.9.0', lead: 'Cart opens with fireworks. Neighbors file complaint', pic: 'crown',
+    body: 'The whole city got **louder, sharper and better at making an entrance**. Nothing in your books has changed. Everything around them has.',
+    fresh: [
+      ['hotdog', 'A proper opening', 'The grill lights, the sign flickers on letter by letter, and a line forms outside. Tap to raise the shutter.'],
+      ['mic', 'Everybody has a voice', 'All twenty-four of them. You can now hear who it is before you look. Dale is not sorry about the pace.'],
+      ['eye', 'New glasses for the city', 'The picture is much sharper on phones, and edges are smooth, even on the brightest signs at night.'],
+      ['lock', 'Things land', 'Safes thud, receipts print, shutters rattle, papers slap the doormat. Every card has its own sound and its own weight.'],
+      ['rush', 'Six ways to change the scene', 'Doors, blinds, a shutter, a clapperboard, the old coin, and one hot dog in a hurry.'],
+      ['coins', 'Payday has a crowd', 'They cheer a good month, set off fireworks for a huge one, and are very disappointed by a loss.'],
+    ],
+    fixed: [
+      'The city could go blocky and stay that way on a perfectly good phone, usually one saving its battery. It now checks whether drawing less actually helps, and puts the detail back if not.',
+      'The music kept you waiting on the start page. It now starts the moment you touch the shutter.',
+      'The game now listens to the silent switch on an iPhone. Flip it back and the band is already playing.',
+    ],
+    ad: 'LOST: peace and quiet. Last seen before the grand opening.',
+  },
+  {
     version: '0.8.0', lead: 'City forms opinion of you', pic: 'you',
     body: 'Who you are now **matters**. The way you answer, hire, build and bet makes you a champion, a shark, a builder or a gambler, and each of them opens some doors and shuts others.',
     fresh: [

@@ -90,15 +90,20 @@ void main() {
   gl_FragColor = vec4( sum, through );
 }`;
 
-const MIX = `uniform sampler2D tDiffuse, tBounce, tFog; uniform vec2 px; uniform float strength; varying vec2 u;
+const MIX = `uniform sampler2D tDiffuse, tBounce, tFog; uniform vec2 px; uniform float strength; uniform bool beams; varying vec2 u;
 vec4 soft( sampler2D m ) { vec4 s = vec4( 0. ); for ( int x = 0; x < 3; x ++ ) for ( int y = 0; y < 3; y ++ ) s += texture2D( m, u + ( vec2( x, y ) - 1. ) * px * 1.34 ); return s / 9.; }
 void main() {
-  vec3 c = texture2D( tDiffuse, u ).rgb; vec4 b = soft( tBounce ), f = soft( tFog ); float l = dot( c, vec3( .3, .59, .11 ) );
+  vec3 c = texture2D( tDiffuse, u ).rgb; gl_FragColor = vec4( c, 1. ); if ( ! beams ) return;
+  vec4 b = soft( tBounce ), f = soft( tFog ); float l = dot( c, vec3( .3, .59, .11 ) );
   c = c * ( 1. - min( b.a * strength, .75 ) ) + b.rgb * ( c / ( l + .25 ) ) * strength * .9;
   gl_FragColor = vec4( c * f.a + f.rgb, 1. );
 }`;
 
+/** Takes the picture, edges smoothed, then adds the air to it. Everything after this only touches a flat picture. */
 export class AirPass extends Pass {
+  /** What the scene is drawn into. The only target that needs smoothing or depth. */
+  readonly shot = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
+  scene: THREE.Scene;
   private readonly half = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   private readonly foggy = this.half.clone();
   private readonly quad = new FullScreenQuad();
@@ -106,26 +111,31 @@ export class AirPass extends Pass {
   private readonly make = (fragmentShader: string, own: Record<string, unknown>): THREE.ShaderMaterial => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false, uniforms: Object.fromEntries(Object.entries(own).map(([k, value]) => [k, { value }])) });
   private readonly bounce = this.make(BOUNCE, { tDiffuse: null, tDepth: null, unproject: new THREE.Matrix4(), world: new THREE.Matrix4(), reach: 1, zoom: 1, aspect: 1 });
   private readonly fog = this.make(FOG, { tDepth: null, unproject: new THREE.Matrix4(), world: new THREE.Matrix4(), shadowMap: null, cookie: null, toLight: new THREE.Matrix4(), cone: false, eye: new THREE.Vector3(), beam: new THREE.Color(), shade: new THREE.Color(), toward: new THREE.Vector3(), density: 0, height: 1, patch_: 1, time: 0 });
-  private readonly mix = this.make(MIX, { tDiffuse: null, tBounce: this.half.texture, tFog: this.foggy.texture, px: new THREE.Vector2(), strength: 1 });
+  private readonly mix = this.make(MIX, { tDiffuse: null, tBounce: this.half.texture, tFog: this.foggy.texture, px: new THREE.Vector2(), strength: 1, beams: true });
   air: Air | null = null;
   private time = 0;
 
-  constructor(private readonly cam: THREE.PerspectiveCamera) {
-    super();
+  constructor(scene: THREE.Scene, private readonly cam: THREE.PerspectiveCamera) {
+    super(); this.scene = scene;
     this.open = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.open.needsUpdate = true;
   }
-  override setSize(w: number, h: number): void { const x = Math.ceil(w / 2), y = Math.ceil(h / 2); this.half.setSize(x, y); this.foggy.setSize(x, y); (this.mix.uniforms['px']!.value as THREE.Vector2).set(1 / x, 1 / y); }
+  /** `smooth` is how many samples every edge gets. */
+  detail(smooth: number, beams: boolean): void { this.shot.samples = smooth; this.shot.dispose(); this.mix.uniforms['beams']!.value = beams; }
+  override setSize(w: number, h: number): void { this.shot.setSize(w, h); const x = Math.ceil(w / 2), y = Math.ceil(h / 2); this.half.setSize(x, y); this.foggy.setSize(x, y); (this.mix.uniforms['px']!.value as THREE.Vector2).set(1 / x, 1 / y); }
 
-  override render(r: THREE.WebGLRenderer, write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget, dt: number): void {
+  override render(r: THREE.WebGLRenderer, write: THREE.WebGLRenderTarget, _read: THREE.WebGLRenderTarget, dt: number): void {
     const air = this.air; if (!air) throw new Error('No air to draw');
     this.time += dt;
+    const read = this.shot; r.setRenderTarget(read); r.render(this.scene, this.cam);
     const depth = read.depthTexture, { light } = air, cone = light instanceof THREE.SpotLight, put = (m: THREE.ShaderMaterial, values: Record<string, unknown>) => { for (const [k, v] of Object.entries(values)) m.uniforms[k]!.value = v; };
     const lens = { tDepth: depth, unproject: this.cam.projectionMatrixInverse, world: this.cam.matrixWorld };
     const draw = (m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) => { this.quad.material = m; r.setRenderTarget(to); this.quad.render(r); };
-    put(this.bounce, { ...lens, tDiffuse: read.texture, reach: air.reach, zoom: this.cam.projectionMatrix.elements[5]! / 2, aspect: this.cam.aspect });
-    draw(this.bounce, this.half);
-    put(this.fog, { ...lens, shadowMap: light.shadow.map!.depthTexture, toLight: light.shadow.matrix, cone, cookie: (cone && light.map) || this.open, beam: air.beam, shade: air.shade, density: air.density, height: air.height, patch_: air.patch, time: this.time, eye: this.cam.getWorldPosition(new THREE.Vector3()), toward: light.position.clone().sub(light.target.position).normalize() });
-    draw(this.fog, this.foggy);
+    if (this.mix.uniforms['beams']!.value) {
+      put(this.bounce, { ...lens, tDiffuse: read.texture, reach: air.reach, zoom: this.cam.projectionMatrix.elements[5]! / 2, aspect: this.cam.aspect });
+      draw(this.bounce, this.half);
+      put(this.fog, { ...lens, shadowMap: light.shadow.map!.depthTexture, toLight: light.shadow.matrix, cone, cookie: (cone && light.map) || this.open, beam: air.beam, shade: air.shade, density: air.density, height: air.height, patch_: air.patch, time: this.time, eye: this.cam.getWorldPosition(new THREE.Vector3()), toward: light.position.clone().sub(light.target.position).normalize() });
+      draw(this.fog, this.foggy);
+    }
     put(this.mix, { tDiffuse: read.texture, strength: air.strength });
     draw(this.mix, this.renderToScreen ? null : write);
   }
