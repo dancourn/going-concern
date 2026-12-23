@@ -217,7 +217,7 @@ const DUSK = line([[0, 14.4], [2.2, 16.4], [3.6, 17.9], [4.8, 19.1], [5.8, 19.8]
 const AT_SEA: [number, number, number, number] = [2.2, 0.085, 34, 48];
 type Sight = 'whale' | 'fish' | 'duck';
 const SIGHTS: Sight[] = ['whale', 'fish', 'duck'];
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), PUFFS = 44, GULLS = 6;
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), LEAP = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), PUFFS = 44, GULLS = 6;
 
 /** The whole crossing, from one street to the other, without a cut. */
 export class Voyage {
@@ -333,11 +333,13 @@ export class Voyage {
     const day = 1 - dark;
     for (let i = 0; i < GULLS; i++) { const w = time * 0.5 + i * 1.05, y = 7 + (i % 3) * 1.6 + Math.sin(w * 2) * 0.7, flap = Math.sin(time * 7 + i * 1.9) * 0.5 * (0.35 + 0.65 * smooth(-0.3, 0.6, Math.sin(w * 1.3))), up = Math.max(0.001, day * push); P.set(Math.sin(w) * 5 + (i % 2 ? 3 : -3), y + (1 - up) * 14, -5 - (i % 4) * 2.4 + Math.cos(w * 0.7) * 2); S.setScalar(up); this.gulls.setMatrixAt(i, M.compose(P, Q.setFromEuler(E.set(0, Math.cos(w) * 0.3, 0)), S)); for (let s = 0; s < 2; s++) this.wings.setMatrixAt(i * 2 + s, M.compose(P, Q.setFromEuler(E.set(0, s ? Math.PI : 0, s ? -flap : flap)), S)); }
     this.gulls.instanceMatrix.needsUpdate = this.wings.instanceMatrix.needsUpdate = true;
+    // It happens on the far side, left of the ship and under the moon. `across` runs over the screen, and `deep` runs away from the camera.
     for (let i = 0; i < this.sight.count; i++) {
-      if (this.kind === 'whale') { const k = Math.min(1, Math.max(0, (clock + 1.1) / 2.4)); P.set(17, -5 + Math.sin(k * Math.PI) * 8, 6 + k * 11); E.set(1.0 * (k - 0.5) * 2 - 0.1, 0, 0.15); S.setScalar(k > 0 && k < 1 ? 1 : 0.001); }
-      if (this.kind === 'fish') { const k = (clock + 1.3) * 0.9 - i * 0.13, j = k - Math.floor(k); P.set(12 + (i % 3) * 2.2, Math.sin(j * Math.PI) * 3.4 - 0.4, 2 + j * 9 + i * 0.6); E.set((j - 0.5) * 1.7, 0, 0); S.setScalar(k > 0 && k < 3 ? 1.1 : 0.001); }
-      if (this.kind === 'duck') { P.set(15, Math.sin(time * 1.6) * 0.2 - 0.1, 14 - (clock + 1.2) * 5.5); E.set(Math.sin(time * 1.2) * 0.07, 2.4, Math.sin(time * 1.7) * 0.1); S.setScalar(rough > 0.9 && clock > -1.4 && clock < 3 ? 1 : 0.001); }
-      this.sight.setMatrixAt(i, M.compose(P, Q.setFromEuler(E), S));
+      let across = -9, deep = 22, y = 0, dive = 0, face = -0.85, roll = 0, big = 0.001;
+      if (this.kind === 'whale') { const k = (clock + 1.1) / 2.4; across = -15 + k * 10; deep = 44; y = -5 + Math.sin(k * Math.PI) * 9.5; dive = (k - 0.5) * 2; if (k > 0 && k < 1) big = 1.25; }
+      if (this.kind === 'fish') { const k = (clock + 1.3) * 0.9 - i * 0.13, j = k - Math.floor(k); across = -11 + j * 8; deep = 26 + (i % 3) * 3; y = Math.sin(j * Math.PI) * 8 - 0.6; dive = (j - 0.5) * 1.7; if (k > 0 && k < 3) big = 1.7; }
+      if (this.kind === 'duck') { across = -8.6 - clock * 0.6; deep = 27; y = Math.sin(time * 1.6) * 0.3 - 0.2; dive = Math.sin(time * 1.2) * 0.07; face = -2.4; roll = Math.sin(time * 1.7) * 0.1; if (clock > -1.6 && clock < 1.6) big = Math.max(0.001, 1.9 - 1.9 * smooth(1.1, 1.6, Math.abs(clock))); }
+      this.sight.setMatrixAt(i, M.compose(P.set(0.66 * deep - 0.75 * across, y, 0.75 * deep + 0.66 * across), Q.setFromEuler(LEAP.set(dive, face, roll)), S.setScalar(big)));
     }
     this.sight.instanceMatrix.needsUpdate = true;
     const night = Math.min(smooth(20.4, 21.4, h) + (h < 12 ? 1 : 0), h < 12 ? 1 - smooth(3.6, 5.2, h) : 1); this.stuff.sky.opacity = night; this.moon.visible = night > 0; this.moon.position.set(a.x - Math.sin(0.86) * 520, 108, a.z + Math.cos(0.86) * 520); this.moon.rotation.y = Math.PI - 0.86;
