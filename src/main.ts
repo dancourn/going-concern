@@ -150,7 +150,7 @@ class Game {
     sound.start();
     if (this.playing) return this.city.hurry();
     const b = target.closest<HTMLElement>('[data-do]');
-    if (!b || (b as HTMLButtonElement).disabled || curtain.busy || this.growing || this.turning || !this.guide.allows(b)) return;
+    if (!b || (b as HTMLButtonElement).disabled || curtain.busy || this.growing || this.turning || b.closest('[data-leaving]') || !this.guide.allows(b)) return;
     this.pressed = b.dataset.do!;
     buzz(8);
     const [verb, ...args] = this.pressed.split(':');

@@ -3,6 +3,7 @@ import type { CityId, State } from '../src/sim/types';
 import { choose, collectFirsts, endMonth, newGame, nextMonth } from '../src/sim/game';
 import { CALLS, EVENTS, isCall } from '../src/content/visitors';
 import { COSTA_ADS, COSTA_DECOYS, COSTA_LEADS, COSTA_PICTURED, COSTA_SHOCKS } from '../src/content/costa/news';
+import { LEADS, PICTURED } from '../src/content/news';
 import { CAST } from '../src/content/cast';
 import { FIRSTS } from '../src/content/firsts';
 import { LEVELS } from '../src/content/levels';
@@ -49,6 +50,7 @@ describe('the people of two cities', () => {
 describe('the news from the coast', () => {
   it('has something to say all year', () => {
     expect(COSTA_SHOCKS.length).toBeGreaterThanOrEqual(10); expect(COSTA_DECOYS.length).toBeGreaterThanOrEqual(20); expect(COSTA_LEADS.length).toBeGreaterThanOrEqual(10); expect(COSTA_ADS.length).toBeGreaterThanOrEqual(8);
+    for (const [lead, body] of Object.values(LEADS).flat()) expect(PICTURED.some(([match]) => match.test(lead) || match.test(body)), lead).toBe(true);
     for (const x of COSTA_SHOCKS) expect(x.clues.length, x.id).toBeGreaterThan(1); for (const [, who] of COSTA_PICTURED) expect(CAST[who as keyof typeof CAST]).toBeDefined();
   });
   it('has a ticker line for everything you do there', () => { const s = settled('costa', 1, 5, 1000); for (const key of ['sailed', 'shut-for-winter', 'read-it-all', 'like-morty', 'sterling-left', 'pier-fund']) for (const line of WIRE[key]!) expect(line(key === 'sailed' ? 'COSTA PLENTY' : 'sands', s)).toMatch(/^[^a-z]+$/); });

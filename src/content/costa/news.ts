@@ -49,4 +49,4 @@ export const COSTA_ADS = [
   'SKIP\'S SURF SCHOOL. Lessons whenever Skip is there.', 'BERNARD, 12:10. You know what I want. (Personal.)',
 ];
 
-export const COSTA_PICTURED: [RegExp, string][] = [[/Seafront|Sterling/, 'sterling'], [/Town votes/, 'gil'], [/Lifeguard|Metal/, 'dev'], [/pier|Shop shuts/, 'sterling'], [/Captain|Ferry captain/, 'nell'], [/Hotel guest/, 'delphine']];
+export const COSTA_PICTURED: [RegExp, string][] = [[/Seafront|Sterling/, 'sterling'], [/Town votes/, 'gil'], [/Lifeguard|Metal/, 'dev'], [/pier|Shop shuts/, 'sterling'], [/Captain|Ferry captain/, 'nell'], [/Hotel guest/, 'delphine'], [/Ice cream|towels/, 'coco'], [/Ferris/, 'edna']];

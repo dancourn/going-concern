@@ -337,7 +337,7 @@ export class Stage {
   /** The night Shop Six opens: the pier wakes up, one light after another, and the camera stays to watch. */
   async premiere(): Promise<void> {
     this.clearPins(); const narrow = this.host.clientWidth < this.host.clientHeight, turn = Math.PI / 4 + 0.22, from = this.hour, dusk = this.calm ? 0.4 : 2.2;
-    void this.move({ at: V(28, 7, 21), turn, pitch: 0.3, dist: narrow ? 124 : 84, fov: 30, lift: 0.02 }, dusk);
+    void this.move({ at: V(24.5, 14, 26), turn, pitch: 0.3, dist: narrow ? 142 : 90, fov: 30, lift: 0.02 }, dusk);
     await this.tween(dusk, (k) => { this.hour = from + (NIGHT - 0.5 - from) * k * k * (3 - 2 * k); });
     await this.tween(this.calm ? 4 : 11.5, (k) => { this.shot.turn = turn - k * 0.16; });
     this.sunrise(); await this.move(this.wide(), 1.2);
