@@ -5,6 +5,7 @@ import { FIRSTS } from '../content/firsts';
 import { LAST_LEVEL, goalOf, isOpen, nextUnlock, openedAt } from '../content/levels';
 import { settings } from '../settings';
 import { BRIEF, HELP, type Menu, type Tip } from '../content/guide';
+import { EDITIONS, type Edition } from '../content/editions';
 import { PICTURED } from '../content/news';
 import { MANAGERS, SITES, SUPPLIERS } from '../content/sites';
 import type { Entry, FlowId, ManagerId, SiteId, State, SupplierId, Trait } from '../sim/types';
@@ -29,7 +30,7 @@ import { yearAhead } from './year';
 import { canMeet } from '../sim/scenes/contract';
 import { bound } from '../sim/lease';
 
-export const VERSION = '0.6.0';
+export const VERSION = EDITIONS[0].version;
 
 /** What the player is weighing up and hasn't done yet. `pick` is a choice that will cost a move once it's locked in; `flow` is the payment they asked about on the money map. */
 export interface Draft { borrow: number; helping: boolean; hint: boolean; pick: string | null; flow: FlowId | null }
@@ -165,7 +166,7 @@ ${part('Him', `<div class="stats">${stat('Price', `$${r.price.toFixed(2)}`)}${st
 export function paperSheet(s: State, d: Draft): string {
   const p = s.paper, picture = PICTURED.find(([match]) => match.test(p.lead) || match.test(p.leadBody));
   if (!picture) throw new Error(`No picture for "${p.lead}"`);
-  return object(`news v${s.month % 2}`, `<div class="mast"><div class="lid"><h2>${CITIES[s.city].paper}</h2>${tools()}</div><p><span>${fullMonth(s.month)}, year ${yearOf(s.month)}</span><span>Some of it is true</span></p></div>`, `${help('paper', d)}<h3 class="lead">${p.lead}</h3><div class="front"><div class="photo">${pic(picture[1])}</div><p>${rich(p.leadBody)}</p></div>
+  return object(`news v${s.month % 2}`, `<div class="mast"><div class="lid"><h2>${CITIES[s.city].paper}</h2>${tools()}</div><p><span>${fullMonth(s.month)}, year ${yearOf(s.month)}</span><span>Some of it is true</span></p></div>`, `${help('paper', d)}<h3 class="lead">${p.lead}</h3><div class="front"><div class="photo">${pic(picture[1])}</div><p><span>${rich(p.leadBody)}</span></p></div>
 <div class="inside"><h4>Also today</h4>${p.headlines.map((h, i) => `<div class="item"><p><strong>${h.text}</strong><small>By ${h.byline}</small></p>${h.checked ? `<b class="verdict ${h.shock !== null}">${h.shock ? 'Solid' : 'Hogwash'}</b>` : `<button class="check" data-do="investigate:${i}" ${s.moves < 1 ? 'disabled' : ''}>Check it<small>1 move</small></button>`}</div>`).join('')}</div>
 <p class="ad">${p.ad}</p>`, '', 'toss');
 }
@@ -310,11 +311,20 @@ export const slowNote = (): string => `<div class="toast col" data-leave="up">${
 
 export function settingsPanel(playing: boolean, how: Running): string {
   return panel('settings', 'Settings', `<section>${slide('music', 'Music')}${slide('effects', 'Sound effects')}</section><section>${'vibrate' in navigator && !framed ? flip('buzz', 'Vibration', 'A small tap when something lands') : ''}${flip('calm', 'Less motion', 'Shorter, gentler animations')}${flip('saver', 'Simple graphics', 'Smoother, and easier on the battery')}</section>
-<section><div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="credits">Credits</button></div>${playing ? `<div class="two"><button class="go alt" data-do="replay">Replay the tour</button><button class="go alt" data-do="totitle">Quit to title</button></div>` : ''}</section>${how.unaided ? `<p class="shock">${rich(HELPLESS)}</p>` : ''}<p class="note">Your game saves by itself, on this device. ${how.speed} pictures a second, drawn by ${how.unaided ? 'the processor' : how.card}.</p>`);
+<section><div class="two"><button class="go alt" data-do="extra">What’s new</button><button class="go alt" data-do="info">${ICON.info}How to play</button></div>${playing ? `<div class="two"><button class="go alt" data-do="replay">Replay the tour</button><button class="go alt" data-do="totitle">Quit to title</button></div>` : ''}<button class="go alt" data-do="credits">Credits</button></section>${how.unaided ? `<p class="shock">${rich(HELPLESS)}</p>` : ''}<p class="note">Your game saves by itself, on this device. ${how.speed} pictures a second, drawn by ${how.unaided ? 'the processor' : how.card}.</p>`);
 }
 
 export function infoPanel(): string {
   return panel('info', 'How to play', `<ul class="brief">${BRIEF.map(([id, line]) => `<li>${pic(id)}<span>${rich(line)}</span></li>`).join('')}</ul>${part('Good to know', `<div class="notes"><details><summary>What are moves?</summary><p>From level 2, you get three moves a month. Hiring, buying and switching suppliers each use one. Tap a choice to weigh it up, and <b>lock it in</b> when you mean it. Looking is free, and so is changing a price.</p></details><details><summary>What if I run out of cash?</summary><p>A tow truck sets off. You get five tries to raise the money before it reaches the cart. If it does, you keep the corner, lose everything else, and start climbing again.</p></details><details><summary>Why did I make a profit but lose cash?</summary><p>Paying back a loan or buying equipment uses cash, but neither is a loss. The bottom of the receipt shows the difference.</p></details><details><summary>Who runs my shops while I’m away?</summary><p>From level 19 you can sail to a second city. The manager you leave in charge keeps a slice of the profit and sends you the rest every month. If something goes wrong, they call.</p></details><details><summary>Does it ever end?</summary><p>No. After the last unlock, each goal is worth twice the one before.</p></details></div>`)}<p class="note">Stuck in a menu? Tap the <b>?</b> in its corner.</p>`, 'shut');
+}
+
+/** What changed, as a special edition of the paper. */
+export function extraPanel(): string {
+  const [now, ...before] = EDITIONS;
+  const corrections = (x: Edition): string => `<ul class="fixes">${x.fixed.map((line) => `<li>${line}</li>`).join('')}</ul>`;
+  return `<div class="scrim" data-leave="fade" data-do="shut"></div><div class="object panel news extra col" data-key="extra" data-leave="toss"><div class="mast"><div class="lid"><h2>Special edition</h2><button class="round x" data-do="shut" aria-label="Close">${ICON.close}</button></div><p><span>Version ${now.version}</span><span>All of it is true</span></p></div><div class="sheet"><h3 class="lead">${now.lead}</h3><div class="front"><div class="photo">${pic(now.pic)}</div><p><span>${rich(now.body)}</span></p></div>
+<div class="inside"><h4>New today</h4><ul class="brief">${now.fresh.map(([art, title, text]) => `<li>${pic(art)}<span><strong>${title}</strong>${text}</span></li>`).join('')}</ul></div><div class="inside"><h4>Corrections</h4>${corrections(now)}</div><p class="ad">${now.ad}</p>
+<div class="inside"><h4>Back issues</h4>${before.map((x) => `<details><summary>${x.lead}<span>${x.version}</span></summary><p>${rich(x.body)}</p>${corrections(x)}</details>`).join('')}</div></div></div>`;
 }
 
 export function creditsPanel(): string {

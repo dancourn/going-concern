@@ -40,7 +40,9 @@ import { payday, type Payday } from './sim/payday';
 const SAVE = 'going-concern-save-3';
 type Sheet = { kind: 'site'; site: SiteId } | { kind: 'paper' | 'money' | 'office' | 'rival' | 'ship' };
 type Card = { kind: 'outcome'; who: CharacterId; text: string; chips: string[] } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
-type Panel = 'settings' | 'info' | 'credits' | 'confirm';
+type Panel = 'settings' | 'info' | 'credits' | 'confirm' | 'extra';
+/** The last version whose special edition was delivered. */
+const EDITION = 'going-concern-edition';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const ui = $('ui'), overlay = $('overlay'), panels = $('panel');
@@ -191,6 +193,13 @@ class Game {
     if (sheet.kind === 'money') { this.draft.borrow = Math.max(500, Math.floor(act.bankOffer(this.s).limit / 1000) * 500); void wait(1000).then(() => { const hole = overlay.querySelector('.hole'); if (hole) pops.from(hole, 'coins'); }); }
     this.draw();
   }
+  /** Drops the special edition on the doormat, once per version, for people who have played before. */
+  deliver(): void {
+    const read = localStorage.getItem(EDITION);
+    localStorage.setItem(EDITION, view.VERSION);
+    if (this.saved && read !== view.VERSION && this.atTitle && this.panel === null) this.show('extra');
+  }
+
   private show(panel: Panel | null): void { this.panel = panel; sound.play('tap'); this.draw(); }
 
   private handle(verb: string, args: string[]): void {
@@ -201,7 +210,7 @@ class Game {
       case 'new': return this.saved ? this.show('confirm') : this.begin(this.fresh());
       case 'reallynew': return this.begin(this.fresh());
       case 'resume': { const back = collectOffline(s, Date.now()); if (back >= 20) this.cards.push({ kind: 'away', amount: back }); return this.begin(s); }
-      case 'settings': case 'info': case 'credits': return this.show(verb);
+      case 'settings': case 'info': case 'credits': case 'extra': return this.show(verb);
       case 'shut': return this.show(null);
       case 'toggle': return this.toggle(arg as 'calm' | 'saver' | 'buzz');
       case 'totitle': this.save(); this.panel = null; void curtain.over(() => { this.saved = this.s; this.toTitle(); }); return;
@@ -579,12 +588,13 @@ class Game {
       case 'settings': return view.settingsPanel(!this.atTitle, this.city);
       case 'info': return view.infoPanel();
       case 'credits': return view.creditsPanel();
+      case 'extra': return view.extraPanel();
       case 'confirm': return view.confirmPanel();
     }
   }
 
   /** Name tags stay above the bottom panel, also while a tip is still sliding away. */
-  private readonly deckSize = new ResizeObserver(([x]) => { this.city.floor = boxOf(x!.target).top; });
+  private readonly deckSize = new ResizeObserver(([x]) => { this.city.floor = (x!.target as HTMLElement).offsetTop; });
   private draw(): void {
     const s = this.s, over = this.overlayHtml(), tip = this.playing || this.growing || this.city.visionOn ? null : this.guide.tip(s);
     document.body.classList.toggle('playing', this.playing || this.growing);
@@ -666,4 +676,5 @@ document.body.classList.add('started');
 if (phone && !phone.open) game.away(); // they went back to the home screen while it was loading
 await wait(settings.calm ? 50 : 1700);
 $('boot').remove();
+game.deliver();
 if (import.meta.env.DEV) Object.assign(window, { game, city });

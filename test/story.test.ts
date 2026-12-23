@@ -4,6 +4,8 @@ import { choose, collectFirsts, endMonth, newGame, nextMonth } from '../src/sim/
 import { CALLS, EVENTS, isCall } from '../src/content/visitors';
 import { COSTA_ADS, COSTA_DECOYS, COSTA_LEADS, COSTA_PICTURED, COSTA_SHOCKS } from '../src/content/costa/news';
 import { LEADS, PICTURED } from '../src/content/news';
+import { version } from '../package.json';
+import { EDITIONS } from '../src/content/editions';
 import { CAST } from '../src/content/cast';
 import { FIRSTS } from '../src/content/firsts';
 import { LEVELS } from '../src/content/levels';
@@ -45,6 +47,10 @@ describe('the people of two cities', () => {
       expect(EVENTS[city].map((e) => e.id).filter((id) => !met.has(id))).toEqual([]); expect(CALLS.lowside.map((e) => e.id).filter((id) => !met.has(id))).toEqual([]); expect([...met].some(isCall)).toBe(true);
     }
   });
+});
+
+describe('the special edition', () => {
+  it('is printed for the version that is being released', () => { expect(EDITIONS[0].version).toBe(version); expect(EDITIONS[0].fresh.length + EDITIONS[0].fixed.length).toBeGreaterThan(0); expect(JSON.stringify(EDITIONS)).not.toMatch(/\u2014/); });
 });
 
 describe('the news from the coast', () => {

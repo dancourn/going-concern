@@ -235,3 +235,8 @@
 
 /* Less motion: morph.ts fades everything in instead, and a stamp stays just long enough to be read. */
 .calm .sealed { animation: held 1.2s !important; } @keyframes held { from, to { opacity: 0; transform: translate(-50%, -50%) rotate(-10deg); } 15%, 80% { opacity: 1; transform: translate(-50%, -50%) rotate(-10deg); } }
+
+/* The special edition arrives rolled up, spinning over the fence, lands with a slap and unrolls. */
+.object.panel.extra { animation: delivered .86s backwards; transform-origin: 50% 60%; }
+@keyframes delivered { from { transform: translate(-90%, -70%) rotate(-560deg) scale(.5, .09); animation-timing-function: cubic-bezier(.3, .4, .7, 1); } 48% { transform: translate(0, 6%) rotate(-7deg) scale(.86, .09); animation-timing-function: ease-out; } 56% { transform: translate(0, 0) rotate(-4deg) scale(.9, .11); animation-timing-function: cubic-bezier(.3, 1.5, .5, 1); } 84% { transform: rotate(.6deg) scale(1.01, 1.03); } to { transform: none; } }
+.calm .object.panel.extra { animation: fade .2s backwards; }
