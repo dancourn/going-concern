@@ -32,6 +32,8 @@ const rep = (s: State, n: number): void => { for (const x of s.shops) x.reputati
 const buzz = (s: State, n: number): void => { for (const x of s.shops) x.buzz = Math.min(2.2, x.buzz + n); };
 const rivalOpen = (s: State): boolean => s.rival.reach.corner > 0;
 const staffed = (s: State): boolean => s.shops.some((x) => x.staff > 0);
+/** The shops you run yourself. Managers decide on prices and crew at the others. */
+const yours = (s: State) => s.shops.filter((x) => !x.manager);
 
 export const EVENTS: GameEvent[] = [
   {
@@ -56,7 +58,7 @@ export const EVENTS: GameEvent[] = [
     text: '"A big outfit offered me good money for the company. But you paid me when nobody else would. So you hear it *first*: $3,500 and the whole operation is yours."',
     choices: [
       { label: 'Buy the company', hint: '$3,500. Your ingredients cost 20% less, forever', cost: 3500, run: (s) => { lean(s, 'builder', 2); buyHolding(s, 'sal-co', 'Moretti Sausage Co.', 3500, 'Buying your own supplier is called vertical integration. His profit margin is now yours.'); s.ingredientDeal *= 0.8; remember(s, 'own-sal'); return 'You own a sausage company. Sal hands over the keys, the recipe book and a deeply personal photo of a pig.'; } },
-      { label: 'Wish him well', hint: 'Keep your cash', run: (s) => { s.rival.price = Math.max(3.25, s.rival.price - 0.4); return 'He sells to the other bidder. It was Chip Worthington. FRÄNK\'s prices drop within the week.'; } },
+      { label: 'Wish him well', hint: 'Keep your cash', run: (s) => { s.rival.price = Math.max(3.25, s.rival.price - 0.4); return 'He sells to the other bidder. A young man, very nice teeth, paid in cash. He asked a lot of questions about *your* cart.'; } },
     ],
   },
   {
@@ -230,18 +232,18 @@ export const EVENTS: GameEvent[] = [
     ],
   },
   {
-    id: 'delphine-notes', who: 'delphine', title: 'Delphine has notes', followUp: true, when: (s) => hasPartner(s, 'delphine') && after('partner-delphine', 4)(s),
-    text: '"I own part of this, so I walked past it. Your prices are *shy*. Fifty cents more, everywhere, today. I\'m not asking as a customer."',
+    id: 'delphine-notes', who: 'delphine', title: 'Delphine has notes', followUp: true, when: (s) => hasPartner(s, 'delphine') && after('partner-delphine', 4)(s) && yours(s).length > 0,
+    text: '"I own part of this, so I walked past it. Your prices are *shy*. Fifty cents more, today. I\'m not asking as a customer."',
     choices: [
-      { label: 'Raise every price by $0.50', hint: 'More on each sale, fewer sales', run: (s) => { for (const x of s.shops) x.price += 0.5; lean(s, 'shark'); return 'She watches you change the board. "There," she says, to the board.'; } },
+      { label: 'Raise your prices by $0.50', hint: 'More on each sale, fewer sales', run: (s) => { for (const x of yours(s)) x.price += 0.5; lean(s, 'shark'); return 'She watches you change the board. "There," she says, to the board.'; } },
       { label: '"I run the company"', hint: 'She will remember that', run: (s) => { lean(s, 'builder'); return '"You run *most* of it," says Delphine, and orders nothing.'; } },
     ],
   },
   {
-    id: 'lorraine-nephew', who: 'lorraine', title: 'About my nephew', followUp: true, when: (s) => hasPartner(s, 'lorraine') && after('partner-lorraine', 4)(s),
-    text: '"Partners help each other, sweetheart. My nephew needs a job. He\'s got a *lovely* phone manner. He does not have a phone."',
+    id: 'lorraine-nephew', who: 'lorraine', title: 'About my other nephew', followUp: true, when: (s) => hasPartner(s, 'lorraine') && after('partner-lorraine', 4)(s) && yours(s).length > 0,
+    text: '"Partners help each other, sweetheart. My *other* nephew needs a job. He\'s got a *lovely* phone manner. He does not have a phone."',
     choices: [
-      { label: 'Find him something', hint: 'One more on the crew, for a one-off $400', cost: 400, run: (s) => { spend(s, "Training Lorraine's nephew", 400, 'A favour with a price tag. An owner can ask for things a lender never could.'); s.shops[0]!.staff += 1; lean(s, 'champion'); return 'He turns up on time, which surprises everyone, mostly him.'; } },
+      { label: 'Find him something', hint: 'One more on the crew, for a one-off $400', cost: 400, run: (s) => { spend(s, "Training Lorraine's nephew", 400, 'A favour with a price tag. An owner can ask for things a lender never could.'); yours(s)[0]!.staff += 1; lean(s, 'champion'); return 'He turns up on time, which surprises everyone, mostly him.'; } },
       { label: 'Say the cart is full', hint: 'The cart is not full', run: (s) => { rep(s, -3); return '"Full," says Lorraine, looking at all the space. By Friday the whole street has heard.'; } },
     ],
   },
@@ -265,7 +267,7 @@ export const EVENTS: GameEvent[] = [
     id: 'raccoons', who: 'gil', title: 'Raccoons', followUp: true, when: (s) => (after('insured', 5)(s) || after('uninsured', 5)(s)) && s.month >= 8,
     text: 'They came at night. They were *organized*. The bun drawer is empty, the wiring is a nest, and one of them is wearing *your apron*.',
     choices: [
-      { label: 'Assess the damage', hint: 'Deep breath', run: (s) => { remember(s, 'raccoons'); if (s.insured) return 'Damage: $1,900. Your share: nothing. Gil is there in an hour with a cheque and a net. The net was his own idea.'; const loss = Math.min(1900, Math.max(400, Math.round(s.cash * 0.6))); spend(s, 'Raccoon damage', loss, 'This is what the $110 was for. Insurance looks like a waste in every month except one.'); return `$${loss.toLocaleString()} in repairs. The one in the apron looks you in the eye as you pay.`; } },
+      { label: 'Assess the damage', hint: 'Deep breath', run: (s) => { remember(s, 'raccoons'); if (s.insured) return 'Damage: $1,900. Your share: nothing. Gil is there in an hour with a cheque and a net. The net was his own idea.'; const loss = surpriseBill(s, 'Raccoon damage', Math.min(1900, Math.max(400, Math.round(s.cash * 0.6))), 'This is what the $110 was for. Insurance looks like a waste in every month except one.'); return `$${loss.toLocaleString()} in repairs. The one in the apron looks you in the eye as you pay.`; } },
     ],
   },
   {

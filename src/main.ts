@@ -507,7 +507,7 @@ class Game {
     if (s.phase === 'report') return view.reportSheet(s, this.draft);
     if (s.phase === 'event') return view.eventCard(s);
     switch (s.scene?.kind) {
-      case 'tax': return scene.taxView(s.scene);
+      case 'tax': return scene.taxView(s, s.scene);
       case 'poker': return scene.pokerView(s, s.scene);
       case 'pitch': return scene.pitchView(s, s.scene);
       case 'repo': return scene.repoView(s, s.scene);
