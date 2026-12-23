@@ -1,5 +1,6 @@
 import type { CharacterId } from '../content/cast';
 
+export type CityId = 'lowside' | 'costa';
 export type Trait = 'shark' | 'builder' | 'gambler' | 'champion';
 export type SupplierId = 'mystery' | 'standard' | 'butcher';
 export type CityId = 'lowside' | 'costa';
