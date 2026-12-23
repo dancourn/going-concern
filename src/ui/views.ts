@@ -30,17 +30,20 @@ import { yearAhead } from './year';
 import { canMeet } from '../sim/scenes/contract';
 import { bound } from '../sim/lease';
 import { canRush } from '../sim/scenes/rush';
-import { costOf } from '../content/events';
 import { movesOf } from '../sim/actions';
 import { modsOf } from '../sim/mods';
 import { ideasPart, menuPart, spellStrip } from './empire';
 import { best } from './rush';
+import { canSay, costOf, isFork, type Choice as Answer, type GameEvent } from '../content/events';
+import { BONDS } from '../content/bonds';
+import { OPPOSITE, RANKS, STANDING } from '../content/standing';
+import { rankOf, shutOut } from '../sim/standing';
 import type { Change } from '../sim/changes';
 
 export const VERSION = EDITIONS[0].version;
 
 /** What the player is weighing up and hasn't done yet. `pick` is a choice that will cost a move once it's locked in; `flow` is the payment they asked about on the money map. */
-export interface Draft { borrow: number; helping: boolean; hint: boolean; pick: string | null; flow: FlowId | null }
+export interface Draft { /** The road you are looking down, at a fork. */ side: number | null; borrow: number; helping: boolean; hint: boolean; pick: string | null; flow: FlowId | null }
 export const face = (id: CharacterId): string => pic(id, 'face');
 export const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
 const head = (title: string, sub: string): string => `<header><h2>${title}</h2><p>${rich(sub)}</p></header>`;
@@ -224,10 +227,12 @@ export const TRAITS: Record<Trait, { name: string; note: string; color: string }
   gambler: { name: 'Gambler', note: "You'd rather find out.", color: '#a86400' },
   champion: { name: "People's Champion", note: 'You remember who was there.', color: '#2a66d0' },
 };
+/** How people say it: "only for a shark". */
+const KNOWN: Record<Trait, string> = { champion: 'a friend of the people', builder: 'a builder', gambler: 'a gambler', shark: 'a shark' };
 const ORDER: Trait[] = ['champion', 'builder', 'gambler', 'shark'];
 
 export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
-  const top = Math.max(4, ...ORDER.map((t) => s.traits[t])), ranked = [...ORDER].sort((a, b) => s.traits[b] - s.traits[a]), [one, two] = ranked as [Trait, Trait];
+  const ranked = [...ORDER].sort((a, b) => s.traits[b] - s.traits[a]), [one, two] = ranked as [Trait, Trait];
   const title = s.traits[one] === 0 ? 'Nobody in particular' : s.traits[two] > 0 && s.traits[two] >= s.traits[one] * 0.6 ? `${TRAITS[one].name} and ${TRAITS[two].name}` : TRAITS[one].name;
   const have = FIRSTS.filter((f) => s.firsts[f.id] !== undefined);
   const wear = OUTFITS.findIndex((o) => o.id === s.outfit), better = OUTFITS[wear + 1];
@@ -236,7 +241,8 @@ ${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'pla
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
 ${ideasPart(s)}${s.spells.length ? part('Going on right now', spellStrip(s, null)) : ''}${part('Wall of Firsts', `<div class="shelf">${FIRSTS.map((f) => (s.firsts[f.id] !== undefined ? `<button class="medal" data-do="first:${f.id}" aria-label="${f.title}">${glyph(f.glyph)}</button>` : '<div class="medal none">?</div>')).join('')}</div>`, `${have.length} of ${FIRSTS.length}`)}
 ${part("Morty's letters", `<p class="note">Your uncle owned five shops in Lowside and lost four. Marge gives you his next letter as the company grows. You have <b>${shopsIn(s, 'lowside').length} of the 5</b>.</p><div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(c.letter)}</p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} so far`)}
-${part('What the city says you are', `<div><p class="title-is">${title}</p><p class="note">${s.traits[one] === 0 ? 'Give it time.' : TRAITS[one].note}</p></div><div class="bars">${ORDER.map((t) => `<div><span>${TRAITS[t].name}</span><i><b style="width:${(s.traits[t] / top) * 100}%;background:${TRAITS[t].color}"></b></i><em>${s.traits[t]}</em></div>`).join('')}</div>`)}
+${part('What the city says you are', `<div><p class="title-is">${title}</p><p class="note">${s.traits[one] === 0 ? 'Give it time. Every answer you give and every deal you make counts.' : TRAITS[one].note}</p></div>${standing(s)}`)}
+${decided(s)}
 ${part("Marge's notebook", notebook.length ? `<div class="notes">${notebook.map((t) => `<details><summary>${t.title}</summary><p>${rich(t.text)}</p></details>`).join('')}</div>` : '<p class="note">Empty for now. Every tip I give you ends up here.</p>')}${s.level >= LAST_LEVEL ? part('Under construction', `<div class="opts">${row({ act: 'soon', pic: pic('sign'), title: 'The edge of the city', note: "See what's being built next" })}</div>`) : ''}`);
 }
 
@@ -245,12 +251,34 @@ export const plate = (name: string, role: string): string => `<div class="plate"
 /** `kind` is also its key, so a different kind of card is a new card, with its own way in. */
 export const bubble = (inner: string, kind: string, leave = 'tuck'): string => `<div class="bubble col ${kind}" data-key="${kind}" data-leave="${leave}">${inner}</div>`;
 
-export function eventCard(s: State): string {
+export function eventCard(s: State, d: Draft): string {
   if (!s.event) throw new Error('Nobody is at the door');
   const e = eventBy(s.event);
   if (!e) throw new Error(`No event "${s.event}"`);
-  return bubble(`${plate(CAST[e.who].name, CAST[e.who].role)}<h2>${e.title}</h2><p class="speech">${rich(e.text)}</p><div class="opts">${e.choices.map((c, i) => { const cost = costOf(s, c), off = cost > 0 && s.cash < cost; return row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off, ...(c.price ? { price: money(cost) } : {}) }); }).join('')}</div>`, `visitor who-${e.who} on-${e.look ?? 'person'}`, 'flick');
+  if (isFork(e)) return forkCard(s, e, d.side);
+  return bubble(`${plate(CAST[e.who].name, CAST[e.who].role)}<h2>${e.title}</h2><p class="speech">${rich(e.text)}</p><div class="opts">${e.choices.map((c, i) => { const cost = costOf(s, c), off = cost > 0 && s.cash < cost; if (!canSay(s, c)) return `<div class="never">${pic('lock')}<p>${c.label}<small>Only for ${KNOWN[c.only![0]]}</small></p></div>`; const answer = row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off, ...(c.price ? { price: money(cost) } : {}) }); return c.only ? `<div class="only" style="--who:${TRAITS[c.only[0]].color}"><small>${TRAITS[c.only[0]].name}</small>${answer}</div>` : answer; }).join('')}</div>`, `visitor who-${e.who} on-${e.look ?? 'person'}`, 'flick');
 }
+
+/** Two roads. Touch one to look down it, then hold the button until you mean it. */
+function forkCard(s: State, e: GameEvent, side: number | null): string {
+  const list = (xs: string[], good: boolean): string => `<ul class="${good ? 'good' : 'bad'}">${xs.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
+  const road = (c: Answer, i: number): string => { const off = s.cash < costOf(s, c); return `<button class="road r${i}" data-do="road:${i}" ${off ? 'disabled' : ''}><span class="face">${pic(c.side!.pic)}</span><strong>${c.label}</strong><small>You get</small>${list(c.side!.gains, true)}<small>You give up</small>${list(c.side!.loses, false)}${off ? `<small>You have ${money(s.cash)}</small>` : ''}</button>`; };
+  return `<div class="fork col" data-key="fork" data-leave="fade" ${side === null ? '' : `data-side="${side}"`}><header>${plate(CAST[e.who].name, CAST[e.who].role)}<h2>${e.title}</h2><p>${rich(e.text)}</p></header><div class="roads">${e.choices.map(road).join('')}<b class="or">or</b></div><footer><p class="rest">You only decide this once.</p>${e.choices.map((c, i) => `<button class="go swear s${i}" data-swear="${i}"><i></i><span>Hold to decide<small>${c.label}</small></span></button>`).join('')}</footer></div>`;
+}
+/** What you decided, and what it does from now on. */
+export function verdictCard(side: number, text: string, label: string, gains: string[], loses: string[], chips: string[]): string {
+  return `<div class="vow col v${side}" data-key="verdict" data-leave="iris"><div><span class="rank">You decided</span><h2>${label}</h2><p class="tale">${rich(text)}</p><div class="since"><small>From now on</small>${gains.map((x) => `<p class="good">${rich(x)}</p>`).join('')}${loses.map((x) => `<p class="bad">${rich(x)}</p>`).join('')}</div><p class="chips">${chips.join('')}</p><p class="echo">The city will not forget this.</p><button class="go" data-do="continue">Live with it</button></div></div>`;
+}
+/** The city has made up its mind about you. */
+export function rankCard(s: State, t: Trait, rank: 1 | 2 | 3): string {
+  const x = STANDING[t][rank - 1]!, other = OPPOSITE[t];
+  return `<div class="first known" data-key="rank-${t}-${rank}" data-leave="fade" style="--who:${TRAITS[t].color}"><div class="rays"></div><div class="col"><span class="rank">${TRAITS[t].name}, ${rank} of 3</span><div class="portrait">${pic(s.outfit, 'face')}</div><small>They call you</small><h2>${x.title}</h2><div class="doors"><p class="good"><b>Opens</b><span>${rich(x.opens)}</span></p><p class="bad"><b>Closes</b><span>${rich(x.closes)}</span></p></div><p class="who">${rank === 2 ? `People who need ${KNOWN[other]} will stop asking for you, unless you change.` : 'New people will want to meet you. Others won\'t.'}</p><button class="go" data-do="continue">So be it</button></div></div>`;
+}
+/** Where you stand with the city, what it does for you, and the one step to the next. */
+function standing(s: State): string {
+  return `<div class="standing">${ORDER.map((t) => { const r = rankOf(s, t), shut = shutOut(s, t), next = r === 3 ? null : RANKS[r]; return `<details class="${shut ? 'shut' : ''}" style="--who:${TRAITS[t].color}"><summary><span><b>${r ? STANDING[t][r - 1]!.title : TRAITS[t].name}</b><small>${shut ? `Closed. You are too much ${KNOWN[OPPOSITE[t]]}` : next ? `${s.traits[t]} of ${next} to ${r ? 'the next step' : 'be known for it'}` : 'A legend'}</small></span><i>${RANKS.map((n, k) => { const from = k ? RANKS[k - 1]! : 0; return `<u><b style="width:${Math.max(0, Math.min(1, (s.traits[t] - from) / (n - from))) * 100}%"></b></u>`; }).join('')}</i></summary>${STANDING[t].map((x, k) => `<div class="${k < r ? 'have' : ''}"><b>${x.title}</b><p class="good">${rich(x.opens)}</p><p class="bad">${rich(x.closes)}</p></div>`).join('')}</details>`; }).join('')}</div>`;
+}
+const decided = (s: State): string => { const xs = Object.entries(BONDS).filter(([k]) => s.memories[k] !== undefined); return xs.length ? part('What you decided', `<div class="notes decided">${xs.map(([, b]) => `<p>${b.line}</p>`).join('')}</div>`, 'For good') : ''; };
 
 export function outcomeCard(who: CharacterId, text: string, chips: string[], done: Change[]): string {
   return bubble(`${plate(CAST[who].name, CAST[who].role)}<p class="speech large">${rich(text)}</p>${done.length ? `<div class="done"><small>What changed</small>${done.map((x) => `<p class="${x.good ? 'good' : 'bad'}">${x.text}</p>`).join('')}</div>` : ''}${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}<button class="go" data-do="continue">${done.length || chips.length ? 'Continue' : 'Nothing changed'}</button>`, 'outcome');

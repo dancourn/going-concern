@@ -1,6 +1,9 @@
 import { MANAGERS, SITES } from '../content/sites';
 import { CALLS, EVENTS, eventBy } from '../content/visitors';
-import { costOf } from '../content/events';
+import { canSay, costOf, type GameEvent } from '../content/events';
+import { STORY } from '../content/story';
+import { GONE } from '../content/bonds';
+import { welcome } from './standing';
 import { CAST } from '../content/cast';
 import { FIRSTS } from '../content/firsts';
 import { goalMet, isOpen } from '../content/levels';
@@ -74,6 +77,7 @@ export function choose(s: State, index: number): string {
   const event = eventBy(s.event);
   const choice = event.choices[index];
   if (!choice) throw new Error(`Event ${event.id} has no choice ${index}`);
+  if (!canSay(s, choice)) throw new Error(`Only somebody else could say "${choice.label}"`);
   if (s.cash < costOf(s, choice) && costOf(s, choice) > 0) throw new Error(`Can't afford "${choice.label}"`);
   const outcome = choice.run(s);
   s.eventsSeen[event.id] = s.month;
@@ -235,10 +239,12 @@ export function callVisitor(s: State): void {
 }
 
 /** When something goes wrong in a city you left, they call you. How often depends on who you left in charge. */
+/** They left for good, because of something you decided. */
+const gone = (s: State, e: GameEvent): boolean => s.memories[GONE[e.who] ?? ''] !== undefined;
 function pickCall(s: State): string | null {
   for (const b of s.branches) {
     if (b.trouble || !chance(s, MANAGERS[b.deputy].trouble)) continue;
-    const ready = CALLS[b.city].filter((e) => (s.eventsSeen[e.id] ?? -Infinity) < s.month - CALL_AGAIN && e.when(s));
+    const ready = CALLS[b.city].filter((e) => (s.eventsSeen[e.id] ?? -Infinity) < s.month - CALL_AGAIN && !gone(s, e) && e.when(s));
     if (ready.length > 0) return pick(s, ready).id;
   }
   return null;
@@ -250,12 +256,14 @@ function pickEvent(s: State): string | null {
   if (!isOpen(s, 'visitors')) return null;
   const call = pickCall(s);
   if (call) return call;
-  const ready = EVENTS[s.city].filter((e) => (e.needs === undefined || isOpen(s, e.needs)) && (s.eventsSeen[e.id] === undefined || (e.again !== undefined && s.month - s.eventsSeen[e.id]! >= e.again)) && e.when(s));
-  const urgent = ready.filter((e) => e.followUp);
-  if (urgent.length > 0) return urgent[0]!.id;
+  const ready = EVENTS[s.city].filter((e) => (e.needs === undefined || isOpen(s, e.needs)) && (s.eventsSeen[e.id] === undefined || (e.again !== undefined && s.month - s.eventsSeen[e.id]! >= e.again)) && (!e.door || welcome(s, ...e.door)) && (e.followUp || !gone(s, e)) && e.when(s));
+  const big = (e: GameEvent): boolean => STORY.includes(e), told = s.memories['story-told'];
+  const urgent = ready.filter((e) => e.followUp && (!big(e) || told === undefined || s.month - told >= 3)); // the big moments need room around them
+  if (urgent.length > 0) { if (big(urgent[0]!)) s.memories['story-told'] = s.month; return urgent[0]!.id; }
   const settled = Object.keys(s.eventsSeen).length > 2; // the first two visitors come straight away
-  if (ready.length === 0 || (settled && !chance(s, 0.5))) return null;
-  return pick(s, ready).id;
+  const others = ready.filter((e) => !big(e));
+  if (others.length === 0 || (settled && !chance(s, 0.5))) return null;
+  return pick(s, others).id;
 }
 
 const FULL_PURSE_HOURS = 24;

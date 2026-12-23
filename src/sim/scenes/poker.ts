@@ -1,3 +1,4 @@
+import { deed } from '../standing';
 import { remember } from '../wire';
 import { CAST } from '../../content/cast';
 import type { Card, Mogul, PokerScene, State } from '../types';
@@ -24,7 +25,7 @@ export const stakes = (s: State): { name: string; chip: number }[] =>
   [['Careful', 0.04], ['Serious', 0.12], ['Reckless', 0.35]].map(([name, part]) => ({ name: name as string, chip: Math.max(5, Math.round((Math.min(s.cash, 60000) * (part as number)) / CHIPS / 5) * 5) }));
 
 export function startPoker(s: State): PokerScene {
-  remember(s, 'poker');
+  remember(s, 'poker'); deed(s, 'poker', 'gambler');
   return { kind: 'poker', who: pick(s, (Object.keys(MOGULS) as Mogul[]).filter((x) => x !== 'chip' || s.rival.reach.corner > 0)), chip: 0, you: CHIPS, them: CHIPS, hand: 0, step: 'stake', yours: [], theirs: [], pot: 0, call: 0, tell: '', said: '', won: null };
 }
 

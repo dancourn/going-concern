@@ -3,6 +3,7 @@ import './ui/entrances.css';
 import './ui/travel.css';
 import './ui/contract.css';
 import './ui/empire.css';
+import './ui/story.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
 import type { BuildId, DishId, IdeaId, StockId, CityId, ClauseId, FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
@@ -13,6 +14,8 @@ import * as pitch from './sim/scenes/pitch';
 import type { Investor } from './sim/partners';
 import { scramble } from './sim/scenes/repo';
 import * as contract from './sim/scenes/contract';
+import { isFork } from './content/events';
+import { heard, newRanks } from './sim/standing';
 import { finishRush } from './sim/scenes/rush';
 import { take } from './sim/scenes/idea';
 import { changes, measure, type Change } from './sim/changes';
@@ -48,7 +51,7 @@ import { payday, type Payday } from './sim/payday';
 
 const SAVE = 'going-concern-save-3';
 type Sheet = { kind: 'site'; site: SiteId } | { kind: 'paper' | 'money' | 'office' | 'rival' | 'ship' | 'land' | 'exchange' };
-type Card = { kind: 'outcome'; who: CharacterId; text: string; chips: string[]; done: Change[] } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
+type Card = { kind: 'outcome'; who: CharacterId; text: string; chips: string[]; done: Change[] } | { kind: 'verdict'; side: number; chips: string[]; text: string; label: string; gains: string[]; loses: string[] } | { kind: 'rank'; trait: Trait; rank: 1 | 2 | 3 } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
 type Panel = 'settings' | 'info' | 'credits' | 'confirm' | 'extra';
 /** The last version whose special edition was delivered. */
 const EDITION = 'going-concern-edition';
@@ -95,6 +98,8 @@ function load(): State | null {
   return raw === null ? null : openSave(raw);
 }
 
+/** Every way a finger leaves a button. */
+const LET_GO = ['pointerup', 'pointercancel', 'keyup', 'visibilitychange', 'blur'];
 class Game {
   private s: State;
   private saved: State | null;
@@ -117,7 +122,7 @@ class Game {
   private shown: number | null = null;
   private readonly counted = new WeakSet<Element>();
   private readonly guide = new Guide($('guide'));
-  private draft: view.Draft = { borrow: 500, helping: false, hint: false, pick: null, flow: null };
+  private draft: view.Draft = { side: null, borrow: 500, helping: false, hint: false, pick: null, flow: null };
 
   constructor(private readonly city: Stage) {
     this.saved = load();
@@ -126,12 +131,13 @@ class Game {
     city.onTap = (t) => this.tapCity(t);
     city.onCue = (cue) => sound.play(cue);
     document.addEventListener('click', (e) => { if (this.repeated) { this.repeated = false; return; } this.click(e.target as Element); });
-    document.addEventListener('pointerdown', (e) => this.hold(e.target as Element));
+    document.addEventListener('pointerdown', (e) => { this.hold(e.target as Element); this.swear(e.target as Element); });
     for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => clearInterval(this.holding));
     document.addEventListener('input', (e) => this.slide(e.target as HTMLInputElement));
     document.addEventListener('toggle', (e) => { if ((e.target as HTMLDetailsElement).open) { this.opened = true; this.look(); } }, true);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.away(); else if (phone?.open ?? true) this.back(); }); // the game stays asleep behind the phone's home screen
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.escape(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted && (phone?.open ?? true)) this.back(); }); // the Back button can bring a page back without telling it
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.escape(); if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) this.swear(e.target as Element); });
   }
 
   /** The player put the game down, or picked it up again. */
@@ -156,6 +162,7 @@ class Game {
 
   // ---- input ----
   private click(target: Element): void {
+    if (phone && !phone.open) return; // that was the home screen
     sound.start();
     if (this.playing) return this.city.hurry();
     const b = target.closest<HTMLElement>('[data-do]');
@@ -171,6 +178,15 @@ class Game {
     const b = target.closest('[data-do^="price:"], [data-do^="cash:"]'); let ticks = 0;
     this.repeated = false;
     if (b) this.holding = window.setInterval(() => { if (!b.isConnected) return clearInterval(this.holding); if (++ticks < 4) return; this.repeated = true; this.click(b); }, 100);
+  }
+  // ---- decisions for life ----
+  private swear(target: Element): void {
+    const b = target.closest<HTMLElement>('[data-swear]'); if (!b || curtain.busy || overlay.querySelector('.held') || b.closest('[data-leaving]')) return; // one hand, one decision
+    b.classList.add('held'); sound.play('heart'); sound.hush();
+    const beat = window.setInterval(() => { sound.play('heart'); buzz(18); }, 420);
+    const done = window.setTimeout(() => { release(); this.city.jolt(); this.choose(Number(b.dataset['swear'])); }, 1250);
+    const release = (): void => { clearInterval(beat); clearTimeout(done); b.classList.remove('held'); sound.swell(); for (const end of LET_GO) window.removeEventListener(end, release); };
+    for (const end of LET_GO) window.addEventListener(end, release);
   }
   /** Escape closes whatever is on top. */
   private escape(): void { const x = [...document.querySelectorAll('#panel .x, #overlay .x')].filter((b) => !b.closest('[data-leaving]')).at(0); if (x) this.click(x); }
@@ -237,6 +253,7 @@ class Game {
       case 'tournext': this.guide.next(); return sound.play('voice');
       case 'tourskip': this.guide.skip(); return sound.play('voice');
       case 'site': return this.openSite(arg as SiteId);
+      case 'road': this.draft.side = Number(arg); sound.play('heart'); return this.draw();
       case 'choose': return this.choose(Number(arg));
       case 'continue': return this.dismiss();
       case 'showme': this.cards.shift(); return this.showMe(arg as Unlock);
@@ -339,6 +356,8 @@ class Game {
     for (const id of this.s.newFirsts) toasts.add(view.medal(id));
     if (this.s.newFirsts.length) sound.play('first');
     this.s.newFirsts = [];
+    const ranks = newRanks(this.s).filter((x) => !this.cards.some((c) => c.kind === 'rank' && c.trait === x.trait && c.rank === x.rank));
+    if (ranks.length) { this.cards.push(...ranks.map((x) => ({ kind: 'rank' as const, ...x }))); this.draw(); }
   }
 
   // ---- moving between scenes ----
@@ -476,15 +495,18 @@ class Game {
     const chips = (Object.keys(traits) as Trait[]).filter((k) => s.traits[k] > traits[k]).map((k) => `<span style="color:${view.TRAITS[k].color}">${view.TRAITS[k].name} +${s.traits[k] - traits[k]}</span>`);
     if (s.cash !== cash) chips.unshift(`<span class="num ${s.cash < cash - 800 ? 'down steep' : s.cash < cash ? 'down' : 'up'}">${signed(s.cash - cash)}</span>`);
     if (Object.keys(s.memories).some((k) => !known.has(k)) && event.who !== 'morty') chips.push(`<span>${CAST[event.who].name.split(' ').at(event.who === 'rudy' ? -1 : 0)!} will remember this</span>`);
+    if (isFork(event)) { this.draft.side = null; const c = event.choices[index]!; this.cards.push({ kind: 'verdict', side: index, chips, text, label: c.label, gains: c.side!.gains, loses: c.side!.loses }); sound.play('verdict'); this.save(); this.showMedals(); return this.draw(); }
     this.cards.push({ kind: 'outcome', who: event.who, text, chips, done: changes(s, was) });
     sound.play(s.cash < cash - 800 ? 'bad' : s.cash > cash ? 'coin' : 'stamp');
     this.save();
+    this.showMedals();
     this.draw();
   }
 
   private dismiss(): void {
     const done = this.cards.shift();
     sound.play(this.cards[0]?.kind === 'level' ? 'level' : 'tap');
+    if (done?.kind === 'rank') { heard(this.s, done.trait, done.rank); this.save(); }
     if (done?.kind === 'outfit') return this.openMonth(done.before);
     if (this.reached && !this.cards.length && !this.city.inside) return this.celebrate();
     if (this.cards.length || !this.city.inside || this.s.phase !== 'plan') { this.draw(); return; }
@@ -627,6 +649,8 @@ class Game {
     if (this.playing || this.growing) return '';
     switch (card?.kind) {
       case 'outcome': return view.outcomeCard(card.who, card.text, card.chips, card.done);
+      case 'verdict': return view.verdictCard(card.side, card.text, card.label, card.gains, card.loses, card.chips);
+      case 'rank': return view.rankCard(s, card.trait, card.rank);
       case 'first': return view.firstCard(card.id);
       case 'away': return view.awayCard(s, card.amount);
       case 'level': return view.levelCard(card.level);
@@ -636,7 +660,7 @@ class Game {
       case 'ending': return travel.hoarding();
     }
     if (s.phase === 'report') return view.reportSheet(s, this.draft);
-    if (s.phase === 'event') return view.eventCard(s);
+    if (s.phase === 'event') return view.eventCard(s, this.draft);
     switch (s.scene?.kind) {
       case 'tax': return scene.taxView(s, s.scene);
       case 'poker': return scene.pokerView(s, s.scene);

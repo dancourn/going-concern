@@ -3,7 +3,7 @@ import { settings } from '../settings';
 import { NOTE, STYLES, echo, playBar, sing, type Note } from './score';
 
 /** Every sound is synthesized, so there are no audio files to load. */
-type Cue = 'tap' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot' | 'horn' | 'gull' | 'splash' | 'bell' | 'anchor' | 'lights' | 'flap' | 'storm';
+type Cue = 'tap' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot' | 'horn' | 'gull' | 'splash' | 'bell' | 'anchor' | 'lights' | 'flap' | 'storm' | 'heart' | 'verdict';
 /** Where you are standing, and so what you hear behind the music. */
 export type Place = 'street' | 'inside' | 'shore' | 'winter shore' | 'sea';
 
@@ -19,27 +19,23 @@ export class Sound {
   private bar = 0;
   private nextBar = 0;
 
-  /** Browsers only allow audio after a tap, so every tap calls this. A phone can also stop the sound for a call or another app, and sometimes says it is playing while nothing moves. So each tap checks that time really passes, and if it doesn't, the next tap builds a new one. */
+  /** Browsers only allow audio after a tap, so every tap calls this. If nothing is really playing, it starts over with new speakers. */
   start(): void {
-    if (this.ctx && !this.stuck) { this.wake(); this.check(); return; }
-    this.stuck = false;
-    void this.ctx?.close();
-    this.build();
-    this.check();
+    this.wanted = true;
+    if (!this.ctx || this.dead) this.build();
+    else if (this.ctx.state !== 'running') this.allow(this.ctx.resume());
   }
-  private stuck = false;
-  private checking = 0;
-  private check(): void {
-    const c = this.ctx!, was = c.currentTime;
-    clearTimeout(this.checking);
-    this.checking = window.setTimeout(() => { if (!document.hidden && !this.asleep && c === this.ctx && c.currentTime === was) this.stuck = true; }, 700);
-  }
+  /** The player has tapped at least once, so the game may make noise. */
+  private wanted = false;
+  /** Time has stopped for these speakers. A phone does that for a call or another app, and sometimes still says they are playing. */
+  private dead = false;
+  private last = 0;
   private beat = 0;
   private build(): void {
     // Without this an iPhone treats a game like a ringtone, and the switch on its side turns it off.
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession; if (session) session.type = 'playback';
+    this.stop(); this.dead = false; this.last = -1;
     const c = (this.ctx = new AudioContext()), squash = c.createDynamicsCompressor();
-    c.addEventListener('statechange', () => { if (c === this.ctx && c.state !== 'running' && !document.hidden && !this.asleep) this.wake(); });
     squash.connect(c.destination);
     this.out = c.createGain(); this.out.connect(squash);
     this.music = c.createGain(); this.fader = c.createGain(); this.fader.gain.value = 0;
@@ -52,17 +48,17 @@ export class Sound {
     this.nextBar = c.currentTime + 0.1;
     this.arrive();
     this.swell();
-    clearInterval(this.beat); this.beat = window.setInterval(() => this.compose(), 300);
+    this.beat = window.setInterval(() => { this.dead = c.currentTime === this.last; this.last = c.currentTime; this.compose(); }, 300);
   }
   /** Applies the volumes from Settings. */
   level(): void { if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(settings.effects * 0.7, t, 0.03); this.music.gain.setTargetAtTime(settings.music * 0.3, t, 0.05); }
   hush(): void { this.fade(0, 0.12); }
   swell(): void { this.fade(1, 0.5); }
   private fade(to: number, pace: number): void { if (this.ctx) this.fader.gain.setTargetAtTime(to, this.ctx.currentTime, pace); }
-  /** Goes quiet while the game is in the background. */
-  sleep(): void { this.asleep = true; if (this.ctx) this.allow(this.ctx.suspend()); }
-  private asleep = false;
-  wake(): void { this.asleep = false; if (this.ctx && this.ctx.state !== 'running') this.allow(this.ctx.resume()); }
+  /** Goes quiet while the game is in the background. The speakers are given back, because the ones you left behind can't be trusted when you return. */
+  sleep(): void { this.stop(); }
+  wake(): void { if (this.wanted && !this.ctx) this.build(); }
+  private stop(): void { clearInterval(this.beat); void this.ctx?.close(); this.ctx = null; }
   /** The speakers aren't ours: a call, another app or the browser itself can refuse them for now. Then the game plays on in silence until the next tap. */
   private allow(asked: Promise<void>): void { asked.catch((e: DOMException) => { if (e.name !== 'InvalidStateError' && e.name !== 'NotAllowedError') throw e; }); }
 
@@ -107,6 +103,8 @@ export class Sound {
     switch (cue) {
       case 'tap': this.tone(520, t, 0.06, 0.16, 'triangle', 760); break;
       case 'coin': { const n = 84 + Math.floor(Math.random() * 4) * 2; this.tone(NOTE(n), t, 0.07, 0.07, 'square'); this.tone(NOTE(n + 5), t + 0.055, 0.2, 0.06, 'square'); break; }
+      case 'heart': this.tone(62, t, 0.14, 0.9, 'sine', 40); this.tone(54, t + 0.17, 0.16, 0.6, 'sine', 36); break;
+      case 'verdict': this.tone(110, t, 1.2, 0.9, 'sine', 30); this.noise(t, 0.5, 0.5, 300); for (const n of [38, 50, 57, 62]) this.tone(NOTE(n), t + 0.06, 2.6, 0.09, 'triangle'); break;
       case 'stamp': this.tone(150, t, 0.16, 0.8, 'sine', 48); this.noise(t, 0.09, 0.5, 900); break;
       case 'open': [60, 64, 67, 72, 76].forEach((n, i) => this.tone(NOTE(n), t + i * 0.07, 0.4, 0.16)); this.tone(110, t, 0.3, 0.5, 'sine', 45); break;
       case 'bad': this.tone(196, t, 0.3, 0.16, 'sawtooth', 180); this.tone(147, t + 0.2, 0.55, 0.16, 'sawtooth', 110); break;

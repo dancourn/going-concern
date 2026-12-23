@@ -6,6 +6,7 @@ import { remember } from '../sim/wire';
 import { surpriseBill, addLoan, buyHolding, debt, earn, equity, paymentFor, post, spend } from '../sim/books';
 import { clamp } from '../sim/market';
 import { chance } from '../sim/rng';
+import { welcome } from '../sim/standing';
 import { HAPPENINGS } from './happenings';
 
 export interface Choice {
@@ -15,9 +16,15 @@ export interface Choice {
   cost?: number;
   /** A price that grows with the business. It is shown on the choice. */
   price?: (s: State) => number;
+  /** Only somebody with this reputation can say it. */
+  only?: Door;
+  /** One half of a decision for life: a face, and what it wins and costs. */
+  side?: { pic: string; gains: string[]; loses: string[] };
   /** Applies the consequences and returns what happened. */
   run: (s: State) => string;
 }
+/** A reputation, and how much of it. */
+export type Door = [Trait, 1 | 2 | 3];
 export interface GameEvent {
   id: string; who: CharacterId; title: string; text: string;
   when: (s: State) => boolean;
@@ -27,6 +34,8 @@ export interface GameEvent {
   look?: 'phone' | 'letter' | 'note' | 'clipboard' | 'placard';
   /** Can happen again after this many months. */
   again?: number;
+  /** Only comes to somebody the city knows for this. */
+  door?: Door;
   /** Follow-ups are consequences of earlier choices and jump the queue. */
   followUp?: boolean;
   choices: Choice[];
@@ -34,6 +43,10 @@ export interface GameEvent {
 
 /** What a choice costs right now, if anything. */
 export const costOf = (s: State, c: Choice): number => c.price?.(s) ?? c.cost ?? 0;
+/** Whether you are the sort of person who could answer this. */
+export const canSay = (s: State, c: Choice): boolean => !c.only || welcome(s, c.only[0], c.only[1]);
+/** A decision for life is shown as two roads. */
+export const isFork = (e: GameEvent): boolean => e.choices.every((c) => c.side);
 export const lean = (s: State, t: Trait, n = 1): void => { s.traits[t] += n; };
 export const since = (s: State, key: string): number => (s.memories[key] === undefined ? -1 : s.month - s.memories[key]);
 export const after = (key: string, months: number) => (s: State): boolean => since(s, key) >= months;
@@ -50,8 +63,8 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
     id: 'will', who: 'morty', title: 'The reading of the will', when: () => false,
     text: '"If you\'re hearing this, I\'m dead, and you\'re the only relative who never asked me for money. So here\'s the cart. Also the $12,000 I owe the bank. Sorry. The spatula is *lucky*."',
     choices: [
-      { label: "Keep Morty's name on the cart", hint: 'The regulars would like that', run: (s) => { lean(s, 'champion'); rep(s, 6); remember(s, 'kept-name'); return 'Three regulars tear up. One asks if the tab transferred. It did not, but they stay anyway.'; } },
-      { label: 'Repaint it. New name, new era', hint: 'Costs $250, turns heads', cost: 250, run: (s) => { lean(s, 'builder'); spend(s, 'Fresh paint', 250, 'You told the city something new had arrived.'); buzz(s, 0.3); remember(s, 'rebranded'); return 'The paint is loud enough to hear. People cross the street, mostly toward you.'; } },
+      { label: "Keep Morty's name on the cart", hint: 'The regulars would like that', side: { pic: 'edna', gains: ['Reputation settles **6 higher**, for good', 'The regulars stay, and **owe Morty**'], loses: ['**3% fewer** strangers stop', "You'll be Morty's relative for a while"] }, run: (s) => { lean(s, 'champion'); rep(s, 6); remember(s, 'kept-name'); return 'Three regulars tear up. One asks if the tab transferred. It did not, but they stay anyway.'; } },
+      { label: 'Repaint it. New name, new era', hint: 'Costs $250, turns heads', cost: 250, side: { pic: 'sign', gains: ['**6% more people**, for good', 'A big opening month. It is **yours**'], loses: ['Reputation settles **4 lower**', 'The regulars take their stories home'] }, run: (s) => { lean(s, 'builder'); spend(s, 'Fresh paint', 250, 'You told the city something new had arrived.'); buzz(s, 0.3); remember(s, 'rebranded'); return 'The paint is loud enough to hear. People cross the street, mostly toward you.'; } },
     ],
   },
   {
@@ -119,6 +132,7 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
     choices: [
       { label: 'Pay it', hint: 'Every shop, every month, forever', run: (s) => { for (const x of s.shops) x.rent = Math.round(x.rent * 1.25); return 'She sends a fruit basket. You\'re later billed for the fruit basket.'; } },
       { label: 'Buy a two-year fixed lease', hint: '$800 now, no increase', cost: 800, run: (s) => { lean(s, 'builder'); spend(s, 'Lease signing fee', 800, 'You paid to know a number in advance. For anyone with fixed costs, predictability is worth money.'); remember(s, 'fixed-lease'); return '"You read contracts," says Lorraine, visibly disappointed.'; } },
+      { label: '"Who do you think fills this street?"', hint: 'She takes a tenth off instead', only: ['shark', 1], run: (s) => { lean(s, 'shark'); for (const x of s.shops) x.rent = Math.round(x.rent * 0.9); return 'You say it quietly. She looks at the line behind you, does a sum, and takes back the fruit basket.'; } },
       { label: 'Organize every vendor on the street', hint: 'Might work. She will not enjoy it', run: (s) => { lean(s, 'champion', 2); if (chance(s, 0.6)) { rep(s, 6); return 'Eleven carts, one very loud florist. Lorraine folds by noon. The street buys you a coffee, collectively.'; } for (const x of s.shops) x.rent = Math.round(x.rent * 1.35); return 'The florist flips at the last minute. Lorraine raises you 35% and sends her a thank-you card.'; } },
     ],
   },
@@ -128,6 +142,7 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
     choices: [
       { label: 'Fix the vent properly', hint: '$650', cost: 650, run: (s) => { lean(s, 'builder'); spend(s, 'New vent', 650, 'Doing it once, properly. Compliance is a cost you can see coming.'); rep(s, 7); return 'Bloom gives you an A and, almost imperceptibly, a nod. Regulars say the air "has less history".'; } },
       { label: 'Slide $150 across the counter', hint: 'Cheap today', cost: 150, run: (s) => { lean(s, 'shark'); lean(s, 'gambler'); spend(s, '"Vent consultation"', 150, 'A small cost with a large one hiding behind it.'); remember(s, 'bribed'); return 'The envelope vanishes like a magic trick. "Lovely vent," says Bloom.'; } },
+      { label: 'Let the regulars answer', hint: 'They have been waiting for this', only: ['champion', 1], run: (s) => { rep(s, 5); return 'Nine people explain the vent to him, all at once. Edna has brought photographs. Bloom apologizes to the vent.'; } },
       { label: 'Argue', hint: 'You might be right', run: (s) => { if (chance(s, 0.4)) { return 'You quote section 14b. Bloom reads section 14b. A long silence. "Well played." No fine.'; } const fine = surpriseBill(s, 'Health fine', 900, 'The fine was bigger than the repair.'); rep(s, -4); return `You were not right. $${fine.toLocaleString()}, payable immediately, in front of customers.`; } },
     ],
   },
@@ -170,6 +185,7 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
     choices: [
       { label: 'Pay for the course. And the chair', hint: '$1,000. Better skills last', cost: 1000, run: (s) => { lean(s, 'builder'); spend(s, 'Staff training', 1000, "Training counts as a cost today, though it pays you back for years. The books can't see that. You can."); s.staffSkill *= 1.12; remember(s, 'trained'); return 'He comes back flipping two-handed. Everyone at every shop is now 12% faster. The chair is, he says, "transformative".'; } },
       { label: 'Just the chair', hint: 'He might leave', run: (s) => { if (chance(s, 0.5)) return 'He looks at the chair. He sits in the chair. "Okay," he says. "It\'s a good chair."'; const shop = s.shops.find((x) => x.staff > 0)!; shop.staff -= 1; rep(s, -4); return 'He leaves, and takes the chair. You\'re one person short.'; } },
+      { label: 'Draw him a better kitchen', hint: 'He helps you build it', only: ['builder', 1], run: (s) => { s.staffSkill *= 1.14; return 'It starts on a napkin and ends at midnight. There is a ceiling in the drawing. There is a chair, too.'; } },
       { label: '"There\'s a queue for your job."', hint: 'Is there?', run: (s) => { lean(s, 'shark', 2); s.staffSkill *= 0.93; return 'He stays. He also starts moving at exactly the speed he\'s paid for. So does everyone else.'; } },
     ],
   },
@@ -179,6 +195,8 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
     choices: [
       { label: 'Decline politely', hint: 'Keep it professional', run: (s) => { remember(s, 'chip-polite'); return '"Well. The offer stands until it doesn\'t." He wipes the hand you shook.'; } },
       { label: 'Laugh. Loudly. For a while', hint: 'The whole street is watching', run: (s) => { lean(s, 'shark'); s.rival.grudge += 1; buzz(s, 0.35); remember(s, 'mocked-chip'); return 'The video is called "Hot Dog Heir Gets Cooked". You\'re having a great week. He isn\'t, and he\'s taking notes.'; } },
+      { label: 'Offer him $4,000 for his', hint: 'You are not joking, and he knows it', only: ['shark', 2], run: (s) => { s.rival.losingStreak += 3; buzz(s, 0.2); return 'He laughs, and then he checks his phone, and then he stops laughing. He goes back across the street and turns off some of the lights.'; } },
+      { label: 'Flip him for it', hint: 'Heads you win $4,000. Tails you pay it', cost: 4000, only: ['gambler', 2], run: (s) => { lean(s, 'gambler'); if (chance(s, 0.5)) { earn(s, 'A coin toss with Chip', 4000, 'Luck. Marge has asked you never to do that again.'); return 'Heads. He pays in cash, from the wrong pocket, like someone used to it.'; } const lost = surpriseBill(s, 'A coin toss with Chip', 4000, 'Also luck.'); return `Tails. $${lost.toLocaleString()}, gone. He puts it in his sock.`; } },
       { label: 'Ask to see his numbers first', hint: 'Curious', run: (s) => { lean(s, 'builder'); s.rival.losingStreak += 1; remember(s, 'saw-chip-books'); return `He hands them over to impress you. He pays far more per hot dog than you do and hasn't noticed. Marge photographs everything.`; } },
     ],
   },
@@ -270,6 +288,7 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
     text: '"I\'m not here to scare you. But a man two streets over had a cart just like this. *Had.* For $110 a month, you\'d never have to think about raccoons."',
     choices: [
       { label: 'Get insured', hint: '$110 every month', run: (s) => { s.insured = true; remember(s, 'insured'); return 'He shakes your hand with both of his. "I hope we never speak again," he says, warmly.'; } },
+      { label: 'Bet Gil there are no raccoons', hint: 'You get insured, and he pays the first year', only: ['gambler', 1], run: (s) => { s.insured = true; remember(s, 'insured'); lean(s, 'gambler'); earn(s, 'Gil loses a bet', 1320, 'Twelve months of insurance, paid by the man who sold it.'); return 'He has never been offered a bet before. He is delighted. He loses it on purpose.'; } },
       { label: 'Raccoons?', hint: 'No coverage, no cost', run: (s) => { lean(s, 'gambler'); remember(s, 'uninsured'); return '"Raccoons," he confirms, and leaves you a brochure. It is entirely photographs.'; } },
     ],
   },

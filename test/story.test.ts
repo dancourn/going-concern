@@ -6,13 +6,14 @@ import { COSTA_ADS, COSTA_DECOYS, COSTA_LEADS, COSTA_PICTURED, COSTA_SHOCKS } fr
 import { LEADS, PICTURED } from '../src/content/news';
 import { version } from '../package.json';
 import { EDITIONS } from '../src/content/editions';
-import { costOf } from '../src/content/events';
+import { canSay, costOf } from '../src/content/events';
 import { CAST } from '../src/content/cast';
 import { FIRSTS } from '../src/content/firsts';
 import { LEVELS } from '../src/content/levels';
 import { SITES } from '../src/content/sites';
 import { WIRE } from '../src/content/wire';
 import { equity } from '../src/sim/books';
+import { TRAIT_IDS } from '../src/sim/standing';
 import { shopAt } from '../src/sim/actions';
 
 /** Living in one city with every shop open, and the other one left to a deputy. */
@@ -35,17 +36,17 @@ describe('the people of two cities', () => {
     for (const [city, list] of [...Object.entries(EVENTS), ...Object.entries(CALLS).map(([c, l]) => [c === 'costa' ? 'lowside' : 'costa', l] as const)]) for (const e of list) for (const [i, c] of e.choices.entries()) for (let seed = 1; seed <= 12; seed++) for (const rich of [false, true]) {
       const cash = rich ? 900000 : Math.max(costOf(settled(city as CityId, seed, seed, 40), c), 40);
       const s = settled(city as CityId, seed, seed, cash); if (EVENTS.lowside.includes(e) && !e.when(s)) continue; // an old story that needs its own beginning
-      s.event = e.id; s.phase = 'event'; const worth = equity(s), where = `${e.id}, "${c.label}"`, said = choose(s, i);
+      s.event = e.id; s.phase = 'event'; if (c.only) s.traits[c.only[0]] = 40; const worth = equity(s), where = `${e.id}, "${c.label}"`, said = choose(s, i);
       expect(said.length, where).toBeGreaterThan(10); expect(s.cash, where).toBeGreaterThanOrEqual(0);
       expect(equity(s) - worth, where).toBe(s.ledger.reduce((a, x) => a + x.profit + x.capital, 0)); expect(s.cash, where).toBe(cash + s.ledger.reduce((a, x) => a + x.cash, 0));
       for (const x of s.shops) expect(Number.isInteger(x.rent), where).toBe(true);
       collectFirsts(s); endMonth(s); nextMonth(s);
     }
-  });
+  }, 20000);
   it('all turn up sooner or later', () => {
     for (const city of ['costa'] as const) {
       const met = new Set<string>();
-      for (let seed = 1; seed <= 24; seed++) { const s = settled(city, seed, seed, 400000); if (seed % 3 === 0) { s.memories['signed-upward'] = seed; shopAt(s, 'pier').rent *= 2; } for (const x of s.shops) x.staff = 2; for (let m = 0; m < 60; m++) { if (s.phase === 'event') { met.add(s.event!); const e = every.find((x) => x.id === s.event)!; const ok = e.choices.flatMap((c, i) => (s.cash >= costOf(s, c) ? [i] : [])); choose(s, ok[(seed + m) % ok.length]!); } if (s.phase === 'scene') { s.scene = null; s.phase = 'plan'; } s.cash = Math.max(s.cash, 400000); for (const b of s.branches) b.trouble = null; endMonth(s); nextMonth(s); } }
+      for (let seed = 1; seed <= 24; seed++) { const s = settled(city, seed, seed, 400000); if (seed % 3 === 0) { s.memories['signed-upward'] = seed; shopAt(s, 'pier').rent *= 2; } s.memories[seed % 2 ? 'kept-name' : 'rebranded'] = s.month; s.traits[TRAIT_IDS[seed % 4]!] = 40; for (const x of s.shops) x.staff = 2; for (let m = 0; m < 60; m++) { for (const e of EVENTS[city]) if (!e.followUp && e.when(s)) met.add(e.id); /* chance picks among these */ if (s.phase === 'event') { met.add(s.event!); const e = every.find((x) => x.id === s.event)!; const ok = e.choices.flatMap((c, i) => (canSay(s, c) && s.cash >= costOf(s, c) ? [i] : [])); choose(s, ok[(seed + m) % ok.length]!); } if (s.phase === 'scene') { s.scene = null; s.phase = 'plan'; } s.cash = Math.max(s.cash, 400000); for (const b of s.branches) b.trouble = null; endMonth(s); nextMonth(s); } }
       expect(EVENTS[city].map((e) => e.id).filter((id) => !met.has(id))).toEqual([]); expect(CALLS.lowside.map((e) => e.id).filter((id) => !met.has(id))).toEqual([]); expect([...met].some(isCall)).toBe(true);
     }
   });

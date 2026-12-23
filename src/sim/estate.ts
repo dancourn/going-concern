@@ -5,6 +5,7 @@ import type { BuildId, Plot, State } from './types';
 import { requireCash, requireOpen, useMove } from './actions';
 import { buyHolding, post } from './books';
 import { calendarMonth } from './market';
+import { deed } from './standing';
 import { remember } from './wire';
 
 export const nextPlot = (s: State): number | null => PLOT_COST[s.land.length] ?? null;
@@ -21,6 +22,7 @@ export function build(s: State, what: BuildId): void {
   if (cost === null) throw new Error('No land left');
   requireCash(s, cost);
   useMove(s);
+  deed(s, 'built', 'builder');
   const at = s.land.length;
   s.land.push({ build: what, size: 1, cost });
   buyHolding(s, `land-${at}`, BUILDS[what].name, cost, 'Cash became land with something on it. You own it, so you are exactly as rich as before, and a good deal less able to pay the rent.');
@@ -42,5 +44,6 @@ export const CROWN = 250000;
 /** The month's money from everything that isn't a stand. */
 export function collectLand(s: State): void {
   s.land.forEach((x) => { const pays = landPays(s, x), name = BUILDS[x.build].name; if (pays > 0) post(s, { label: name, cash: pays, profit: pays, group: 'land', flow: 'land', why: 'Money that turned up while you were doing something else. This is why people buy land.' }); });
-  if (s.stake >= CONTROL) post(s, { label: 'Worthington Holdings', cash: CROWN, profit: CROWN, group: 'land', flow: 'land', why: 'Half the walls in two cities used to pay Sterling. Now they pay you.' });
+  const crown = CROWN * (s.memories['tore-leases'] !== undefined ? 0.4 : s.memories['kept-leases'] !== undefined ? 1.6 : 1);
+  if (s.stake >= CONTROL) post(s, { label: 'Worthington Holdings', cash: crown, profit: crown, group: 'land', flow: 'land', why: 'Half the walls in two cities used to pay Sterling. Now they pay you.' });
 }

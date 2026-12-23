@@ -291,7 +291,7 @@ export class Stage {
     if (this.visionGoal || s.phase !== 'plan') return;
     for (const site of sitesIn(s.city)) {
       if (!siteOpen(s, site)) continue;
-      const shop = s.shops.find((x) => x.site === site), p = SPOT[site]; this.pin(`site:${site}`, V(p.x, shop ? 7.6 : 6.6, p.z), shop ? `<b>${site === 'corner' ? 'Your cart' : SITES[site].name}</b>${shop.last ? `<span class="${shop.last.profit < 0 ? 'down' : 'up'}">${usd(shop.last.profit)}</span>` : 'Tap to run it'}` : `<b>${usd(SITES[site].openCost)}</b>${SITES[site].name}`, shop ? 'mine' : 'lease'); }
+      const shop = s.shops.find((x) => x.site === site), p = SPOT[site]; this.pin(`site:${site}`, V(p.x, shop ? 7.6 : 6.6, p.z), shop ? `<b>${site === 'corner' ? (s.memories['rebranded'] !== undefined ? 'Your cart' : "Morty's cart") : SITES[site].name}</b>${shop.last ? `<span class="${shop.last.profit < 0 ? 'down' : 'up'}">${usd(shop.last.profit)}</span>` : 'Tap to run it'}` : `<b>${usd(SITES[site].openCost)}</b>${SITES[site].name}`, shop ? 'mine' : 'lease'); }
   }
   private clearPins(): void { this.pins.length = 0; this.labels.replaceChildren(); }
   private pin(id: string, at: THREE.Vector3, html: string, cls: string): void { const el = document.createElement(id ? 'button' : 'div'); el.className = `pin ${cls}`; el.innerHTML = html; if (id) el.dataset['do'] = id; this.labels.append(el); this.pins.push({ id, at, el, w: 0, h: 0, dx: 0, dy: 0 }); }

@@ -6,6 +6,7 @@ import { requireCash, requireOpen } from './actions';
 import { netWorth, post } from './books';
 import { clamp } from './market';
 import { random } from './rng';
+import { deed } from './standing';
 import { remember } from './wire';
 
 const KEEP = 24;
@@ -38,7 +39,7 @@ export function buyShares(s: State, id: StockId): void {
   const n = lot(s, id), q = s.stocks[id], cost = Math.ceil(n * q.price);
   if (n < 1) throw new Error(`No room for more ${id}`);
   requireCash(s, cost);
-  q.shares += n; q.paid += cost; book(s, id);
+  q.shares += n; q.paid += cost; book(s, id); deed(s, 'shares', 'gambler');
   post(s, { label: `Bought ${STOCKS[id].name}`, cash: -cost, group: 'investing', why: `${n.toLocaleString()} shares at $${q.price.toFixed(2)}. They count at what you paid until you sell them.` });
 }
 export function sellShares(s: State, id: StockId): void {
@@ -59,7 +60,7 @@ export function payDividends(s: State): void {
 
 /** Sterling's company, one percent at a time. Every piece you buy makes the next one dearer. */
 export const FIVE = 5;
-const percent = (at: number): number => 130000 * 1.02 ** at;
+const percent = (at: number): number => 160000 * 1.02 ** at;
 export const stakePrice = (s: State, more = FIVE): number => Math.round(Array.from({ length: more }, (_, i) => percent(s.stake + i)).reduce((a, b) => a + b, 0) * (s.market.mood === 'crash' ? 0.8 : s.market.mood === 'boom' ? 1.2 : 1));
 /** How much of it anybody will sell to you, so far. Cousins first, then the board, then Sterling. */
 const forSale = (s: State): number => (isOpen(s, 'board') ? CONTROL : isOpen(s, 'legend') ? SEAT : 10);
@@ -76,5 +77,5 @@ export function buyStake(s: State): void {
   const held = s.holdings.find((h) => h.id === 'worthington');
   if (held) held.book += cost; else s.holdings.push({ id: 'worthington', label: 'Worthington Holdings', book: cost });
   post(s, { label: `Worthington Holdings, ${more}%`, cash: -cost, group: 'investing', why: 'Morty signed their paper once. Now they are signing yours.' });
-  remember(s, 'stake'); if (s.stake >= CONTROL) remember(s, 'took-over');
+  remember(s, 'stake'); deed(s, 'stake', 'shark'); if (s.stake >= CONTROL) remember(s, 'took-over');
 }

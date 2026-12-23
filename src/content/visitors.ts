@@ -2,10 +2,11 @@ import type { CityId } from '../sim/types';
 import { LOWSIDE_CALLS } from './calls';
 import { COSTA_CALLS } from './costa/calls';
 import { COSTA_EVENTS } from './costa/events';
+import { STORY } from './story';
 import { LOWSIDE_EVENTS, type GameEvent } from './events';
 
 /** Who can walk up to you, in the city you're in. */
-export const EVENTS: Record<CityId, GameEvent[]> = { lowside: LOWSIDE_EVENTS, costa: COSTA_EVENTS };
+export const EVENTS: Record<CityId, GameEvent[]> = { lowside: [...LOWSIDE_EVENTS, ...STORY], costa: [...COSTA_EVENTS, ...STORY] };
 /** Who calls you, and about what, when something goes wrong in a city you left. */
 export const CALLS: Record<CityId, GameEvent[]> = { lowside: LOWSIDE_CALLS, costa: COSTA_CALLS };
 

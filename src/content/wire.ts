@@ -12,6 +12,21 @@ const cash = (n: number): string => `$${Math.abs(n).toLocaleString('en-US')}`;
 
 /** The ticker's reaction to each thing you do. One is picked at random. */
 export const WIRE: Record<string, Line[]> = {
+  // Decisions for life
+  'kept-crew': [() => 'COOK BECOMES PART OWNER. NAPKIN HELD UP IN COURT, AND IN KITCHEN', () => 'LOCAL WORKER GIVEN SHARE OF COMPANY. ECONOMISTS ASK HIM TO LIE DOWN'],
+  'machines': [() => 'MACHINE HIRED. ALREADY PROMOTED', () => 'KITCHEN GOES SILENT. SHAREHOLDERS CALL SILENCE "DELICIOUS"'],
+  'saved-block': [() => 'BULLDOZER TURNS AROUND, CITES TROMBONE', () => 'FORTY NEIGHBORS, NINE CHAIRS, ONE BUILDING STILL STANDING'],
+  'sold-block': [() => 'DOG GYM TO REPLACE GRANDMOTHER', () => 'HISTORIC BLOCK SOLD. HISTORY ASKED TO LEAVE BY FRIDAY'],
+  'told-truth': [() => 'FAMOUS HOT DOG WAS A WORTHINGTON ALL ALONG. CITY SITS DOWN', () => 'HONESTY DETECTED IN FOOD SECTOR'],
+  'open-beach': [() => 'BEACH TO REMAIN BEACH', () => 'FOUR HUNDRED TOWELS ATTEND MEETING ABOUT ROPE. ROPE LOSES'],
+  'private-beach': [() => 'SAND NOW BY INVITATION', () => 'CLUB OPENS ON BEACH. SEA ASKED TO DRESS APPROPRIATELY'],
+  'tore-leases': [() => '400 LEASES TORN UP BY HAND. HAND RESTING COMFORTABLY', () => 'LANDLORD EVICTS SELF'],
+  'kept-leases': [() => 'NEW OWNER OF WORTHINGTON DESCRIBED AS "VERY FAMILIAR"', () => '400 LEASES CHANGE HANDS. HANDS SHAKEN, SOME VISIBLY'],
+  'own-bakery': [() => 'BAKERY BOUGHT ON WORST DAY. BUNS DECLINE TO COMMENT'],
+  'tower': [() => 'TOWER NAMED AFTER PERSON WHO PAID FOR TOWER'],
+  'library': [() => 'LIBRARY OPENS. DONOR "SOMEBODY" THANKED REPEATEDLY'],
+  'mural-morty': [() => 'DEAD MAN FOUR FLOORS TALL, STILL WAVING'],
+  'mural-you': [() => 'MURAL UNVEILED. PIGEONS FIRST TO WEIGH IN'],
   // Layoffs
   'let-someone-go': [
     (a, s) => (profit(s) > 0 ? `${place(a)} CUTS JOB AFTER ${cash(profit(s))} PROFIT, BLAMES "HEADWINDS"` : `${place(a)} CUTS JOB. HEADWINDS SAY THEY WEREN'T CONSULTED`),

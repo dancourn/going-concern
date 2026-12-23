@@ -4,6 +4,23 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
+    version: '0.8.0', lead: 'City forms opinion of you', pic: 'you',
+    body: 'Who you are now **matters**. The way you answer, hire, build and bet makes you a champion, a shark, a builder or a gambler, and each of them opens some doors and shuts others.',
+    fresh: [
+      ['handshake', 'A reputation with teeth', 'Twelve ranks in four directions. Every one of them helps you, and every one of them costs you. Your office keeps the score.'],
+      ['lock', 'Doors for your kind of person', 'Twelve new stories only come to somebody the city knows for the right thing. Some answers do, too.'],
+      ['key', 'Decisions for life', 'Six big ones, starting with the name on the cart. Two roads, both permanent. Look down each, then hold the button until you mean it.'],
+      ['edna', 'It comes back to you', 'Those decisions return months later. Some people leave for good. Some of them write.'],
+      ['paper', 'The news has noticed', 'The ticker has something to say about all of it.'],
+    ],
+    fixed: [
+      'The music stopped when you left the page and never came back. The band now packs up when you go, and is playing again before you sit down.',
+      'The Thursday poker table arrived folded in half at the top of the screen. It has been unfolded.',
+      'We opened every screen in the game on phones of every size, and straightened what was crooked.',
+    ],
+    ad: 'WANTED: person of strong character. Any character. Apply at the cart.',
+  },
+  {
     version: '0.7.0', lead: 'Cart sells tacos. Sheep nervous. Landlord more so', pic: 'tacos',
     body: 'Every stand has its own **menu**, every street has its own **taste**, and no two games will ever agree on either. Level numbers have moved, so you may find yourself further along than you remember.',
     fresh: [

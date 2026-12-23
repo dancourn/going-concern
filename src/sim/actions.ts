@@ -1,3 +1,4 @@
+import { deed } from './standing';
 import { modsOf } from './mods';
 import { rateShift } from './market-mood';
 import { bound } from './lease';
@@ -60,7 +61,7 @@ export function letGo(s: State, site: SiteId): void {
   requireCash(s, SEVERANCE);
   useMove(s);
   shop.staff -= 1;
-  remember(s, 'let-someone-go', site);
+  remember(s, 'let-someone-go', site); deed(s, 'let-go', 'shark');
   post(s, { label: 'Severance', cash: -SEVERANCE, profit: -SEVERANCE, group: 'costs', why: 'Letting someone go costs half a month of wages. Hiring is easy to do and expensive to undo.' });
 }
 

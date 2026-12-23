@@ -18,7 +18,7 @@ import { bound } from '../src/sim/lease';
 import { allShops, equity } from '../src/sim/books';
 import { advertise, bankOffer, canShut, closeForSeason, hire, hireManager, isHired, letGo, openShop, setPrice, setSupplier, shopAt, takeLoan, upgrade, kitchenCost } from '../src/sim/actions';
 import { deputies, forecast, passage, sail } from '../src/sim/cities';
-import { costOf } from '../src/content/events';
+import { canSay, costOf } from '../src/content/events';
 import { eventBy } from '../src/content/visitors';
 import { sitesIn } from '../src/content/cities';
 import { MANAGERS, SITES } from '../src/content/sites';
@@ -26,7 +26,7 @@ import { managerPlan, trade } from '../src/sim/market';
 import { random } from '../src/sim/rng';
 import { isOpen, siteOpen } from '../src/content/levels';
 
-export const affordable = (s: State) => eventBy(s.event!).choices.flatMap((c, i) => (costOf(s, c) === 0 || s.cash >= costOf(s, c) ? [i] : []));
+export const affordable = (s: State) => eventBy(s.event!).choices.flatMap((c, i) => (canSay(s, c) && (costOf(s, c) === 0 || s.cash >= costOf(s, c)) ? [i] : []));
 
 /** Plays any scene to its end, choosing at random. */
 export function playScene(s: State): void {

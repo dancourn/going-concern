@@ -1,4 +1,7 @@
 import { BUILDS } from '../content/land';
+import { BONDS } from '../content/bonds';
+import { SITES } from '../content/sites';
+import { standingMods } from './standing';
 import { IDEAS } from '../content/ideas';
 import type { Mods, SiteId, State } from './types';
 
@@ -11,6 +14,8 @@ export const CONTROL = 51;
 /** Everything that bends the rules for you right now: ideas, land, what is going on in town, and your seat on his board. */
 export function modsOf(s: State, site: SiteId | null = null): Mods {
   const all: Partial<Mods>[] = [
+    ...standingMods(s),
+    ...Object.entries(BONDS).filter(([key, b]) => s.memories[key] !== undefined && (!b.city || (site !== null && SITES[site].city === b.city))).map(([, b]) => b.mods),
     ...s.ideas.map((id) => IDEAS[id].mods(s)),
     ...s.land.flatMap((x) => Array.from({ length: x.size }, () => BUILDS[x.build].mods)),
     ...s.spells.filter((x) => x.site === null || x.site === site).map((x) => x.mods),

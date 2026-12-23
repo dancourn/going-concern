@@ -9,8 +9,8 @@ import { SITES } from './sites';
 import type { GameEvent } from './events';
 
 /** Money that keeps its meaning as you grow: this much for a cart, and more for an empire. */
-const size = (n: number) => (s: State): number => { const x = n * Math.max(1, allShops(s).reduce((a, k) => a + (k.last?.sales ?? 0), 0) / 6000), step = x < 1000 ? 50 : x < 20000 ? 500 : 5000; return Math.max(50, Math.round(x / step) * step); };
-const spell = (s: State, label: string, good: boolean, left: number, mods: Partial<Mods>, site: SiteId | null = null): void => { s.spells = [...s.spells.filter((x) => x.label !== label), { label, good, left, site, mods }]; };
+export const size = (n: number) => (s: State): number => { const x = n * Math.max(1, allShops(s).reduce((a, k) => a + (k.last?.sales ?? 0), 0) / 6000), step = x < 1000 ? 50 : x < 20000 ? 500 : 5000; return Math.max(50, Math.round(x / step) * step); };
+export const spell = (s: State, label: string, good: boolean, left: number, mods: Partial<Mods>, site: SiteId | null = null): void => { s.spells = [...s.spells.filter((x) => x.label !== label), { label, good, left, site, mods }]; };
 const rep = (s: State, n: number): void => { for (const x of s.shops) x.reputation = clamp(x.reputation + n, 0, 100); };
 const busiest = (s: State) => [...s.shops].sort((a, b) => (b.last?.sold ?? 0) - (a.last?.sold ?? 0))[0]!;
 const staffed = (s: State): boolean => s.shops.some((x) => x.staff > 1);
