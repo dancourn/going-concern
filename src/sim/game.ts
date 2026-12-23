@@ -14,8 +14,10 @@ import { startPitch } from './scenes/pitch';
 import { startPoker } from './scenes/poker';
 import { startRepo } from './scenes/repo';
 import { startTax, taxDue } from './scenes/tax';
+import { startContract } from './scenes/contract';
+import { REVIEW, bound } from './lease';
 import { MOVES } from './actions';
-import { WAGE, activeShocks, clamp, driftReputation, managerPlan, trade } from './market';
+import { WAGE, activeShocks, calendarMonth, clamp, driftReputation, managerPlan, trade } from './market';
 import { printPaper } from './press';
 import { rivalMove, scoreRival } from './rival';
 import { chance, pick } from './rng';
@@ -85,7 +87,7 @@ export function endMonth(s: State): Report {
     post(s, { label: `Ingredients, ${name}`, cash: -m.ingredients, profit: -m.ingredients, group: 'costs', flow: 'supplier', why: `$${m.unitCost.toFixed(2)} per hot dog. A variable cost: sell more, pay more.` });
     if (m.wages > 0) post(s, { label: `Wages, ${name}`, cash: -m.wages, profit: -m.wages, group: 'costs', flow: 'wages', why: `${shop.staff} staff at about $${WAGE.toLocaleString()}. Due whether they're busy or not.` });
     if (shop.manager && m.managerPay > 0) post(s, { label: `${MANAGERS[shop.manager].name}'s salary`, cash: -m.managerPay, profit: -m.managerPay, group: 'costs', flow: 'wages', why: 'The price of not having to be there yourself.' });
-    post(s, { label: `Rent, ${name}`, cash: -m.rent, profit: -m.rent, group: 'costs', flow: 'rent', why: shop.shut === null ? 'A fixed cost: the same in a great month or a terrible one.' : 'Closed for the season, and still half the rent. That is the price of keeping the spot.' });
+    post(s, { label: `Rent, ${name}`, cash: -m.rent, profit: -m.rent, group: 'costs', flow: 'rent', why: bound(s, shop.site, 'share') ? 'A tenth of your sales is in here, on top of the rent. Sterling calls it a token of partnership. You signed it.' : shop.shut === null ? 'A fixed cost: the same in a great month or a terrible one.' : 'Closed for the season, and still half the rent. That is the price of keeping the spot.' });
 
     const wear = Math.round(shop.equipment * WEAR);
     shop.equipment -= wear;
@@ -172,6 +174,7 @@ export function nextMonth(s: State): void {
   s.moves = MOVES;
   s.report = null;
   for (const shop of allShops(s)) if (shop.shut !== null && s.month >= shop.shut) shop.shut = null;
+  if (calendarMonth(s.month) === 0) for (const shop of allShops(s)) if (bound(s, shop.site, 'upward')) shop.rent = Math.round(shop.rent * (1 + REVIEW));
   const broke = s.cash < 0, promoted = !broke && goalMet(s);
   if (promoted) levelUp(s);
   else s.waits = goalMet(s);
@@ -185,8 +188,8 @@ export function nextMonth(s: State): void {
   else callVisitor(s);
 }
 
-const START = { tax: startTax, poker: startPoker, pitch: startPitch, repo: startRepo };
-/** Opens one of the four scenes. The month waits until it's over. */
+const START = { tax: startTax, poker: startPoker, pitch: startPitch, repo: startRepo, contract: startContract };
+/** Opens one of the scenes you play. The month waits until it's over. */
 export function startScene(s: State, kind: Scene['kind']): void {
   if (s.phase !== 'plan') throw new Error(`Can't start "${kind}" during "${s.phase}"`);
   s.scene = START[kind](s);

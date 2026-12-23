@@ -139,7 +139,12 @@ export interface PitchScene {
 }
 export interface RepoScene { kind: 'repo'; blocks: number; owed: number; unit: number; offered: string[]; used: string[]; said: string; result: 'saved' | 'towed' | null }
 /** The four things you play rather than read. */
-export type Scene = TaxScene | PokerScene | PitchScene | RepoScene;
+/** What Sterling Worthington hopes you won't read. */
+export type Trap = 'upward' | 'share' | 'sausages' | 'always' | 'guarantee';
+export type ClauseId = Trap | 'insured' | 'sign' | 'quiet';
+/** `minutes` is how long he'll still wait, and `goodwill` how many fair lines you can strike before he leaves. */
+export interface ContractScene { kind: 'contract'; clauses: { id: ClauseId; read: boolean; struck: boolean }[]; open: ClauseId | null; minutes: number; orders: number; goodwill: number; said: string; result: 'signed' | 'walked' | 'refused' | null }
+export type Scene = TaxScene | PokerScene | PitchScene | RepoScene | ContractScene;
 
 export type Mood = 'calm' | 'boom' | 'crash';
 export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored' | 'you-linen';

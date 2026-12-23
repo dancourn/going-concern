@@ -1,5 +1,6 @@
 import type { State } from '../sim/types';
 import { SITES } from './sites';
+import { allShops } from '../sim/books';
 
 /** What the ticker needs to know about the thing that just happened: a name or a place. */
 type Line = (about: string, s: State) => string;
@@ -29,7 +30,7 @@ export const WIRE: Record<string, Line[]> = {
   // Mergers and money
   'opened-shop': [
     (a) => `HOT DOG EMPIRE REACHES ${place(a)}. ANALYSTS UPGRADE LUNCH TO "BUY"`,
-    (a, s) => `${s.shops.length} LOCATIONS IS "BASICALLY A CHAIN," SAYS MAN WHO SELLS CHAINS. ${place(a)} OPEN TODAY`,
+    (a, s) => `${allShops(s).length} LOCATIONS IS "BASICALLY A CHAIN," SAYS MAN WHO SELLS CHAINS. ${place(a)} OPEN TODAY`,
   ],
   'own-sal': [
     () => 'CART SWALLOWS SAUSAGE MAKER. SAUSAGE MAKER SAYS IT KNOWS HOW THAT FEELS',

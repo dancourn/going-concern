@@ -1,4 +1,5 @@
 import { rateShift } from './market-mood';
+import { bound } from './lease';
 import { remember } from './wire';
 import { CITIES } from '../content/cities';
 import { MANAGERS, SITES } from '../content/sites';
@@ -39,6 +40,7 @@ export function setPrice(s: State, site: SiteId, price: number): void {
 
 export function setSupplier(s: State, site: SiteId, supplier: SupplierId): void {
   requireOpen(s, 'suppliers');
+  if (bound(s, site, 'sausages')) throw new Error('The lease says who supplies Shop Six');
   useMove(s);
   shopAt(s, site).supplier = supplier;
 }
@@ -130,7 +132,7 @@ export function reopens(s: State, site: SiteId): number {
   while (seasonAt(site, month) < QUIET) month += 1;
   return month;
 }
-export const canShut = (s: State, site: SiteId): boolean => seasonAt(site, s.month) < QUIET;
+export const canShut = (s: State, site: SiteId): boolean => !bound(s, site, 'always') && seasonAt(site, s.month) < QUIET;
 /** Pulls the shutter down until the crowds are back. No sales, no wages, and half the rent. */
 export function closeForSeason(s: State, site: SiteId): void {
   requireOpen(s, 'shutter');

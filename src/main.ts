@@ -1,15 +1,17 @@
 import './ui/style.css';
 import './ui/entrances.css';
 import './ui/travel.css';
+import './ui/contract.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
-import type { CityId, FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
+import type { CityId, ClauseId, FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
 import { achieve, callVisitor, choose, collectFirsts, collectOffline, endMonth, endScene, newGame, nextMonth, startScene } from './sim/game';
 import { taxDue, claim } from './sim/scenes/tax';
 import * as poker from './sim/scenes/poker';
 import * as pitch from './sim/scenes/pitch';
 import type { Investor } from './sim/partners';
 import { scramble } from './sim/scenes/repo';
+import * as contract from './sim/scenes/contract';
 import * as act from './sim/actions';
 import { branchIn, sail } from './sim/cities';
 import { eventBy } from './content/visitors';
@@ -19,6 +21,7 @@ import { chapterAt } from './content/chapters';
 import * as view from './ui/views';
 import * as scene from './ui/scenes';
 import * as travel from './ui/travel';
+import { contractView } from './ui/contract';
 import { Phone, boxOf, framed, screenH, screenW } from './ui/phone';
 import { morph } from './ui/morph';
 import { Curtain } from './ui/curtain';
@@ -236,6 +239,11 @@ class Game {
       case 'push': return this.play('stamp', () => pitch.pushBack(s, arg as Investor));
       case 'shake': return this.play('first', () => pitch.shake(s, arg as Investor));
       case 'way': return this.play('coin', () => scramble(s, arg));
+      case 'read': return this.play('paper', () => contract.read(s, arg as ClauseId));
+      case 'strike': return this.play('stamp', () => contract.strike(s, arg as ClauseId));
+      case 'order': return this.play('coin', () => contract.order(s));
+      case 'standup': return this.play('tap', () => contract.standUp(s));
+      case 'sign': this.play('stamp', () => contract.sign(s)); return this.seal('Signed');
       case 'leave': return this.leaveScene();
 
       case 'price': { const shop = act.shopAt(s, here()); act.setPrice(s, here(), Math.min(25, Math.max(0.5, shop.price + Number(arg)))); sound.play('tap'); this.save(); return this.draw(); }
@@ -346,6 +354,7 @@ class Game {
     switch (x.kind) {
       case 'tax': return this.city.enter('quill');
       case 'poker': return this.city.enter(x.who, 'table');
+      case 'contract': return this.city.enter('sterling');
       case 'pitch': return this.city.enter(this.facing = this.shark(), 'studio');
       case 'repo': this.city.leave(this.s); this.city.hidePins(); return this.city.chase(x.blocks);
     }
@@ -543,6 +552,7 @@ class Game {
       case 'poker': return scene.pokerView(s, s.scene);
       case 'pitch': return scene.pitchView(s, s.scene);
       case 'repo': return scene.repoView(s, s.scene);
+      case 'contract': return contractView(s, s.scene);
     }
     switch (this.sheet?.kind) {
       case undefined: return '';

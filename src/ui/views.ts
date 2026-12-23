@@ -26,6 +26,8 @@ import { COIN } from './curtain';
 import { framed } from './phone';
 import { pic } from './pictures';
 import { yearAhead } from './year';
+import { canMeet } from '../sim/scenes/contract';
+import { bound } from '../sim/lease';
 
 export const VERSION = '0.5.1';
 
@@ -123,7 +125,7 @@ export function siteSheet(s: State, site: SiteId, d: Draft): string {
     : `<p class="note">Runs the shop for you, and keeps earning while the game is closed.</p><div class="cards">${(Object.keys(MANAGERS) as ManagerId[]).filter((id) => MANAGERS[id].city === s.city && !isHired(s, id)).map((id) => { const x = MANAGERS[id]; return card(pick({ act: `manager:${id}`, pic: face(id), title: x.name, note: x.effect, price: `${money(x.salary)}/mo` })); }).join('')}</div>`;
   const buy = (act: string, art: string, title: string, note: string, price: number): string => card(pick({ act, pic: pic(art), title, note, price: money(price), off: s.cash < price }));
   const now = SUPPLIERS[shop.supplier], each = (supplier: SupplierId): string => `$${unitCost(s, { ...shop, supplier }).toFixed(2)}`;
-  const suppliers = isOpen(s, 'suppliers') ? part('Supplier', `<div class="opts">${(Object.keys(SUPPLIERS) as SupplierId[]).map((id) => { const x = SUPPLIERS[id], o = { act: `supplier:${id}`, pic: pic(id), title: x.name, note: `${x.blurb} Quality ${x.quality}.`, price: each(id) }; return row(id === shop.supplier ? { ...o, act: 'unpick', note: `${o.note} <em>Yours now.</em>`, on: !d.pick?.startsWith('supplier:') } : pick(o, `${each(id)} a hot dog, was ${each(shop.supplier)}. Quality ${x.quality}, was ${now.quality}.`)); }).join('')}</div>`, '', 'suppliers') : '';
+  const suppliers = bound(s, site, 'sausages') ? part('Supplier', '<p class="note">Your lease says <b>Mystery Tubes</b>, for good. You signed it.</p>', '', 'suppliers') : isOpen(s, 'suppliers') ? part('Supplier', `<div class="opts">${(Object.keys(SUPPLIERS) as SupplierId[]).map((id) => { const x = SUPPLIERS[id], o = { act: `supplier:${id}`, pic: pic(id), title: x.name, note: `${x.blurb} Quality ${x.quality}.`, price: each(id) }; return row(id === shop.supplier ? { ...o, act: 'unpick', note: `${o.note} <em>Yours now.</em>`, on: !d.pick?.startsWith('supplier:') } : pick(o, `${each(id)} a hot dog, was ${each(shop.supplier)}. Quality ${x.quality}, was ${now.quality}.`)); }).join('')}</div>`, '', 'suppliers') : '';
   const ads = isOpen(s, 'ads') ? `${buy('advert:flyers', 'flyers', ADVERTS.flyers.name, 'A small crowd that fades', ADVERTS.flyers.cost)}${buy('advert:billboard', 'billboard', ADVERTS.billboard.name, 'A big crowd that fades', ADVERTS.billboard.cost)}` : '';
   const upgrades = isOpen(s, 'upgrades') ? part('Upgrades', `<div class="cards">${buy('upgrade:kitchen', 'grill', `Grill, level ${shop.kitchen + 1}`, 'Everyone serves more. **Lasts.**', kitchenCost(shop))}${buy('upgrade:looks', 'sign', `Sign, level ${shop.looks + 1}`, `${Math.round(10 / (1 + 0.1 * shop.looks))}% more passers-by. **Lasts.**`, looksCost(shop))}${ads}</div>`, '', 'upgrades') : '';
   const boss = isOpen(s, 'managers') ? part(managed ? 'Manager' : 'Hire a manager', managers, '', 'managers') : '';
@@ -151,7 +153,7 @@ function leaseSheet(s: State, site: SiteId, d: Draft): string {
   const x = SITES[site], short = x.openCost - s.cash;
   return object('shop lease', awning(x.name, 'vacant'), `${help('lease', d)}<div class="lot">${pic('key')}<p>${x.blurb}</p></div><div class="stats">${stat('People a month', x.traffic.toLocaleString())}${stat('Rent', money(x.rent))}${stat('To open', money(x.openCost))}</div>
 <p class="note">${x.willingness > 0.5 ? `People here will pay about $${x.willingness.toFixed(2)} more than at the Corner.` : 'People here pay about the same as at the Corner.'} It opens with one employee, and you can't be in two places, so plan for a manager.</p>${year(s, site, null)}
-<button class="go" data-do="openshop" ${short > 0 || s.moves < 1 ? 'disabled' : ''}>${short > 0 ? `${money(short)} short` : `Open it for ${money(x.openCost)} · 1 move`}</button>`);
+${site === 'pier' ? quote('sterling', '"Bring a pen."', `He owns the pier. The price is ${money(x.openCost)}. The rest is in the contract.`) : ''}<button class="go" data-do="${site === 'pier' ? 'play:contract' : 'openshop'}" ${short > 0 || s.moves < 1 || (site === 'pier' && !canMeet(s)) ? 'disabled' : ''}>${short > 0 ? `${money(short)} short` : site !== 'pier' ? `Open it for ${money(x.openCost)} · 1 move` : s.moves > 0 && !canMeet(s) ? 'He left. Try next month' : 'Meet Sterling Worthington · 1 move'}</button>`);
 }
 
 export function rivalSheet(s: State, d: Draft): string {

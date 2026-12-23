@@ -5,6 +5,8 @@ import { claim } from '../src/sim/scenes/tax';
 import { deal, fold, raise, see, sitDown, stakes } from '../src/sim/scenes/poker';
 import { answer, canPitch, makeAsk, setAsk, shake } from '../src/sim/scenes/pitch';
 import { scramble } from '../src/sim/scenes/repo';
+import { canMeet, canOrder, order, read, sign, standUp, strike } from '../src/sim/scenes/contract';
+import { bound } from '../src/sim/lease';
 import { equity } from '../src/sim/books';
 import { advertise, bankOffer, canShut, closeForSeason, hire, hireManager, isHired, letGo, openShop, setPrice, setSupplier, shopAt, takeLoan, upgrade, kitchenCost } from '../src/sim/actions';
 import { deputies, forecast, passage, sail, shopsIn } from '../src/sim/cities';
@@ -23,13 +25,20 @@ export function playScene(s: State): void {
   for (let i = 0; s.phase === 'scene'; i++) {
     if (i > 80) throw new Error('A scene never ends');
     const x = s.scene!;
-    if (x.kind === 'tax') { if (x.result) endScene(s); else claim(s, any([0, 0.5, 1] as const)); }
+    if (x.kind === 'contract') { const unread = x.clauses.filter((c) => !c.read), known = x.clauses.filter((c) => c.read && !c.struck), r = random(s); if (x.result) endScene(s); else if (r < 0.45 && x.minutes > 0 && unread.length) read(s, any(unread).id); else if (r < 0.7 && known.length) strike(s, any(known).id); else if (r < 0.85 && x.orders < 6 && canOrder(s, x)) order(s); else if (r < 0.98) sign(s); else standUp(s); }
+    else if (x.kind === 'tax') { if (x.result) endScene(s); else claim(s, any([0, 0.5, 1] as const)); }
     else if (x.kind === 'repo') { if (x.result) endScene(s); else scramble(s, any(x.offered)); }
     else if (x.kind === 'poker') { if (x.step === 'stake') sitDown(s, any(stakes(s)).chip); else if (x.step === 'over') endScene(s); else if (x.step === 'shown') deal(s); else any([fold, see, x.you > x.call && x.them > 0 ? raise : see])(s); }
     else if (x.at === -1) { setAsk(s, x.worth * random(s), 5 + 5 * Math.floor(random(s) * 9)); makeAsk(s); }
     else if (x.at < x.panel.length) answer(s, Math.floor(random(s) * 3));
     else { const yes = x.offers.filter((o) => !o.out); if (yes.length && !x.deal) shake(s, any(yes).who); endScene(s); }
   }
+}
+
+/** Opens a shop, the way the player has to. */
+function lease(s: State, site: SiteId): void {
+  if (site !== 'pier') return openShop(s, site);
+  if (canMeet(s)) { startScene(s, 'contract'); playScene(s); }
 }
 
 /** Runs one month while checking that every change in value was recorded. */
@@ -53,11 +62,11 @@ export function randomPlay(s: State): void {
   if (r < 0.2) { setPrice(s, site, 2 + random(s) * 7); s.moves -= 1; }
   else if (r < 0.4 && isOpen(s, 'crew')) hire(s, site);
   else if (r < 0.5 && shopAt(s, site).staff > 0 && s.cash > 900) letGo(s, site);
-  else if (r < 0.6 && isOpen(s, 'suppliers')) setSupplier(s, site, 'butcher');
+  else if (r < 0.6 && isOpen(s, 'suppliers') && !bound(s, site, 'sausages')) setSupplier(s, site, 'butcher');
   else if (r < 0.7 && isOpen(s, 'ads') && s.cash > 1300) advertise(s, site, 'billboard');
   else if (r < 0.8 && isOpen(s, 'bank') && bankOffer(s).limit >= 1000) takeLoan(s, bankOffer(s).limit);
   else if (r < 0.85 && isOpen(s, 'shutter') && shopAt(s, site).shut === null && canShut(s, site)) closeForSeason(s, site);
-  else if (r < 0.92) { const next = sitesIn(s.city).find((k) => siteOpen(s, k) && !s.shops.some((x) => x.site === k) && s.cash > SITES[k].openCost); if (next) openShop(s, next); }
+  else if (r < 0.92) { const next = sitesIn(s.city).find((k) => siteOpen(s, k) && !s.shops.some((x) => x.site === k) && s.cash > SITES[k].openCost); if (next) lease(s, next); }
   else if (isOpen(s, 'managers') && !shopAt(s, site).manager && local(s).some((m) => !isHired(s, m))) hireManager(s, site, local(s).find((m) => !isHired(s, m))!);
   else s.moves -= 1;
   if (s.phase === 'plan' && isOpen(s, 'poker') && s.cash > 900 && random(s) < 0.2) { startScene(s, 'poker'); playScene(s); }
@@ -86,7 +95,7 @@ export function sensible(s: State): void {
   if (act() && s.level === 3 && s.cash > kitchenCost(c)) upgrade(s, 'corner', c.looks <= c.kitchen - 1 && s.cash > 1300 ? 'looks' : 'kitchen');
   if (act() && isOpen(s, 'suppliers') && c.supplier !== 'butcher' && !c.manager) { setSupplier(s, 'corner', 'butcher'); price(); }
   const next = sitesIn(s.city).find((k) => siteOpen(s, k) && !s.shops.some((x) => x.site === k));
-  if (act() && next && s.cash > SITES[next].openCost + 2500) openShop(s, next);
+  if (act() && next && s.cash > SITES[next].openCost + 2500) lease(s, next);
   if (act() && s.level === 14 && s.cash > 6000 && !s.shops[1]!.manager) advertise(s, s.shops[1]!.site, 'flyers');
   if (act() && s.level === 14 && s.cash > 6000) advertise(s, 'corner', 'flyers');
   const least = s.shops.reduce((a, x) => (x.kitchen < a.kitchen ? x : a));
@@ -99,8 +108,9 @@ function islander(s: State): void {
   for (const shop of s.shops) if (can() && !shop.manager) { const m = local(s).find((x) => !isHired(s, x)); if (m) hireManager(s, shop.site, m); }
   if (isOpen(s, 'shutter')) for (const shop of s.shops) if (can() && shop.shut === null && canShut(s, shop.site) && best(shop.site) < -shop.rent / 2) closeForSeason(s, shop.site);
   const next = sitesIn('costa').find((k) => siteOpen(s, k) && !s.shops.some((x) => x.site === k));
-  if (can() && next && s.cash > SITES[next].openCost + 30000) openShop(s, next);
+  if (can() && next && s.cash > SITES[next].openCost + 30000) lease(s, next);
   for (const shop of s.shops) if (!shop.manager) { shop.price = Math.max(3, managerPlan(s, shop, 'nell').price); if (can() && trade(s, shop, [], shop.price, shop.staff + 1).profit > trade(s, shop, []).profit) hire(s, shop.site); }
   for (const shop of s.shops) if (can() && isOpen(s, 'upgrades') && s.cash > kitchenCost(shop) + 60000 && shop.kitchen < 6) upgrade(s, shop.site, 'kitchen');
-  if (can() && shopsIn(s, 'costa').some((x) => x.supplier !== 'butcher')) setSupplier(s, s.shops.find((x) => x.supplier !== 'butcher')!.site, 'butcher');
+  const cheap = s.shops.find((x) => x.supplier !== 'butcher' && !bound(s, x.site, 'sausages'));
+  if (can() && cheap) setSupplier(s, cheap.site, 'butcher');
 }

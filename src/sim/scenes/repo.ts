@@ -1,4 +1,5 @@
 import { remember } from '../wire';
+import { VOUCHED, bound } from '../lease';
 import { SITES } from '../../content/sites';
 import { addLoan, debt, earn, paymentFor, post } from '../books';
 import { clamp } from '../market';
@@ -51,7 +52,7 @@ function sellUp(s: State, shop: Shop): number {
 }
 
 export function startRepo(s: State): RepoScene {
-  const r: RepoScene = { kind: 'repo', blocks: BLOCKS, owed: -s.cash, unit: Math.max(150, Math.ceil(-s.cash / 5.2 / 50) * 50), offered: [], used: [], said: '', result: null };
+  const r: RepoScene = { kind: 'repo', blocks: BLOCKS - (s.shops.some((x) => bound(s, x.site, 'guarantee')) ? VOUCHED : 0), owed: -s.cash, unit: Math.max(150, Math.ceil(-s.cash / 5.2 / 50) * 50), offered: [], used: [], said: '', result: null };
   offerWays(s, r);
   return r;
 }
