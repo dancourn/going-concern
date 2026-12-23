@@ -552,7 +552,7 @@ class Game {
   /** The street is only heard from the street, and a shop's machines only from beside them. */
   private listen(): void {
     sound.turnPage(chapterAt(this.s.level));
-    sound.listen(this.atTitle || this.city.inside ? 'calm' : this.s.market.mood);
+    sound.listen(this.s.market.mood, this.atTitle || this.city.inside ? 'inside' : 'street');
   }
 
   /** Tells Marge what is on screen, so she can point at the right thing. */

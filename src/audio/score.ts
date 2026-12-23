@@ -1,13 +1,13 @@
-/** One tune, five arrangements. It starts on a bucket and a borrowed harmonica, and ends with strings and a harp. */
+/** One tune, eight arrangements. It starts on a bucket and a borrowed harmonica, and ends on a pier with the whole beach in the band. */
 export interface Band { c: BaseAudioContext; out: AudioNode; hiss: AudioBuffer }
 /** The band, at the volume that makes every chapter equally loud. */
-type Mixed = Band & { mix: number };
-interface Note { at: number; len: number; vol: number; type?: OscillatorType; /** Seconds to reach full volume. */ soft?: number; /** Muffles everything above this, in Hz. */ cut?: number; /** Where the pitch slides to. */ to?: number; /** Vibrato, in cents. */ shake?: number; tune?: number }
+export type Mixed = Band & { mix: number };
+export interface Note { at: number; len: number; vol: number; type?: OscillatorType; /** Seconds to reach full volume. */ soft?: number; /** Muffles everything above this, in Hz. */ cut?: number; /** Where the pitch slides to. */ to?: number; /** Vibrato, in cents. */ shake?: number; tune?: number }
 
 export const NOTE = (n: number): number => 440 * 2 ** ((n - 69) / 12);
 
 function note(b: Mixed, midi: number, n: Note): void { sing(b, NOTE(midi), n); }
-function sing({ c, out, mix }: Mixed, freq: number, { at, len, vol: asked, type = 'triangle', soft = 0.008, cut, to = freq, shake, tune = 0 }: Note): void {
+export function sing({ c, out, mix }: Mixed, freq: number, { at, len, vol: asked, type = 'triangle', soft = 0.008, cut, to = freq, shake, tune = 0 }: Note): void {
   const o = c.createOscillator(), g = c.createGain(), end = at + len, vol = asked * mix;
   o.type = type; o.detune.value = tune; o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(to, end);
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + Math.min(soft, len * 0.4)); g.gain.setTargetAtTime(vol * 0.7, at + soft, len * 0.4); g.gain.setTargetAtTime(0.0001, at + len * 0.72, len * 0.09);
@@ -20,6 +20,27 @@ function hit({ c, out, hiss, mix }: Mixed, at: number, len: number, vol: number,
   s.buffer = hiss; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
   g.gain.setValueAtTime(vol * mix, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
   s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 0.5, len);
+}
+
+/** A note that is struck and left to ring is a few pure tones: times the pitch, how loud, seconds to bloom, seconds to fade. */
+type Tones = [times: number, vol: number, bloom: number, fade: number][];
+/** A steel pan: the note, its octave and its twelfth, and a clang that is gone at once. Two octaves a hair apart are the shimmer. */
+const PAN: Tones = [[1, 0.5, 0.002, 0.34], [2, 0.32, 0.006, 0.22], [2.008, 0.18, 0.02, 0.3], [3.01, 0.08, 0.004, 0.12], [3.98, 0.18, 0.009, 0.05], [5.33, 0.06, 0.002, 0.04]];
+/** A nylon string, plucked where a guitar has its hole. */
+const NYLON: Tones = Array.from({ length: 12 }, (_, i) => [i + 1, Math.sin((i + 1) * 0.7) / (i + 1), 0.001, 0.24 / (i + 1)]);
+const drawn = new Map<Tones, AudioBuffer>();
+/** Works out C5 once. Every other note is the same C5, played faster or slower. */
+function draw(c: BaseAudioContext, tones: Tones): AudioBuffer {
+  const rate = 24000, buf = c.createBuffer(1, rate * 3, rate), d = buf.getChannelData(0);
+  for (const [times, vol, bloom, fade] of tones) for (let i = 0; i < Math.min(d.length, rate * fade * 8); i++) { const t = i / rate; d[i]! += vol * (1 - Math.exp(-t / bloom)) * Math.exp(-t / fade) * Math.sin(2 * Math.PI * NOTE(72) * times * t); }
+  drawn.set(tones, buf); return buf;
+}
+/** Starts a touch sharp, as anything does when you hit it. */
+function strike({ c, out, mix }: Mixed, tones: Tones, midi: number, at: number, vol: number, ring = 3): void {
+  const s = c.createBufferSource(), g = c.createGain(), rate = NOTE(midi) / NOTE(72);
+  s.buffer = drawn.get(tones) ?? draw(c, tones); s.playbackRate.setValueAtTime(rate * 1.012, at); s.playbackRate.exponentialRampToValueAtTime(rate, at + 0.05);
+  g.gain.setValueAtTime(vol * mix, at); g.gain.setTargetAtTime(0, at + ring, 0.05);
+  s.connect(g).connect(out); s.start(at); s.stop(at + ring + 0.2);
 }
 
 interface Bar { chord: number[]; root: number; tune: [beat: number, note: number, length: number][] }
@@ -43,6 +64,11 @@ interface Style { bpm: number; bars: Bar[]; /** How much of the hall you hear. *
 
 const walk = ({ b, t, beat, bar: { chord, root }, next }: Part, vol: number, type: OscillatorType, cut?: number): void =>
   [root, chord[1]! - 12, chord[2]! - 12, next.root + (next.root > root ? -1 : 1)].forEach((n, i) => note(b, n, { at: t + i * beat, len: beat * 0.9, vol, type, ...(cut === undefined ? {} : { cut }) }));
+
+/** The beach doesn't swing: off-beats fall exactly halfway. */
+const even = (k: number): number => Math.round(k * 2) / 2;
+/** The nearest note of the chord that is at least a third below. */
+const under = (n: number, chord: number[]): number => Math.max(...chord.flatMap((x) => [x, x + 12]).filter((x) => x < n - 2));
 
 export const STYLES: Style[] = [
   { // The Cart: a bucket, a tin, a guitar with three strings, and a harmonica.
@@ -84,6 +110,33 @@ export const STYLES: Style[] = [
       if (count % 8 === 0) note(b, 96, { at: t, len: 2.2, vol: 0.03, type: 'sine' });
       for (const [k, n, len] of tune) if (sung) { note(b, n, { at: t + k * beat, len: len * beat * 1.12, vol: 0.075, type: 'sawtooth', soft: 0.1, cut: 2300, shake: 17 }); note(b, n - 12, { at: t + k * beat, len: len * beat * 1.12, vol: 0.05, type: 'sawtooth', soft: 0.12, cut: 1300, shake: 12 }); }
       else if (k % 1 === 0) note(b, n + 12, { at: t + k * beat, len: 1.3, vol: 0.06, type: 'sine' });
+    } },
+  { // The Sixth Shop: high summer. A steel pan, a nylon guitar, and nobody in a hurry.
+    bpm: 104, bars: MAJOR, hall: 0.16, mix: 1, play: ({ b, t, beat, bar, next, sung, count }) => {
+      const { chord, root, tune } = bar;
+      for (const [k, n, len] of [[0, root, 1.4], [1.5, root + 7, 0.45], [2, root + 7, 1.4], [3.5, next.root + 7, 0.45]] as const) note(b, n, { at: t + k * beat, len: len * beat, vol: 0.4, cut: 600 });
+      for (const k of count % 2 ? [1, 2.5, 3.5] : [0.5, 1.5, 3]) (k > 3 ? next.chord : chord).forEach((n, i) => strike(b, NYLON, n, t + k * beat + i * 0.009, 0.13, 0.24));
+      for (let i = 0; i < 8; i++) hit(b, t + (i / 2) * beat, 0.05, i % 2 ? 0.07 : 0.04, 5200, 1.2);
+      for (const k of count % 2 ? [1, 2.5] : [0, 1.5, 3]) hit(b, t + k * beat, 0.03, 0.14, 1900, 4);
+      if (sung) for (const [k, n] of tune) strike(b, PAN, n, t + even(k) * beat, 0.34, 1.1);
+      else for (const [k, i] of count % 2 ? [[0.5, 3], [1, 2], [2, 1], [2.5, 0]] as const : [[0, 1], [0.5, 2], [1.5, 3], [3, 2]] as const) strike(b, NYLON, chord[i]! + 12, t + k * beat, 0.3, 0.9);
+    } },
+  { // The Long Winter: the same town with nobody in it, and an accordion a long way off.
+    bpm: 68, bars: MINOR, hall: 0.5, mix: 1.4, play: ({ b, t, beat, bar: { chord, root, tune }, sung, count }) => {
+      strike(b, NYLON, root, t, 0.5, beat * 3);
+      if (sung) for (const [k, n, len] of tune) { note(b, n, { at: t + k * beat, len: len * beat, vol: 0.05, type: 'square', soft: 0.12, cut: 1000 }); note(b, n - 12, { at: t + k * beat, len: len * beat, vol: 0.04, type: 'sawtooth', soft: 0.14, cut: 700 }); }
+      else strike(b, PAN, tune[0]![1], t, 0.2);
+      if (count % 2) strike(b, PAN, chord[2]! + 12, t + 3 * beat, 0.12);
+    } },
+  { // Shop Six: the pier lights up, and the whole beach is in the band.
+    bpm: 124, bars: MAJOR, hall: 0.18, mix: 1, play: (p) => {
+      const { b, t, beat, bar: { chord, tune }, sung, count } = p; walk(p, 0.42, 'triangle', 900);
+      const pans = (k: number, n: number, vol: number): void => { strike(b, PAN, n, t + k * beat, vol, 0.5); strike(b, PAN, under(n, chord), t + k * beat, vol * 0.7, 0.5); };
+      const horns = (k: number): void => { for (const n of chord) note(b, n, { at: t + k * beat, len: 0.2, vol: 0.05, type: 'sawtooth', soft: 0.014, cut: 2300 }); };
+      for (let i = 0; i < 4; i++) { hit(b, t + (i + 0.5) * beat, 0.07, 0.07, 6500, 2); if (i % 2) { hit(b, t + i * beat, 0.012, 0.16, 1700, 1.5); hit(b, t + i * beat + 0.016, 0.1, 0.2, 1500, 1.2); } else sing(b, 90, { at: t + i * beat, len: 0.16, vol: 0.32, type: 'sine', to: 48 }); }
+      if (sung) { for (const [k, n] of tune) pans(even(k), n, 0.26); for (const k of count % 2 ? [3, 3.5] : [0, 1.5]) horns(k); }
+      else if (count % 2) for (const k of [0, 0.5, 1.5, 3, 3.5]) horns(k);
+      else for (const [k, i] of [[0, 1], [0.5, 2], [1, 3], [2, 2], [2.5, 3]] as const) pans(k, chord[i]! + 12, 0.24);
     } },
 ];
 
