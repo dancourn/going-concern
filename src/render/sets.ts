@@ -3,14 +3,16 @@ import type { CharacterId } from '../content/cast';
 import type { Outfit } from '../sim/types';
 import { roomLight, setRims, type Air } from './cinema';
 import { figure, type Figure } from './figures';
+import { SEASIDE, fuse, type SeasideId } from './seaside';
 import { asphalt, bokeh, canvas, glow, lettering, marble, puff, seeded, texture, wood } from './textures';
 
-export type SetId = 'attic' | 'alley' | 'office' | 'bank' | 'penthouse' | 'loft' | 'counter' | 'table' | 'studio';
+export type SetId = 'attic' | 'alley' | 'office' | 'bank' | 'penthouse' | 'loft' | 'counter' | 'table' | 'studio' | SeasideId;
 /** Where each character receives you. */
 export const HOME: Record<CharacterId | Outfit, SetId> = {
-  'you-wrinkled': 'alley', 'you-pressed': 'office', 'you-tailored': 'penthouse',
+  'you-wrinkled': 'alley', 'you-pressed': 'office', 'you-tailored': 'penthouse', 'you-linen': 'terrace',
   morty: 'attic', marge: 'office', gil: 'office', lorraine: 'office', penelope: 'bank', chip: 'penthouse', zane: 'loft', priya: 'office', brenda: 'penthouse',
   sal: 'counter', toni: 'alley', bloom: 'counter', kiki: 'counter', dev: 'counter', rudy: 'alley', edna: 'counter', gus: 'counter', dale: 'alley', quill: 'office', delphine: 'studio',
+  nell: 'ferry', skip: 'boardbar', coco: 'boardbar', sterling: 'terrace',
 };
 /** The lights behind the person (left, right), and the colour and thickness of the air. */
 const MOOD: Record<SetId, { left: number; right: number; beam: number; shade: number; air: number }> = {
@@ -23,7 +25,16 @@ const MOOD: Record<SetId, { left: number; right: number; beam: number; shade: nu
   counter: { left: 0xffb060, right: 0x6a9cf0, beam: 0xffb070, shade: 0x1c1618, air: 0.14 },
   table: { left: 0x3fe09a, right: 0xffa04a, beam: 0xffc880, shade: 0x0c1410, air: 0.2 },
   studio: { left: 0x3a84ff, right: 0xff3a6a, beam: 0xa8c8ff, shade: 0x100c24, air: 0.24 },
+  boardbar: { left: 0x48d0c8, right: 0xffa040, beam: 0xffb060, shade: 0x2a1c12, air: 0.16 },
+  terrace: { left: 0xff4a7a, right: 0xffa060, beam: 0xff9a78, shade: 0x2a1424, air: 0.14 },
+  ferry: { left: 0x8ac4e8, right: 0xffb060, beam: 0xb0d0e0, shade: 0x182024, air: 0.2 },
+  callbox: { left: 0x3ab4ff, right: 0xff4a6a, beam: 0xb8d8ff, shade: 0x10122a, air: 0.18 },
+  winter: { left: 0xa0c8e8, right: 0xffb060, beam: 0xffd098, shade: 0x2c343a, air: 0.24 },
+  shopsix: { left: 0xffe0a0, right: 0xffa848, beam: 0xffcc80, shade: 0x1e1610, air: 0.3 },
 };
+const isSeaside = (id: SetId): id is SeasideId => id in SEASIDE;
+/** By the sea everybody's eyes are this high, short or tall, so shelves and horizons always meet the face in the same place. Their feet are never seen. */
+const EYES = 1.62;
 
 const std = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial(o);
 
@@ -35,6 +46,7 @@ export class StageSet {
   private readonly spin: THREE.Object3D[] = [];
   private readonly flicker: { l: THREE.Light; base: number }[] = [];
   private readonly drift: THREE.Sprite[] = [];
+  private readonly moves: ((t: number) => void)[] = [];
   private t = 0; private neck = 0; private eyes = 1.5; private tall = 0.8; private room = 0.45;
   readonly exposure: number;
   readonly air: Air;
@@ -54,7 +66,9 @@ export class StageSet {
     const floor = (m: THREE.Material) => { add(new THREE.PlaneGeometry(26, 26), m, 0, 0, 0, -Math.PI / 2); };
 
     let env0 = 0.12, expo = 0.92;
-    if (id === 'attic') {
+    if (isSeaside(id)) {
+      const made = SEASIDE[id]({ add, spot, point, orbs, floor, scene: s, rnd, move: (f) => { f(0); if (!calm) this.moves.push(f); } }); env0 = made.env; expo = made.expo; fuse(s);
+    } else if (id === 'attic') {
       const boards = std({ map: texture(wood('#2c1c13', '#7a5636', 7), true, 5, 5), roughness: 0.7 }); floor(boards);
       add(new THREE.PlaneGeometry(14, 7), std({ map: texture(wood('#241710', '#5c4028', 9), true, 3, 2), roughness: 0.85 }), 0, 3, -2.8);
       box(0.72, 1.08, 0.72, oak, 0, 0.54, 0); box(0.84, 0.07, 0.84, oak, 0, 1.1, 0); add(new THREE.SphereGeometry(0.3, 40, 20), std({ color: 0x5a1218, roughness: 0.95 }), 0, 1.15, 0).scale.set(1, 0.32, 0.85);
@@ -123,7 +137,7 @@ export class StageSet {
     setRims(mood.left, mood.right, 1);
     this.air = { light: key, beam: new THREE.Color(mood.beam).multiplyScalar(1.5), shade: new THREE.Color(mood.shade), density: mood.air * 0.42, height: 4, patch: 1.1, reach: 0.3, strength: 1.1 };
     s.environmentIntensity = env0; s.background = new THREE.Color(0x06080a); this.exposure = expo * 1.05;
-    this.person = who === 'morty' ? null : figure(who); if (this.person) { this.person.root.rotation.y = id === 'penthouse' ? 0.5 : 0.22; this.person.root.updateMatrixWorld(true); this.neck = this.person.head.position.y; this.eyes = new THREE.Vector3().setFromMatrixPosition(this.person.head.matrixWorld).y + 0.13; this.tall = 0.62; }
+    this.person = who === 'morty' ? null : figure(who); if (this.person) { this.person.root.rotation.y = id === 'penthouse' ? 0.5 : 0.22; this.person.root.updateMatrixWorld(true); this.neck = this.person.head.position.y; this.eyes = new THREE.Vector3().setFromMatrixPosition(this.person.head.matrixWorld).y + 0.13; this.tall = 0.62; if (isSeaside(id)) { this.person.root.position.y = EYES - this.eyes; this.eyes = EYES; } }
     const dust = new Float32Array(270); for (let i = 0; i < 90; i++) dust.set([(rnd() - 0.5) * 4, rnd() * 3, (rnd() - 0.5) * 3.4], i * 3); const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dust, 3)); this.motes = new THREE.Points(dg, new THREE.PointsMaterial({ map: glowMap, color: 0xffe0b0, size: 0.028, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); s.add(this.motes);
   }
 
@@ -141,6 +155,7 @@ export class StageSet {
     const TOP = 0.1, open = this.room - TOP, view = 2 * Math.tan((17 * Math.PI) / 180), far = Math.min(4.6, this.tall / (view * open * 0.82)), y = this.eyes - (0.5 - (TOP + this.room) / 2) * view * far;
     cam.fov = 34; cam.position.set(-0.6 + k * 0.5 + Math.sin(t * 0.22) * 0.07, y + Math.sin(t * 0.3) * 0.012, far + 0.9 * (1 - k)); cam.lookAt(0, y, 0);
     if (this.person) { const { head, chest } = this.person; chest.scale.y = 1 + Math.sin(t * 1.5) * 0.0045; head.rotation.set(Math.sin(t * 0.5) * 0.03 + 0.02, -0.12 + Math.sin(t * 0.37) * 0.16, Math.sin(t * 0.28) * 0.035); head.position.y = this.neck + Math.sin(t * 1.5) * 0.0025; const beat = t % 3.7, wink = t % 9.1; this.person.blink(Math.max(0, 1 - Math.abs(beat - 0.12) / 0.09, 1 - Math.abs(wink - 0.4) / 0.09)); this.person.lift(Math.max(0, Math.sin(t * 0.9)) ** 6); }
+    for (const f of this.moves) f(t);
     for (const o of this.spin) o.rotation[o.children.length === 3 ? 'y' : 'z'] += dt * 0.45;
     for (const { l, base } of this.flicker) l.intensity = base * (1 + Math.sin(t * 13) * 0.02 + Math.sin(t * 3.7) * 0.03);
     this.motes.rotation.y = t * 0.02; this.motes.position.y = Math.sin(t * 0.2) * 0.12;

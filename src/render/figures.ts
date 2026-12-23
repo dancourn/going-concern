@@ -18,7 +18,7 @@ interface Person { neck: number[]; look: Look; face: Face; glasses: string | nul
 const PEOPLE = data as unknown as Record<Living, Person>;
 
 /** How tall everyone stands, in metres, big heads included. */
-const TALL: Record<Living, number> = { marge: 1.72, penelope: 1.86, lorraine: 1.8, zane: 1.92, chip: 1.96, sal: 1.76, toni: 1.76, bloom: 1.94, kiki: 1.78, dev: 1.84, rudy: 1.8, edna: 1.56, gil: 1.98, brenda: 1.9, gus: 1.98, priya: 1.76, dale: 1.88, quill: 1.74, delphine: 1.92, 'you-wrinkled': 1.82, 'you-pressed': 1.84, 'you-tailored': 1.86 };
+const TALL: Record<Living, number> = { marge: 1.72, penelope: 1.86, lorraine: 1.8, zane: 1.92, chip: 1.96, sal: 1.76, toni: 1.76, bloom: 1.94, kiki: 1.78, dev: 1.84, rudy: 1.8, edna: 1.56, gil: 1.98, brenda: 1.9, gus: 1.98, priya: 1.76, dale: 1.88, quill: 1.74, delphine: 1.92, 'you-wrinkled': 1.82, 'you-pressed': 1.84, 'you-tailored': 1.86, 'you-linen': 1.87, nell: 1.62, skip: 1.86, coco: 1.76, sterling: 1.98 };
 
 export interface Figure { root: THREE.Group; head: THREE.Bone; chest: THREE.Bone; blink(k: number): void; lift(k: number): void; dispose(): void }
 
