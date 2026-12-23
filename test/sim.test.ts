@@ -109,6 +109,16 @@ describe('balance', () => {
       expect(mid(good, (x) => x.worth)).toBeGreaterThan(mid(lazy, (x) => x.worth));
     }
   }, 20000);
+  it('lets five managed shops keep their income, however often Chip comes back', () => {
+    const bosses: ManagerId[] = ['priya', 'gus', 'dale', 'brenda'], years = Array.from({ length: 8 }, () => 0);
+    for (let seed = 1; seed <= 4; seed++) {
+      const s = newGame(seed, 0); s.level = LEVELS.length + 1; s.cash = 400000;
+      audited(s, (x) => { (['station', 'plaza', 'stadium', 'diner'] as const).forEach((site, i) => { x.moves = 2; openShop(x, site); hireManager(x, site, bosses[i]!); }); for (const shop of x.shops) Object.assign(shop, { kitchen: 5, looks: 4, supplier: 'butcher' }); });
+      for (let m = 0; m < 96; m++) { audited(s, () => {}); years[Math.floor(m / 12)]! += s.history.at(-1)!.profit; expect(Math.max(...Object.values(s.rival.reach))).toBeLessThanOrEqual(1); }
+    }
+    console.log('five managed shops, profit a month by year:', years.map((x) => Math.round(x / 48)).join(' '));
+    expect(years[7]).toBeGreaterThan(years[0]! / 2);
+  });
 });
 
 describe('the four scenes', () => {
