@@ -277,14 +277,13 @@ export class Voyage {
   private hear(helm: Helm, t: number, cues: [number, Parameters<Helm['cue']>[0]][]): void { const due = cues.filter(([at]) => at > this.heard && at <= t).at(-1); this.heard = t; if (due) helm.cue(due[1]); }
 
   async sail(helm: Helm): Promise<void> {
-    this.sea.mesh.visible = true; if (settings.calm) return this.glance(helm);
+    if (settings.calm) return this.glance(helm);
     const { from, to } = this.p, { pace, sea, slide } = this, out = this.lane(OUT[from]), start = helm.now(), first = { ...start, at: start.at.clone() }, high = from === 'costa' ? 1 : 0, along = V(Math.sin(COURSE), 0, Math.cos(COURSE)), sound = (t: number, cues: [number, Parameters<Helm['cue']>[0]][]): void => this.hear(helm, t, cues);
     const cam = track([[0, first.turn, first.pitch, first.dist, first.fov], [1, mix(first.turn, 1.36, 0.45), mix(first.pitch, 0.5, 0.5), Math.max(first.dist * 0.86, 110), 30], [2.3, 1.36, 0.3 + high * 0.3, 40 + high * 24, 42], [3.6, 1.5, 0.16 + high * 0.14, 29 + high * 8, 46], [5, 1.85, 0.085, 30, 48], [NIGHT, ...AT_SEA]]);
     // How far the ship has sailed: it leans on its engine at 2 seconds.
     const sailed = (t: number): number => { if (from === 'costa') return CRUISE * pace * Math.max(0, t - 1.2); const s = Math.max(0, t - 2); return CRUISE * pace * (s - 0.9 * (1 - Math.exp(-s / 0.9))); }, basin = this.lane(BASIN);
     await helm.tween(NIGHT * pace, (k) => {
       const t = k * NIGHT, away = Math.max(0, (t - 4.9) / (NIGHT - 4.9)) ** 2; slide.set(along.x, along.z).multiplyScalar(FAR * away); this.pose(out, sailed(t), 1 - smooth(5, 6.6, t)); this.mark.copy(this.afloat.position); if (from === 'costa' && t < SLIP_OUT) this.pose(basin, CREEP * (1 - 0.6 * smooth(0.4, SLIP_OUT, t)), 1); else if (from === 'costa') { const late = LAG * Math.max(0, 1 - (t - SLIP_OUT) / 2.4) ** 2, { x, z } = this.afloat.position, a = this.spot.z; this.afloat.position.set(x - Math.sin(a) * late, LEVEL, z - Math.cos(a) * late); } this.push = from === 'costa' ? (t < SLIP_OUT ? 0 : 1) : smooth(2, 3.8, t); this.rough = smooth(3, 6, t); this.loaded = t; this.clock = t - NIGHT; sea.wake.y = sailed(t);
-      if (from === 'lowside') sea.mesh.position.y = LEVEL - 0.7 * (1 - smooth(0.1, 0.9, t));
       this.film(helm, cam(t), 1 - smooth(0.2, 2.2, t), first, DUSK(t)); helm.haze(1 - smooth(4, 5.6, t)); if (t > 5.4) helm.shade({ x: this.afloat.position.x, z: this.afloat.position.z, radius: 24 }); sound(t, [[1.8, 'horn'], [3.6, 'gull'], [NIGHT - 0.4, 'splash']]);
     });
 
@@ -314,7 +313,7 @@ export class Voyage {
     let ready = false; const swapped = helm.swap(); void swapped.then(() => { ready = true; }, () => { ready = true; }); while (!ready) await helm.tween(0.25, () => {}); await swapped;
     const rest = helm.rest(); await helm.tween(1.5, (k) => { blend(rest, false, k); hour(mix(21.6, 38.4, k)); }); this.end(helm, rest);
   }
-  private end(helm: Helm, rest: Shot): void { this.sea.wake.set(0, 0, 0, 0); this.sea.mesh.position.y = LEVEL; helm.haze(1); helm.shade(null); helm.hour(14.4); helm.look(rest); }
+  private end(helm: Helm, rest: Shot): void { this.sea.wake.set(0, 0, 0, 0); helm.haze(1); helm.shade(null); helm.hour(14.4); helm.look(rest); }
 
   /** Everything that moves by itself: the swell, smoke, spray, gulls, bags, the moon and the surprise. */
   tick(time: number, _dt: number): void {

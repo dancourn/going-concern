@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildFields, type Fields } from './fields';
 import { asphalt, canvas, facade, glow, lettering, paving, puff, seeded, storefront, texture, type Wall } from './textures';
 
 /** Blocks sit on a square grid. The camera looks from +x +z, so every block shows its front corner. */
@@ -16,6 +17,8 @@ export interface CityModel {
   windows: THREE.MeshStandardMaterial[]; signs: THREE.MeshStandardMaterial[]; halos: THREE.SpriteMaterial[]; lamps: THREE.PointLight[];
   /** Ground that gets wet or snowy, and the colour of the leaves. */
   ground: THREE.MeshStandardMaterial[]; leaves: THREE.MeshStandardMaterial;
+  /** The open land where nothing has been built yet: one plot for each block to come, and the grass on it. */
+  fields: Fields;
   /** Only Lowside has one, and only once Fränk is in town. */
   blimp: THREE.Group | null;
   /** Everything that moves by itself. Called every frame. `light` is how much the lamps are on, from 0 to 1. */
@@ -73,8 +76,6 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   const road = std({ color: 0xb8bcc8, map: texture(a.map, true, 26, 26), roughnessMap: texture(a.rough, false, 12, 12), normalMap: texture(a.normal, false, 26, 26) });
   const walk = std({ map: texture(p.map, true, 0.2, 0.2), roughnessMap: texture(p.rough, false, 0.2, 0.2), normalMap: texture(p.normal, false, 0.2, 0.2) });
   const soil = std({ color: 0xb98d62, roughness: 0.95 });
-  const plan = canvas(512, 512, (c) => { c.fillStyle = '#3f9f98'; c.fillRect(0, 0, 512, 512); c.strokeStyle = '#a9ded2'; c.lineWidth = 6; c.setLineDash([20, 14]); c.beginPath(); c.roundRect(77, 77, 358, 358, 38); c.stroke(); c.setLineDash([]); c.lineWidth = 3; c.strokeStyle = '#5bb3aa'; c.strokeRect(0, 0, 512, 512); });
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(PITCH * 40, PITCH * 40).rotateX(-Math.PI / 2), std({ map: texture(plan, true, 40, 40), roughness: 1 })); board.position.y = -1.5; board.receiveShadow = true; root.add(board);
   const street = (x: number, z: number): void => {
     const top = new THREE.PlaneGeometry(PITCH, PITCH).rotateX(-Math.PI / 2), uv = top.attributes['uv']!, at = top.attributes['position']!; for (let n = 0; n < uv.count; n++) uv.setXY(n, (at.getX(n) + x) / 900 + 0.5, (at.getZ(n) + z) / 900 + 0.5);
     put(top, road, x, 0, z, 0, false); put(box(PITCH, 1.5, PITCH), soil, x, -0.77, z);
@@ -167,6 +168,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, -0.9, 0.25, -0.1, 0, 0, -0.25, 0, 0, 0.3, 0, 0, -0.25, 0.9, 0.25, -0.1], 3)); wing.computeVertexNormals(); const birds = new THREE.InstancedMesh(wing, std({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 }), 14); birds.frustumCulled = false; root.add(birds);
 
   for (const tile of tiles) { yield; mergeStatic(tile.root); }
+  yield; const fields = buildFields(tiles.filter((o) => o.i !== 0 || o.j !== 0).map((o) => [o.i, o.j] as const), 'meadow', leaves); root.add(fields.root);
   const day = new THREE.Color(0xffeccc).lerp(new THREE.Color(0xffbe74), 3 / 7).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(0.9), night = new THREE.Color(0x8fa9d8).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(0.35), spot = new THREE.Vector3(), size = new THREE.Vector3();
   const tick = (time: number, _dt: number, light: number): void => {
     pond.roughness = 0.07 + Math.sin(time * 1.7) * 0.03;
@@ -174,7 +176,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
     const fa = time * 0.22; for (let i = 0; i < birds.count; i++) { const row = Math.ceil(i / 2) * (i % 2 ? 1 : -1), a = fa - Math.abs(row) * 0.05, r = 30 + row * 1.5; birds.setMatrixAt(i, M4.compose(spot.set(Math.cos(a) * r, 26 + Math.sin(time * 1.1 + i) * 0.4, Math.sin(a) * r), Q.setFromAxisAngle(UP, -a + Math.PI), size.set(0.6, 0.6 + Math.sin(time * 9 + i * 1.3) * 1.2, 0.6))); } birds.instanceMatrix.needsUpdate = true;
     for (const p of steam) { const d = p.userData as { x: number; z: number; t: number }, k = (d.t + time * 0.11) % 1; p.position.set(d.x + Math.sin(k * 4 + d.z) * 0.5 + k * 1.6, 0.1 + k * 6, d.z); p.scale.setScalar(1 + k * 4); p.material.opacity = Math.sin(k * Math.PI) * 0.3; p.material.color.lerpColors(day, night, Math.max(0, light - 0.8) / 0.2); }
   };
-  return { root, tiles, windows, signs, halos, lamps, ground: [road, walk], leaves, blimp, tick, season: () => {}, wake: () => {}, dispose: () => giveBack(root) };
+  return { root, tiles, windows, signs, halos, lamps, ground: [road, walk], leaves, fields, blimp, tick, season: () => {}, wake: () => {}, dispose: () => giveBack(root) };
 }
 /** Hands a whole city's geometry, materials and textures back. The two materials every city shares stay. */
 export function giveBack(root: THREE.Object3D): void {

@@ -194,6 +194,7 @@ export class Stage {
     if (s && s.city !== this.here) return this.raise(s);
     this.plan(s);
     for (const t of this.city.tiles) { t.root.visible = this.built.has(`${t.i},${t.j}`); t.root.position.y = 0; }
+    for (const f of this.city.fields.plots) { f.root.visible = !this.built.has(`${f.i},${f.j}`); f.root.position.y = 0; }
     if (this.city.blimp) this.city.blimp.visible = s === null || isOpen(s, 'rival');
     this.settle(); this.market.set(s?.market.mood ?? 'calm'); this.market.settle(); this.gloom = s?.market.mood === 'crash' ? CRASH_GLOOM : 0;
   }
@@ -228,8 +229,8 @@ export class Stage {
       await this.move({ ...this.wide(), at: mid.clone().multiplyScalar(0.62), dist: this.wide().dist * 1.06 }, 0.7);
       this.stir = 2.2; const depth = 46;
       await Promise.all(rising.map(async (t, i) => {
-        t.root.position.y = -depth; t.root.visible = true; await this.tween(0.12 * i, () => {});
-        await this.tween(1.15, (k) => { const e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; t.root.position.y = -depth * (1 - e); });
+        t.root.position.y = -depth; t.root.visible = true; await this.tween(0.12 * i, () => {}); const plot = this.city.fields.plots.find((f) => f.i === t.i && f.j === t.j);
+        await this.tween(1.15, (k) => { const e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; t.root.position.y = -depth * (1 - e); if (plot) { plot.root.position.y = -9 * Math.min(1, k * 2.4); plot.root.visible = k < 0.42; } });
         this.burst(V(t.i * PITCH + 12, 0.5, t.j * PITCH + 12), 'dust', 14);
       }));
       for (const k of mine) this.built.add(k); this.jolt(); this.settle();
@@ -254,7 +255,7 @@ export class Stage {
   private clear(stall: Stall): void { this.world.remove(stall.root); stall.dispose(); }
   sync(s: State, celebrate: boolean): void {
     const month = calendarMonth(s.month), season = ([0, 1, 11].includes(month) ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn') as keyof Place['leaves'];
-    this.city.leaves.color.setHex(this.place.leaves[season]); this.snowing = this.place.snow && season === 'winter' ? 1 : 0; this.sea.mesh.visible = this.here === 'costa' || s.branches.length > 0;
+    this.city.leaves.color.setHex(this.place.leaves[season]); this.city.fields.lawn.color.setHex(this.place.lawn[season]); this.snowing = this.place.snow && season === 'winter' ? 1 : 0;
     this.fill(SITES[sitesIn(s.city)[0]!].season[month]! / BUSIEST);
     const pier = s.city === 'costa' && s.shops.some((x) => x.site === 'pier'); if (pier && !this.lit) this.city.wake(!celebrate); this.lit = pier;
     const wetClue = s.phase === 'report' && s.report!.shocks.includes(SHOCKS.find((x) => x.id === 'rain')!.result);
