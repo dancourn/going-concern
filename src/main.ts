@@ -25,7 +25,7 @@ import { unpackPeople } from './render/figures';
 import type { Menu } from './content/guide';
 import { buzz, saveSettings, settings } from './settings';
 import { store } from './store';
-import { brief, money, signed } from './ui/format';
+import { brief, signed } from './ui/format';
 import type { FlowId } from './sim/flows';
 import { payday, type Payday } from './sim/payday';
 
@@ -576,7 +576,7 @@ class Game {
       if (this.counted.has(el)) continue;
       this.counted.add(el);
       if (settings.calm) continue;
-      const to = Number(el.dataset['count']), show = 'plus' in el.dataset ? signed : money, start = performance.now() + 200;
+      const to = Number(el.dataset['count']), show = 'plus' in el.dataset ? signed : brief, start = performance.now() + 200;
       const step = (now: number): void => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (now - start) / 700)); el.textContent = show(to * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
