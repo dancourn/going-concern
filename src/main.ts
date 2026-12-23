@@ -78,6 +78,12 @@ store.refused = () => { if (!warned) fault("This browser won't let the game save
 
 const pops = new Bursts($('fx') as HTMLCanvasElement), sound = new Sound(), curtain = new Curtain($('curtain'), sound), toasts = new Toasts($('toast'));
 
+/** The saved game on this device, if there is one. */
+function load(): State | null {
+  const raw = store.get(SAVE);
+  return raw === null ? null : openSave(raw);
+}
+
 class Game {
   private s: State;
   private saved: State | null;
@@ -104,10 +110,11 @@ class Game {
   private draft: view.Draft = { borrow: 500, helping: false, hint: false, pick: null, flow: null };
 
   constructor(private readonly city: Stage) {
-    this.saved = this.load();
+    this.saved = load();
     this.s = this.saved ?? this.fresh();
     this.toTitle();
     city.onTap = (t) => this.tapCity(t);
+    city.onCue = (cue) => sound.play(cue);
     city.onStray = () => { if (!this.strayed && !this.atTitle) { this.strayed = true; this.draw(); } };
     document.addEventListener('click', (e) => { if (this.repeated) { this.repeated = false; return; } this.click(e.target as Element); });
     document.addEventListener('pointerdown', (e) => this.hold(e.target as Element));
@@ -124,10 +131,6 @@ class Game {
 
   // ---- saving ----
   private fresh(): State { return newGame(Math.floor(Math.random() * 2 ** 31), Date.now()); }
-  private load(): State | null {
-    const raw = store.get(SAVE);
-    return raw === null ? null : openSave(raw);
-  }
   private save(): void {
     if (this.atTitle) return;
     this.s.lastSeen = Date.now();
@@ -315,7 +318,7 @@ class Game {
   private toTitle(): void {
     this.atTitle = true; this.sheet = null; this.cards = []; this.reached = false;
     this.city.leave(this.s); this.city.morning();
-    this.city.lay(this.saved);
+    void this.city.lay(this.saved);
     this.city.sync(this.s, false); this.city.hidePins();
     this.city.opening();
     this.draw();
@@ -328,7 +331,7 @@ class Game {
       this.cards = this.cards.filter((c) => c.kind === 'away');
       if (s.event === 'will') this.cards.push({ kind: 'chapter', chapter: 0 });
       this.save();
-      this.city.lay(s); this.city.sync(s, false);
+      await this.city.lay(s); this.city.sync(s, false);
       await this.arrive();
       this.draw();
     });
@@ -416,11 +419,9 @@ class Game {
     this.sheet = null; this.strayed = false;
     this.playing = this.sailing = true;
     this.draw();
-    sound.play('horn');
     await this.city.voyage(s, from);
     this.playing = this.sailing = false;
     if (first) this.cards.push({ kind: 'postcard' });
-    sound.play('bell');
     this.showMedals();
     if (this.reached && !first) return this.celebrate();
     this.draw();
@@ -640,7 +641,7 @@ await Promise.all(['20px "Bagel Fat One"', '20px "Alfa Slab One"', '600 16px "In
 await squeeze(0.35, 'Waking up the neighbors');
 await unpackPeople();
 await squeeze(0.5, 'Paving the streets');
-const city = new Stage($('city'), $('pins'));
+const city = new Stage($('city'), $('pins'), load()?.city ?? 'lowside');
 city.onLost = lightsOut;
 await squeeze(0.75, 'Turning on the lights');
 const game = new Game(city);

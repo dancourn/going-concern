@@ -9,7 +9,7 @@ import { canMeet, canOrder, order, read, sign, standUp, strike } from '../src/si
 import { bound } from '../src/sim/lease';
 import { equity } from '../src/sim/books';
 import { advertise, bankOffer, canShut, closeForSeason, hire, hireManager, isHired, letGo, openShop, setPrice, setSupplier, shopAt, takeLoan, upgrade, kitchenCost } from '../src/sim/actions';
-import { deputies, forecast, passage, sail, shopsIn } from '../src/sim/cities';
+import { deputies, forecast, passage, sail } from '../src/sim/cities';
 import { eventBy } from '../src/content/visitors';
 import { sitesIn } from '../src/content/cities';
 import { MANAGERS, SITES } from '../src/content/sites';

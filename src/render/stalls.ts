@@ -8,6 +8,11 @@ export const SPOT: Record<SiteId, { x: number; z: number; face: number }> = {
   corner: { x: 7.9, z: 7.9, face: Math.PI / 4 }, station: { x: 7.4, z: -22.6, face: Math.PI / 4 }, diner: { x: 34.4, z: 5.4, face: Math.PI / 4 }, plaza: { x: -21, z: 9, face: Math.PI / 4 }, stadium: { x: -21.6, z: -21.6, face: Math.PI / 4 },
   boardwalk: { x: 7.9, z: 7.9, face: Math.PI / 4 }, sands: { x: 3, z: 25, face: Math.PI / 4 }, port: { x: -21.6, z: -21.6, face: Math.PI / 4 }, hotel: { x: 7.4, z: -22.6, face: Math.PI / 4 }, pier: { x: 24, z: 38, face: Math.PI / 4 },
 };
+/** Where the line starts, seen from the shop, and which way it goes: x, z, then the step for each person. */
+export const QUEUE: Record<SiteId, [x: number, z: number, dx: number, dz: number]> = {
+  corner: [1.9, 0.6, 0, -1], station: [1.9, 0.6, 0, -1], stadium: [1.9, 0.6, 0, -1], plaza: [2.6, -0.6, 0.25, -1], diner: [2.6, -0.6, 0.25, -1],
+  boardwalk: [1.9, 0.6, 0, -1], sands: [2.6, -0.6, 0.25, -1], port: [-2.4, 1.2, -1, 0], hotel: [2.6, -0.6, 0.1, -1], pier: [2.6, -0.6, 0.1, -1],
+};
 /** Chip has never left Lowside. */
 export type RivalSite = 'corner' | 'station' | 'diner' | 'plaza' | 'stadium';
 export const RIVAL_SPOT: Record<RivalSite, { x: number; z: number; face: number }> = {

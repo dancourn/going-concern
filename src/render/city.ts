@@ -22,6 +22,8 @@ export interface CityModel {
   tick(time: number, dt: number, light: number): void;
   /** How full the beach is, from 0 (January) to 1 (July). */
   season(busy: number): void;
+  /** The old pier lights up. `now`: it has been lit for a while, so no show. */
+  wake(now: boolean): void;
   /** Gives every geometry, material and texture back. */
   dispose(): void;
 }
@@ -172,7 +174,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
     const fa = time * 0.22; for (let i = 0; i < birds.count; i++) { const row = Math.ceil(i / 2) * (i % 2 ? 1 : -1), a = fa - Math.abs(row) * 0.05, r = 30 + row * 1.5; birds.setMatrixAt(i, M4.compose(spot.set(Math.cos(a) * r, 26 + Math.sin(time * 1.1 + i) * 0.4, Math.sin(a) * r), Q.setFromAxisAngle(UP, -a + Math.PI), size.set(0.6, 0.6 + Math.sin(time * 9 + i * 1.3) * 1.2, 0.6))); } birds.instanceMatrix.needsUpdate = true;
     for (const p of steam) { const d = p.userData as { x: number; z: number; t: number }, k = (d.t + time * 0.11) % 1; p.position.set(d.x + Math.sin(k * 4 + d.z) * 0.5 + k * 1.6, 0.1 + k * 6, d.z); p.scale.setScalar(1 + k * 4); p.material.opacity = Math.sin(k * Math.PI) * 0.3; p.material.color.lerpColors(day, night, Math.max(0, light - 0.8) / 0.2); }
   };
-  return { root, tiles, windows, signs, halos, lamps, ground: [road, walk], leaves, blimp, tick, season: () => {}, dispose: () => giveBack(root) };
+  return { root, tiles, windows, signs, halos, lamps, ground: [road, walk], leaves, blimp, tick, season: () => {}, wake: () => {}, dispose: () => giveBack(root) };
 }
 /** Hands a whole city's geometry, materials and textures back. The two materials every city shares stay. */
 export function giveBack(root: THREE.Object3D): void {
@@ -281,12 +283,11 @@ export class Crowd {
       m.onBeforeCompile = (s) => { s.uniforms['clock'] = this.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 swing; attribute vec2 stride; uniform float clock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph=clock*stride.y+stride.x, go=step(.1,stride.y), ang=sin(ph)*.6*swing.x*go, ry=transformed.y-swing.y, cz=transformed.z; if(swing.x!=0.){ transformed.y=swing.y+ry*cos(ang)-cz*sin(ang); transformed.z=ry*sin(ang)+cz*cos(ang); } transformed.y+=abs(cos(ph))*.06*go+(1.-go)*sin(clock*2.4+stride.x)*.012*transformed.y;'); };
       g.setAttribute('stride', this.stride); const o = new THREE.InstancedMesh(g, m, n); o.receiveShadow = true; o.frustumCulled = false; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(tones[k][(i * 5 + Math.floor(i / 7) * 3 + (k === 'coat' ? 0 : i % 3)) % tones[k].length]!)); this.layers.push(o); this.root.add(o);
     }
-    const homes = [[0, 0], [0, -1], [-1, 0], [-1, -1], [1, 0], [0, 1], [1, -1], [-1, 1], [1, 1]] as const;
-    for (let i = 0; i < Crowd.WALKERS; i++) { const [a, b] = homes[i % 9]!; this.people.push({ bx: a * PITCH, bz: b * PITCH, s: rnd() * 72, v: (1.3 + rnd() * 0.9) * (rnd() < 0.5 ? 1 : -1), h: 1.02 + rnd() * 0.22, r: 8.4 + rnd() * 1.1 }); }
+    for (let i = 0; i < Crowd.WALKERS; i++) { this.people.push({ bx: 0, bz: 0, s: rnd() * 72, v: (1.3 + rnd() * 0.9) * (rnd() < 0.5 ? 1 : -1), h: 1.02 + rnd() * 0.22, r: 8.4 + rnd() * 1.1 }); }
     this.root.add(this.under);
   }
-  /** Lets people out on the blocks that exist. */
-  settle(built: Built): void { this.known.splice(0, Infinity, ...this.people.filter((p) => built(p.bx, p.bz))); }
+  /** Gives everybody a block to walk around, and lets them out on the ones that exist. */
+  settle(homes: [number, number][], built: Built): void { this.people.forEach((p, i) => { const [a, b] = homes[i % homes.length]!; p.bx = a * PITCH; p.bz = b * PITCH; }); this.known.splice(0, Infinity, ...this.people.filter((p) => built(p.bx, p.bz))); }
   setQueues(spots: { x: number; z: number; dx: number; dz: number; n: number }[]): void { this.queue = spots.flatMap((s) => Array.from({ length: s.n }, (_, i) => ({ x: s.x + s.dx * (i + 1) * 1.05 + Math.sin(i * 2.3) * 0.16, z: s.z + s.dz * (i + 1) * 1.05 + Math.cos(i * 1.7) * 0.16, face: Math.atan2(-s.dx, -s.dz), phase: i * 1.7 }))).slice(0, Crowd.QUEUE); }
   tick(dt: number, rush: number): void {
     this.time.value += dt * (rush > 1 ? 1.7 : 1); const at = new THREE.Vector3(), size = new THREE.Vector3(); let n = 0;

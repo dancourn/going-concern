@@ -22,29 +22,23 @@ import { HOME, StageSet, type SetId } from './sets';
 import { MarketWeather } from './weather';
 import { TowTruck } from './truck';
 import { Sky, type Light } from './sky';
-import { EmptyLot, PlayerStall, RivalStall, SPOT, Stall, type RivalSite } from './stalls';
-import { Crowd, PITCH, Traffic, buildCity, type CityModel } from './city';
+import { EmptyLot, PlayerStall, QUEUE, RivalStall, SPOT, Stall, type RivalSite } from './stalls';
+import { Crowd, PITCH, Traffic, atOnce, type CityModel } from './city';
+import { PLACES, blockAt, type Place } from './places';
+import { Sea } from './sea';
+import { Voyage, type Helm, type Shot, type Style } from './voyage';
 import { canvas, glow, texture } from './textures';
 
 export type Burst = 'coins' | 'jackpot' | 'dust' | 'sparks';
 export type StageTap = { kind: 'site'; site: SiteId } | { kind: 'rival' };
-/** The camera orbits a point on the ground. `lift` pushes the subject up, above an open menu. */
-interface Shot { at: THREE.Vector3; turn: number; pitch: number; dist: number; fov: number; lift: number }
 /** `w` and `h` are measured once, when the pin first shows. */
 interface Pin { id: string; at: THREE.Vector3; el: HTMLElement; w: number; h: number }
 interface Box { left: number; right: number; top: number; bottom: number }
 interface Bit { alive: boolean; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; life: number; kind: Burst }
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
-/** Which streets each unlock adds to the city. */
-const STREETS: Record<Unlock, [number, number][]> = {
-  tax: [], pitch: [], poker: [],
-  crew: [[1, 1]], upgrades: [[-1, 1]], visitors: [[0, 1]], suppliers: [[1, 0]], vision: [[1, -1]], paper: [[-1, 0]], bank: [[2, 0]], station: [[0, -1]],
-  managers: [[2, -1], [2, 1]], ads: [[-2, 1], [-2, 0]], plaza: [[-1, 2], [0, 2], [1, 2]], rival: [[-2, -2], [-2, -1], [-1, -2]], stadium: [[-1, -1]], diner: [[0, -2], [1, -2], [2, -2], [-2, 2], [2, 2]],
-  costa: [], seasons: [], sands: [], shutter: [], port: [], hotel: [], pier: [],
-};
-const LIMIT = { x: [-62, 52], z: [-62, 46] } as const;
-const LEAVES = { spring: 0x9ac85a, summer: 0x5f9a3a, autumn: 0xe07a2a, winter: 0xd8dce0 } as const;
+/** What you can afford to cross the sea in: the ferry, the liner, and then your own yacht. */
+const FLEET: Record<Outfit, Style> = { 'you-wrinkled': 0, 'you-pressed': 0, 'you-tailored': 1, 'you-linen': 2 };
 const AFTERNOON = 14.4, NIGHT = 20.9, BITS = 130;
 /** How much gets drawn, from everything to very little. A computer or phone that can't keep up moves down one step at a time. */
 const DETAIL = [
@@ -55,8 +49,6 @@ const DETAIL = [
   { size: 0.55, smooth: 0, beams: false, glow: false },
 ] as const;
 const SIMPLE = 3;
-/** Where each payment really goes: Pike Homes, the bank, the houses past the park, the road out of town, and the rooms above the laundry. */
-const STOP: Record<Exclude<FlowId, 'kept'>, [number, number, number]> = { home: [-34, 4, -34], customers: [3, 2, 23], supplier: [31, 3, 13], rent: [25, 10.5, 25], wages: [-24, 8, 27], bank: [29, 13, -29], living: [-7, 12, 3], partners: [-33, 24, -4] };
 const usd = (n: number): string => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 
 const GRADE = {
@@ -70,6 +62,7 @@ float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.2); c=c*vec3(1.02,1.,.985); c
 };
 
 /** Everything seen through the lens: the city, the sets, the weather and the camera. */
+const BUSIEST = 1.5, DOCKED = 0.55;
 const CRASH_GLOOM = 0.7, DUSK = 19.1;
 const SIREN_RED = new THREE.Color(0xff2a1a), SIREN_BLUE = new THREE.Color(0x2a6aff);
 
@@ -78,7 +71,7 @@ export class Stage {
   private readonly cam = new THREE.PerspectiveCamera(24, 1, 0.5, 900);
   private readonly world = new THREE.Scene();
   private readonly sky = new Sky();
-  private readonly city: CityModel = buildCity();
+  private place: Place; private city: CityModel; private readonly sea = new Sea(); private crossing: Voyage | null = null;
   private readonly traffic = new Traffic();
   private readonly crowd = new Crowd();
   private readonly market = new MarketWeather();
@@ -97,8 +90,11 @@ export class Stage {
   private set: StageSet | null = null;
   private shot: Shot = { at: V(0, 2, 0), turn: Math.PI / 4, pitch: 0.64, dist: 180, fov: 24, lift: 0.03 };
   private hour = AFTERNOON; private rush = 1; private vision = 0; private visionGoal = 0; private gloom = 0; private gloomGoal = 0; private wet = 0; private snowing = 0; private shake = 0; private flash = 0; private time = 0; private queueSync = '';
-  private readonly built = new Set<string>(['0,0']);
-  private readonly isBuilt = (x: number, z: number): boolean => this.built.has(`${Math.round(x / PITCH)},${Math.round(z / PITCH)}`);
+  private readonly built = new Set<string>();
+  private readonly isBuilt = (x: number, z: number): boolean => this.built.has(blockAt(x, z));
+  private readonly drivable = (x: number, z: number): boolean => this.isBuilt(x, z) && this.place.road(x, z);
+  /** How full the beach is, whether the pier is lit, and how much haze hangs in the streets. There is none out at sea. */
+  private busy = -1; private lit = false; private haze = 1;
   /** Seconds for which something that casts a shadow is moving. */
   private stir = 1; private readonly sunWas = V(0, 0, 0);
   private get calm(): boolean { return settings.calm; }
@@ -113,14 +109,18 @@ export class Stage {
   onLost: () => void = () => {};
   onTap: (t: StageTap) => void = () => {};
 
-  constructor(private readonly host: HTMLElement, private readonly labels: HTMLElement) {
+  /** Something on the crossing makes a sound. */
+  onCue: (sound: Parameters<Helm['cue']>[0]) => void = () => {};
+
+  constructor(private readonly host: HTMLElement, private readonly labels: HTMLElement, private here: CityId) {
+    this.place = PLACES[here]; this.city = atOnce(this.place.build());
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }));
     r.debug.checkShaderErrors = import.meta.env.DEV; /* checking makes the browser wait for every program */ r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.setSize(host.clientWidth, host.clientHeight);
     host.append(r.domElement); r.domElement.addEventListener('webglcontextlost', () => this.onLost());
     const pm = new THREE.PMREMGenerator(r), skyOnly = new THREE.Scene(); skyOnly.add(this.sky.dome);
     this.sky.set(14.4, 0, 0, 50); this.envDay = pm.fromScene(skyOnly, 0, 1, 1000).texture;
 
-    const w = this.world; w.fog = this.sky.fog; w.environment = this.envDay; w.add(this.sky.dome, this.sky.sun, this.sky.sun.target, this.sky.fill, this.city.root, this.traffic.root, this.crowd.root, this.market.root, this.flows);
+    const w = this.world; w.fog = this.sky.fog; w.environment = this.envDay; w.add(this.sky.dome, this.sky.sun, this.sky.sun.target, this.sky.fill, this.sea.mesh, this.city.root, this.traffic.root, this.crowd.root, this.market.root, this.flows);
     this.steamMap = texture(glow(), true);
     const face = texture(canvas(128, 128, (c) => { c.fillStyle = '#c89a3c'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#7a5416'; c.lineWidth = 5; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); c.fillStyle = '#7a5416'; c.font = '88px "Bagel Fat One"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 64, 68); }), true), gold = new THREE.MeshStandardMaterial({ map: face, metalness: 0.9, roughness: 0.26, emissive: 0x6a3c08, emissiveIntensity: 0.5 }), rim = new THREE.MeshStandardMaterial({ color: 0xc89a3c, metalness: 1, roughness: 0.3 });
     this.coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 26), [rim, gold, gold], BITS); this.specks = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.13), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.7, 0.7) }), BITS); for (const m of [this.coins, this.specks]) { m.frustumCulled = false; w.add(m); }
@@ -155,10 +155,11 @@ export class Stage {
   }
   /** Prepares everything the city will ever show, then starts drawing. */
   async ready(): Promise<void> {
-    this.world.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) for (const x of Object.values(m)) if (x instanceof THREE.Texture) this.renderer.initTexture(x); });
+    for (const x of this.pictures(this.world)) this.renderer.initTexture(x);
     await this.prepare(this.world);
     this.rest(false);
   }
+  private pictures(root: THREE.Object3D): Set<THREE.Texture> { const all = new Set<THREE.Texture>(); root.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) for (const x of Object.values(m)) if (x instanceof THREE.Texture) all.add(x); }); return all; }
   /** Builds the graphics programs a scene needs without holding anything up. They depend on what is being drawn into, so that has to be the real thing. */
   private async prepare(scene: THREE.Scene): Promise<void> {
     this.renderer.setRenderTarget(this.composer.renderTarget1);
@@ -175,20 +176,40 @@ export class Stage {
   private resize(): void { const { clientWidth: w, clientHeight: h } = this.host; if (!w || !h) return; this.w = w; this.h = h; this.renderer.setSize(w, h); this.composer.setSize(w, h); this.bloom.resolution.set(w / 2, h / 2); (this.grade.uniforms['px']!.value as THREE.Vector2).set(9 / w, 9 / h); this.cam.aspect = w / h; }
 
   // ---- what the game asks for ----
-  /** Lays out the streets this save has reached. */
-  lay(s: State | null): void {
-    const want = new Set(['0,0', ...(s ? unlocks(s) : (Object.keys(STREETS) as Unlock[])).flatMap((u) => STREETS[u].map(String))]);
-    this.built.clear(); for (const k of want) this.built.add(k);
-    for (const t of this.city.tiles) { t.root.visible = want.has(`${t.i},${t.j}`); t.root.position.y = 0; }
-    this.city.blimp.visible = s === null || isOpen(s, 'rival'); this.settle(); this.market.set(s?.market.mood ?? 'calm'); this.market.settle(); this.gloom = s?.market.mood === 'crash' ? CRASH_GLOOM : 0;
+  /** Lays out the streets this save has reached, in the city it is in. Without a save, everything there is. */
+  async lay(s: State | null): Promise<void> {
+    if (s && s.city !== this.here) return this.raise(s);
+    this.plan(s);
+    for (const t of this.city.tiles) { t.root.visible = this.built.has(`${t.i},${t.j}`); t.root.position.y = 0; }
+    if (this.city.blimp) this.city.blimp.visible = s === null || isOpen(s, 'rival');
+    this.settle(); this.market.set(s?.market.mood ?? 'calm'); this.market.settle(); this.gloom = s?.market.mood === 'crash' ? CRASH_GLOOM : 0;
+  }
+  private plan(s: State | null): void {
+    const { start, streets } = this.place; this.built.clear();
+    for (const b of [...start, ...(s ? unlocks(s).flatMap((u) => streets[u] ?? []) : Object.values(streets).flat())]) this.built.add(String(b));
+  }
+  /** Takes the old city away and puts up the one this save is in, a little at a time, so everything else keeps moving. */
+  private async raise(s: State): Promise<void> {
+    for (const [site, { view }] of this.shops) { this.clear(view); this.shops.delete(site); }
+    for (const [site, view] of this.rivals) { this.clear(view); this.rivals.delete(site); }
+    // The light stays where it was until the new lamps are up. Its programs are built for exactly this many.
+    const old = this.city, lamps = old.lamps; for (const l of lamps) this.world.attach(l);
+    this.world.remove(old.root); old.dispose(); this.crowd.root.visible = this.traffic.root.visible = this.flows.visible = false;
+    this.here = s.city; this.place = PLACES[s.city]; this.busy = -1; this.lit = false; this.queueSync = ''; this.plan(s);
+    const work = this.place.build(); let step = work.next(); while (!step.done) { await this.tween(0, () => {}); step = work.next(); }
+    this.city = step.value; this.city.root.visible = false; this.world.add(this.city.root);
+    for (const x of this.pictures(this.city.root)) { this.renderer.initTexture(x); await this.tween(0, () => {}); }
+    await this.prepare(this.world);
+    this.world.remove(...lamps); this.city.root.visible = this.crowd.root.visible = this.traffic.root.visible = true;
+    await this.lay(s); this.sync(s, false);
   }
   private settle(): void {
     const at = [...this.built].map((k) => k.split(',').map(Number) as [number, number]), xs = at.map((a) => a[0]), zs = at.map((a) => a[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-    this.sky.frame(((x0 + x1) / 2) * PITCH, ((z0 + z1) / 2) * PITCH, (Math.hypot(x1 - x0 + 1, z1 - z0 + 1) / 2) * PITCH + 8); this.crowd.settle(this.isBuilt); this.stir = 0.3;
+    this.sky.frame(((x0 + x1) / 2) * PITCH, ((z0 + z1) / 2) * PITCH, (Math.hypot(x1 - x0 + 1, z1 - z0 + 1) / 2) * PITCH + 8); this.crowd.settle(this.place.homes, this.isBuilt); this.stir = 0.3;
   }
   /** New streets push up out of the map. */
   async grow(what: Unlock, s: State): Promise<void> {
-    const mine = STREETS[what].map(String), rising = this.city.tiles.filter((t) => mine.includes(`${t.i},${t.j}`) && !t.root.visible);
+    const mine = (this.place.streets[what] ?? []).map(String), rising = this.city.tiles.filter((t) => mine.includes(`${t.i},${t.j}`) && !t.root.visible);
     if (rising.length) {
       const mid = rising.reduce((a, t) => a.add(V(t.i * PITCH, 0, t.j * PITCH)), V(0, 0, 0)).divideScalar(rising.length);
       await this.move({ ...this.wide(), at: mid.clone().multiplyScalar(0.62), dist: this.wide().dist * 1.06 }, 0.7);
@@ -200,18 +221,29 @@ export class Stage {
       }));
       for (const k of mine) this.built.add(k); this.jolt(); this.settle();
     }
-    if (what === 'rival') this.city.blimp.visible = true;
+    if (what === 'rival') this.city.blimp!.visible = true;
     this.sync(s, false);
   }
-  /** Crosses to the city the game is now in, from the one it was in, without a cut. */
-  async voyage(s: State, _from: CityId): Promise<void> { this.clearPins(); this.lay(s); this.sync(s, false); await this.move(this.wide(), 1.2); }
+  /** Crosses to the city the game is now in, from the one it was in, without a cut. Your ship stays at the quay until you leave again. */
+  async voyage(s: State, from: CityId): Promise<void> {
+    this.clearPins(); this.moveId++; this.drifting = false; await dress(s.outfit);
+    if (this.crossing) { this.world.remove(this.crossing.root); this.crossing.dispose(); }
+    const trip = (this.crossing = new Voyage({ from, to: s.city, outfit: s.outfit, style: FLEET[s.outfit] }, this.sea)); this.world.add(trip.root); this.travelling = true;
+    await trip.sail({
+      look: (shot) => { this.shot = { ...shot, at: shot.at.clone() }; this.stir = 0.3; }, now: () => this.shot, rest: () => this.wide(), swap: () => this.raise(s), tween: (seconds, step) => this.tween(seconds, step),
+      hour: (h) => { this.hour = h; }, haze: (k) => { this.haze = k; }, shade: (spot) => { if (spot) this.sky.frame(spot.x, spot.z, spot.radius); else this.settle(); }, cue: (sound) => this.onCue(sound),
+    });
+    this.travelling = false; this.pinSites(s);
+  }
   /** Where a shop is on the screen, in pixels. */
   spot(site: SiteId): { x: number; y: number } { const p = SPOT[site], v = V(p.x, 3, p.z).project(this.cam); return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight }; }
 
   private clear(stall: Stall): void { this.world.remove(stall.root); stall.dispose(); }
   sync(s: State, celebrate: boolean): void {
-    const month = calendarMonth(s.month), season = ([0, 1, 11].includes(month) ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn') as keyof typeof LEAVES;
-    this.city.leaves.color.setHex(LEAVES[season]); this.snowing = season === 'winter' ? 1 : 0;
+    const month = calendarMonth(s.month), season = ([0, 1, 11].includes(month) ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn') as keyof Place['leaves'];
+    this.city.leaves.color.setHex(this.place.leaves[season]); this.snowing = this.place.snow && season === 'winter' ? 1 : 0; this.sea.mesh.visible = this.here === 'costa' || s.branches.length > 0;
+    this.fill(SITES[sitesIn(s.city)[0]!].season[month]! / BUSIEST);
+    const pier = s.city === 'costa' && s.shops.some((x) => x.site === 'pier'); if (pier && !this.lit) this.city.wake(!celebrate); this.lit = pier;
     const wetClue = s.phase === 'report' && s.report!.shocks.includes(SHOCKS.find((x) => x.id === 'rain')!.result);
     this.gloomGoal = wetClue ? 1 : s.market.mood === 'crash' ? CRASH_GLOOM : season === 'winter' ? 0.38 : 0; this.market.set(s.market.mood);
     const paint = s.memories['rebranded'] !== undefined;
@@ -228,9 +260,11 @@ export class Stage {
     this.crowd.setRushers(s.shops.map((x) => ({ x: SPOT[x.site].x, z: SPOT[x.site].z, n: Math.min(22, Math.round((x.buzz - 1) * 26) + (s.market.mood === 'boom' ? 8 : 0)) })).filter((x) => x.n > 0));
     this.drawFlows(s); this.pinSites(s); this.stir = Math.max(this.stir, celebrate ? 1.6 : 0.2);
   }
+  /** The beach fills up or empties out. The cruise ship needs a while to leave, and its shadow with it. */
+  private fill(busy: number): void { if (busy === this.busy) return; this.stir = Math.max(this.stir, busy > DOCKED !== this.busy > DOCKED ? 8 : 2.5); this.busy = busy; this.city.season(busy); }
   private queueOf(s: State, shop: Shop): { x: number; z: number; dx: number; dz: number; n: number } {
     const m = shop.last ?? trade(s, shop, []), p = SPOT[shop.site], n = Math.min(12, 1 + Math.round(m.sold / 420) + Math.round((m.turnedAway / Math.max(1, m.capacity)) * 6));
-    return shop.site === 'corner' || shop.site === 'station' || shop.site === 'stadium' ? { x: p.x + 1.9, z: p.z + 0.6, dx: 0, dz: -1, n } : { x: p.x + 2.6, z: p.z - 0.6, dx: 0.25, dz: -1, n };
+    const [x, z, dx, dz] = QUEUE[shop.site]; return { x: p.x + x, z: p.z + z, dx, dz, n };
   }
 
   private pinSites(s: State): void {
@@ -249,12 +283,12 @@ export class Stage {
     this.flows.clear(); this.tubes.length = 0;
     if (!s.flows) return;
     const sums = lastFlows(s), cart = V(8, 3, 8), big = Math.max(sums.customers, 1);
-    for (const shop of s.shops) if (shop.site !== 'corner') { const p = SPOT[shop.site]; this.arc('customers', V(p.x, 3, p.z), cart, (shop.last ?? trade(s, shop, [])).sales, big); }
-    for (const id of Object.keys(STOP) as (keyof typeof STOP)[]) { const at = V(...STOP[id]); if (id === 'customers') this.arc(id, at, cart, sums[id], big); else this.arc(id, cart, at, sums[id], big); }
+    for (const shop of s.shops) if (shop !== s.shops[0]) { const p = SPOT[shop.site]; this.arc('customers', V(p.x, 3, p.z), cart, (shop.last ?? trade(s, shop, [])).sales, big); }
+    const { stop } = this.place; for (const id of Object.keys(stop) as (keyof typeof stop)[]) { const at = V(...stop[id]); if (id === 'customers') this.arc(id, at, cart, sums[id], big); else this.arc(id, cart, at, sums[id], big); }
     if (!this.visionGoal) return;
     this.clearPins();
     const who = FLOWS[s.city];
-    for (const id of Object.keys(who) as FlowId[]) if (sums[id] !== 0) this.pin(`flow:${id}`, id === 'kept' ? V(8, 9, 8) : V(...STOP[id]), `${pic(who[id].pic(s), 'face')}<span>${who[id].label}<b>${usd(sums[id])}</b></span>`, `flow ${id === 'customers' || (id === 'kept' && sums.kept > 0) ? 'in' : 'out'} ${id === this.followed ? 'on' : ''}`);
+    for (const id of Object.keys(who) as FlowId[]) if (sums[id] !== 0) this.pin(`flow:${id}`, id === 'kept' ? V(8, 9, 8) : V(...stop[id]), `${pic(who[id].pic(s), 'face')}<span>${who[id].label}<b>${usd(sums[id])}</b></span>`, `flow ${id === 'customers' || (id === 'kept' && sums.kept > 0) ? 'in' : 'out'} ${id === this.followed ? 'on' : ''}`);
   }
   /** Picks one payment out of the crowd. */
   follow(id: FlowId | null, s: State): void { this.followed = id; this.drawFlows(s); }
@@ -274,7 +308,7 @@ export class Stage {
   get inside(): boolean { return this.set !== null; }
 
   /** Swoops down to the pavement in front of a shop. */
-  focus(site: SiteId): void { const p = SPOT[site], big = site === 'diner'; this.clearPins(); this.move({ at: V(p.x, big ? 2.6 : 1.9, p.z), turn: Math.PI / 4 + 0.16, pitch: 0.17, dist: big ? 27 : 19, fov: 36, lift: 0.265 }, 1.25); }
+  focus(site: SiteId): void { const p = SPOT[site], big = this.place.big.includes(site); this.clearPins(); this.move({ at: V(p.x, big ? 2.6 : 1.9, p.z), turn: Math.PI / 4 + 0.16, pitch: 0.17, dist: big ? 27 : 19, fov: 36, lift: 0.265 }, 1.25); }
   home(s: State): void { this.move(this.wide(), 1.2); this.pinSites(s); }
   /** The slow drift behind the start screen. */
   opening(): void { this.shot = { ...this.wide(), turn: 0.35, pitch: 0.58, dist: this.wide().dist * 0.96, lift: -0.05 }; this.drifting = true; }
@@ -291,7 +325,7 @@ export class Stage {
   private readonly truck = new TowTruck();
   /** The tow truck waits this many blocks from the cart. The street empties to watch. */
   async chase(blocks: number): Promise<void> {
-    const cart = SPOT.corner, z = PITCH / 2 - 1.9, goal = cart.x + 1 - blocks * 5.2, first = this.truck.root.parent === null, from = first ? goal - 16 : this.truck.root.position.x;
+    const cart = SPOT.corner, z = PITCH / 2 - 1.9, { block, run } = this.place.chase, goal = cart.x + 1 - blocks * block, first = this.truck.root.parent === null, from = first ? goal - run : this.truck.root.position.x;
     if (first) { this.world.add(this.truck.root); this.traffic.root.visible = false; this.hour = 18.7; void this.move({ at: V(cart.x - 9, 1, cart.z + 3), turn: Math.PI / 4 + 0.1, pitch: 0.5, dist: this.host.clientWidth < this.host.clientHeight ? 74 : 52, fov: 30, lift: 0.2 }, 1.3); }
     await this.tween(this.calm ? 0.3 : 1.5, (k) => { const e = k * k * (3 - 2 * k); this.truck.root.position.set(from + (goal - from) * e, 0, z); this.stir = 0.3; });
   }
@@ -327,7 +361,7 @@ export class Stage {
       const was = f.get(e.pointerId); if (!was) return; const before = f.size === 2 ? span() : null, at = on(e), dx = at.x - was.x, dy = at.y - was.y; f.set(e.pointerId, at); if (this.set || this.travelling) return; far += Math.hypot(dx, dy); if (far < 6) return; this.onStray();
       if (before) { const now = span(); zoom(before.d / now.d); this.shot.turn = keep(this.shot.turn + Math.atan2(Math.sin(now.a - before.a), Math.cos(now.a - before.a)), [Math.PI / 4 - 0.6, Math.PI / 4 + 0.6]); return; }
       const s = this.shot, k = (2 * s.dist * Math.tan((s.fov * Math.PI) / 360)) / this.host.clientHeight, sin = Math.sin(s.turn), cos = Math.cos(s.turn), up = (dy * k) / Math.sin(s.pitch);
-      s.at.x = keep(s.at.x - dx * k * cos - up * sin, LIMIT.x); s.at.z = keep(s.at.z + dx * k * sin - up * cos, LIMIT.z);
+      s.at.x = keep(s.at.x - dx * k * cos - up * sin, this.place.limit.x); s.at.z = keep(s.at.z + dx * k * sin - up * cos, this.place.limit.z);
     });
     const up = (e: PointerEvent) => { if (f.delete(e.pointerId) && !f.size && far < 9 && e.type === 'pointerup') { const at = on(e); this.tapAt(at.x, at.y); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', (e) => { e.preventDefault(); if (this.set || this.travelling) return; this.onStray(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
@@ -365,17 +399,14 @@ export class Stage {
   private outdoors(dt: number): void {
     const u = this.grade.uniforms;
     const s = this.city, mood = this.market, hurry = this.rush * (1 + mood.boom * 0.8 + mood.crash * 0.5), rush = this.calm ? Math.min(1.4, hurry) : hurry, light: Light = this.sky.set(Math.max(this.hour, this.hour + mood.crash * (DUSK - this.hour)) + (this.rush === 1 ? Math.sin(this.time * 0.05) * 0.12 : 0), this.gloom, this.vision, this.shot.dist);
-    const { beam, shade } = this.outside, near = Math.min(1, 40 / this.shot.dist); beam.copy(this.sky.sun.color).multiplyScalar(this.sky.sun.intensity * 0.2); shade.copy(this.sky.fog.color).multiplyScalar(0.42); this.outside.density = (0.006 + near * 0.004 + this.gloom * 0.012) * (1 - this.vision);
+    const { beam, shade } = this.outside, near = Math.min(1, 40 / this.shot.dist); beam.copy(this.sky.sun.color).multiplyScalar(this.sky.sun.intensity * 0.2); shade.copy(this.sky.fog.color).multiplyScalar(0.42); this.outside.density = (0.006 + near * 0.004 + this.gloom * 0.012) * (1 - this.vision) * this.haze;
     this.stir -= dt; if (this.stir > 0 || this.sunWas.distanceTo(this.sky.sun.position) > 3) { this.sunWas.copy(this.sky.sun.position); this.renderer.shadowMap.needsUpdate = true; }
     this.world.environmentIntensity = light.env; this.renderer.toneMappingExposure = light.expo; u['tilt']!.value = Math.min(1, this.shot.dist / 80); this.bloom.strength = 0.06 + light.lamps * 0.4 + this.vision * 0.5; this.sky.dome.material.uniforms['time']!.value = this.time + this.hour * 3;
     for (const [i, m] of s.windows.entries()) m.emissiveIntensity = light.lamps * 0.95 * (this.calm ? 1 : mood.power(this.time, i)); for (const [i, m] of s.signs.entries()) m.emissiveIntensity = (0.22 + light.lamps * 0.8) * (this.calm ? 1 : mood.power(this.time, i + 3)) * (m.userData['power'] as number) * (1 - this.vision * 0.85); for (const m of s.halos) m.opacity = light.lamps * 0.55; for (const [i, l] of s.lamps.entries()) { const blue = i % 2 === 1, lean = mood.siren(this.time) * (blue ? 1 : -1); l.color.setHex(0xffb878).lerp(blue ? SIREN_BLUE : SIREN_RED, mood.crash); l.intensity = light.lamps * 60 * (1 - mood.crash) + mood.crash * (20 + Math.max(0, lean) * 260); }
     for (const v of [...[...this.shops.values()].map((x) => x.view), ...this.rivals.values()]) v.setLamps(light.lamps * (1 - this.vision * 0.6));
     for (const [i, m] of s.ground.entries()) { m.roughness = 1 - this.wet * 0.62; m.color.setScalar(1 - this.wet * 0.42).lerp(new THREE.Color(1.9, 1.95, 2.05), i === 0 ? this.snowing * 0.16 : this.snowing * 0.75); }
-    for (const m of s.water) m.roughness = 0.07 + Math.sin(this.time * 1.7) * 0.03;
-    const ba = this.time * 0.045 + 1.9; s.blimp.position.set(-8 + Math.cos(ba) * 34, 38 + Math.sin(this.time * 0.6) * 0.5, -12 + Math.sin(ba) * 30); s.blimp.rotation.set(0, -ba - Math.PI / 2, Math.sin(this.time * 0.4) * 0.03);
-    const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), fa = this.time * 0.22; for (let i = 0; i < s.birds.count; i++) { const row = Math.ceil(i / 2) * (i % 2 ? 1 : -1), a = fa - Math.abs(row) * 0.05, r = 30 + row * 1.5; bm.compose(V(Math.cos(a) * r, 26 + Math.sin(this.time * 1.1 + i) * 0.4, Math.sin(a) * r), bq.setFromEuler(new THREE.Euler(0, -a + Math.PI, 0)), V(0.6, 0.6 + Math.sin(this.time * 9 + i * 1.3) * 1.2, 0.6)); s.birds.setMatrixAt(i, bm); } s.birds.instanceMatrix.needsUpdate = true;
-    this.truck.tick(this.time); this.traffic.tick(dt, rush, light.lamps, this.isBuilt); this.crowd.tick(dt, rush); mood.tick(dt, this.time, this.calm); for (const { view } of this.shops.values()) if (view instanceof PlayerStall) view.hum(this.time);
-    for (const p of s.steam) { const d = p.userData as { x: number; z: number; t: number }, k = (d.t + this.time * 0.11) % 1; p.position.set(d.x + Math.sin(k * 4 + d.z) * 0.5 + k * 1.6, 0.1 + k * 6, d.z); p.scale.setScalar(1 + k * 4); p.material.opacity = Math.sin(k * Math.PI) * 0.3 * (1 - this.vision); p.material.color.copy(this.sky.sun.color).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(light.night ? 0.35 : 0.9); }
+    s.tick(this.time, dt, light.lamps); if (this.sea.mesh.visible) this.sea.tick(this.time, this.cam.position); this.crossing?.tick(this.time, dt);
+    this.truck.tick(this.time); this.traffic.tick(dt, rush, light.lamps, this.drivable); this.crowd.tick(dt, rush); mood.tick(dt, this.time, this.calm); for (const { view } of this.shops.values()) if (view instanceof PlayerStall) view.hum(this.time);
     const wind = (o: THREE.BufferGeometry, step: number, fall: number, high: number) => { const a = o.attributes['position'] as THREE.BufferAttribute; for (let i = 0; i < a.count; i += step) { let y = a.getY(i) - fall * dt; if (y < 0) y += high; a.setY(i, y); if (step === 2) a.setY(i + 1, y + 1.3); else a.setX(i, a.getX(i) + Math.sin(this.time + i) * dt * 0.35); } a.needsUpdate = true; };
     (this.weather.material as THREE.LineBasicMaterial).opacity = this.wet * 0.36; this.weather.visible = this.wet > 0.02; if (this.weather.visible) wind(this.weather.geometry, 2, 46, 40); (this.snow.material as THREE.PointsMaterial).opacity = this.snowing * 0.8 * (1 - this.vision); this.snow.visible = this.snowing > 0; if (this.snow.visible) wind(this.snow.geometry, 1, 3.2, 40);
     this.weather.position.set(this.shot.at.x, 0, this.shot.at.z); this.snow.position.copy(this.weather.position);
@@ -384,7 +415,7 @@ export class Stage {
     this.bits.forEach((b, i) => { if (b.alive) { b.life -= dt; b.v.y -= 18 * dt; b.p.addScaledVector(b.v, dt); b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; if (b.p.y < 0.2) { b.p.y = 0.2; b.v.multiplyScalar(0.45); b.v.y = Math.abs(b.v.y); } if (b.life < 0) b.alive = false; } const coin = b.kind === 'coins' || b.kind === 'jackpot'; m4.compose(b.p, q.setFromEuler(b.r), b.alive && coin ? one : zero); this.coins.setMatrixAt(i, m4); m4.compose(b.p, q, b.alive && !coin ? one : zero); this.specks.setMatrixAt(i, m4); }); this.coins.instanceMatrix.needsUpdate = this.specks.instanceMatrix.needsUpdate = true;
     if (this.drifting) this.shot.turn += dt * 0.022;
     const { at, turn, pitch, dist, fov } = this.shot, sway = this.calm ? 0 : 1, yaw = turn + Math.sin(this.time * 0.21) * 0.012 * sway, flat = Math.cos(pitch) * dist;
-    this.cam.fov = fov; this.cam.position.set(at.x + Math.sin(yaw) * flat, at.y + Math.sin(pitch) * dist, at.z + Math.cos(yaw) * flat).add(V(Math.sin(this.time * 61) * this.shake * 0.5, Math.cos(this.time * 73) * this.shake * 0.5, 0)); this.cam.lookAt(at);
+    this.cam.fov = fov; this.cam.position.set(at.x + Math.sin(yaw) * flat, at.y + Math.sin(pitch) * dist, at.z + Math.cos(yaw) * flat).add(V(Math.sin(this.time * 61) * this.shake * 0.5, Math.cos(this.time * 73) * this.shake * 0.5, 0)); this.cam.lookAt(at); this.sky.dome.position.copy(this.cam.position);
   }
 
   private placePins(w: number, h: number): void {

@@ -3,7 +3,6 @@ import type { CharacterId } from '../content/cast';
 export type CityId = 'lowside' | 'costa';
 export type Trait = 'shark' | 'builder' | 'gambler' | 'champion';
 export type SupplierId = 'mystery' | 'standard' | 'butcher';
-export type CityId = 'lowside' | 'costa';
 export type SiteId = 'corner' | 'station' | 'plaza' | 'stadium' | 'diner' | 'boardwalk' | 'sands' | 'port' | 'hotel' | 'pier';
 export type ManagerId = 'brenda' | 'gus' | 'priya' | 'dale' | 'nell' | 'skip' | 'coco';
 export type RivalLesson = 'price' | 'quality' | 'buzz';

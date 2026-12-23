@@ -8,7 +8,7 @@ type Block = [number, number];
 export const BEACH = {
   start: [[0, 0], [0, 1], [1, 1], [-1, -1]] as Block[],
   streets: { seasons: [[1, 0]], sands: [[-1, 1]], shutter: [[-1, 0]], port: [[-2, -1], [-1, -2]], hotel: [[0, -1], [1, -1]], pier: [[0, -2], [2, 0], [2, 1]] } satisfies Record<string, Block[]>,
-  limit: { x: [-62, 56], z: [-62, 42] },
+  limit: { x: [-62, 56], z: [-62, 42] } as const,
   /** Blocks people stroll around. */
   homes: [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [-2, -1], [-1, -2], [0, -2], [2, 0]] as Block[],
   /** Where a car may drive: never on the boardwalk, and never off the quay. */
@@ -31,6 +31,6 @@ export function* buildBeachSlowly(): Generator<void, CityModel> {
   for (const t of tiles) { yield; mergeStatic(t.root); }
   return {
     root, tiles, lamps, blimp: null, ground: town.ground, leaves: town.leaves, windows: parts.flatMap((p) => p.windows), signs: parts.flatMap((p) => p.signs), halos: parts.flatMap((p) => p.halos),
-    tick: (time, dt, light) => { for (const p of parts) p.tick(time, dt, light); fly(time); }, season: (busy) => { for (const p of parts) p.season(busy); }, dispose: () => giveBack(root),
+    tick: (time, dt, light) => { for (const p of parts) p.tick(time, dt, light); fly(time); }, season: (busy) => { for (const p of parts) p.season(busy); }, wake: (now) => shore.wake(now), dispose: () => giveBack(root),
   };
 }
