@@ -1,7 +1,9 @@
 import type { CityId, FlowId, State } from '../sim/types';
 import { CAST } from './cast';
 import { CITIES } from './cities';
-import { MANAGERS, SUPPLIERS } from './sites';
+import { DISHES } from './dishes';
+import { MANAGERS } from './sites';
+import { supplierOf } from './suppliers';
 
 interface Stop {
   /** Whose picture is on the label. */
@@ -11,7 +13,8 @@ interface Stop {
   who: (s: State) => string;
   why: string;
 }
-const mainSupplier = (s: State) => [...s.shops].sort((a, b) => (b.last?.ingredients ?? 0) - (a.last?.ingredients ?? 0))[0]!.supplier;
+/** The shop that buys the most food speaks for the rest. */
+const main = (s: State) => [...s.shops].sort((a, b) => (b.last?.ingredients ?? 0) - (a.last?.ingredients ?? 0))[0]!;
 
 /** These are the same people wherever you are. */
 const EVERYWHERE: Pick<Record<FlowId, Stop>, 'home' | 'land' | 'partners' | 'kept'> = {
@@ -25,8 +28,8 @@ const EVERYWHERE: Pick<Record<FlowId, Stop>, 'home' | 'land' | 'partners' | 'kep
 export const FLOWS: Record<CityId, Record<FlowId, Stop>> = {
   lowside: {
     ...EVERYWHERE,
-    customers: { pic: () => 'hotdog', label: 'Customers', who: () => 'People buying hot dogs', why: 'Every red line on this map is paid out of this green one.' },
-    supplier: { pic: mainSupplier, label: 'Ingredients', who: (s) => SUPPLIERS[mainSupplier(s)].name, why: 'The delivery truck comes in by road and leaves with this. Sell more hot dogs and you **pay more**.' },
+    customers: { pic: (s) => main(s).dish, label: 'Customers', who: (s) => `People buying ${DISHES[main(s).dish].unit}`, why: 'Every red line on this map is paid out of this green one.' },
+    supplier: { pic: (s) => `van-${main(s).supplier}`, label: 'Ingredients', who: (s) => supplierOf(main(s)).name, why: 'The delivery truck comes in by road and leaves with this. The more you sell, the **more you pay**.' },
     rent: { pic: () => 'lorraine', label: 'Rent', who: () => `${CAST.lorraine.name}, your landlord`, why: 'She owns the ground under your shops. That building is her office, **Pike Homes**. She gets the same if you sell one hot dog or a thousand.' },
     wages: { pic: () => 'hire', label: 'Wages', who: () => 'Your crew, on their way home', why: 'They live in the row houses past the park. Managers are in here too. They get paid **before you do**.' },
     bank: { pic: () => 'penelope', label: 'Loans', who: () => `${CAST.penelope.name}, First Reluctant Bank`, why: "Morty's old debt, and anything you've borrowed since. It stops when the loan is **paid off**." },
@@ -34,8 +37,8 @@ export const FLOWS: Record<CityId, Record<FlowId, Stop>> = {
   },
   costa: {
     ...EVERYWHERE,
-    customers: { pic: () => 'hotdog', label: 'Customers', who: () => 'People in sandals', why: 'In July this line is a river. In January you can count it by hand. **Everything red has to survive both.**' },
-    supplier: { pic: mainSupplier, label: 'Ingredients', who: (s) => `${SUPPLIERS[mainSupplier(s)].name}, by ship`, why: 'It comes over on the morning boat, packed in ice. Sell more hot dogs and you **pay more**.' },
+    customers: { pic: (s) => main(s).dish, label: 'Customers', who: () => 'People in sandals', why: 'In July this line is a river. In January you can count it by hand. **Everything red has to survive both.**' },
+    supplier: { pic: (s) => `van-${main(s).supplier}`, label: 'Ingredients', who: (s) => `${supplierOf(main(s)).name}, by ship`, why: 'It comes over on the morning boat, packed in ice. The more you sell, the **more you pay**.' },
     rent: { pic: () => 'sterling', label: 'Rent', who: () => `${CAST.sterling.name}, who owns the view`, why: "The whole seafront is his, and the **Grand Hotel** is where he counts it. He charges the same in a month when nobody comes." },
     wages: { pic: () => 'hire', label: 'Wages', who: () => 'Your crew, on their way home', why: 'They live in the streets behind the hotel, where the sea is a rumor. They get paid **before you do**.' },
     bank: { pic: () => 'penelope', label: 'Loans', who: () => 'First Reluctant Bank, Seaside Branch', why: 'The same bank, with a shell on the counter. Your loans came along for the trip. They stop when they are **paid off**.' },

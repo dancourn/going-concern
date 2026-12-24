@@ -5,6 +5,7 @@ import { STOCKS, STOCK_IDS } from '../content/stocks';
 import { isOpen } from '../content/levels';
 import { shopAt } from '../sim/actions';
 import { calendarMonth, unitCost } from '../sim/market';
+import { supplierOf } from '../content/suppliers';
 import { dishesOpen, knows, tasteOf, untried } from '../sim/menu';
 import { biggest, growCost, landPays, nextPlot } from '../sim/estate';
 import { lot, pieceOf, stakePrice, valueOf } from '../sim/exchange';
@@ -15,21 +16,22 @@ import { money, rich, signed } from './format';
 import { pic } from './pictures';
 
 const months = (n: number): string => `${n} ${n === 1 ? 'month' : 'months'}`;
-const weather = (d: DishId, s: State): string => { const c = DISHES[d].climate, now = climateIn(c, calendarMonth(s.month)); return c === 'any' ? 'Sells all year.' : `${c === 'hot' ? 'For warm days' : 'For cold days'}: ${now >= 1.05 ? '<em class="now">right now</em>' : now <= 0.9 ? 'not this month' : 'fair this month'}.`; };
+export const weather = (d: DishId, s: State): string => { const c = DISHES[d].climate, now = climateIn(c, calendarMonth(s.month)); return c === 'any' ? 'Sells all year.' : `${c === 'hot' ? 'For warm days' : 'For cold days'}: ${now >= 1.05 ? '<em class="now">right now</em>' : now <= 0.9 ? 'not this month' : 'fair this month'}.`; };
 const mood = (s: State, site: SiteId, d: DishId): string => { if (!knows(s, site, d)) return '<b class="taste">?</b>'; const t = tasteOf(s, site, d); return `<b class="taste ${t}" aria-label="${TASTES[t].name}">${t === 'love' ? pic('heart') : t === 'like' ? '+' : '&minus;'}</b>`; };
 
-/** What this stand sells, and how much the street cares. */
-export function menuPart(s: State, site: SiteId, offers: Offers, d: Draft): string {
+const SKY = { hot: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M20 4l-2 2M6 18l-2 2" stroke-width="2.6" stroke-linecap="round"/></svg>', cold: '<svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 3l3 3 3-3M9 21l3-3 3 3" fill="none" stroke-width="2.4" stroke-linecap="round"/></svg>' };
+/** What this stand could sell instead, how much the street cares, and whether it is the time of year for it. */
+export function menuPart(s: State, site: SiteId, offers: Offers): string {
   if (!isOpen(s, 'menu')) return '';
-  const shop = shopAt(s, site), left = untried(s, site).length, picked = d.pick?.startsWith('serve:');
-  const cards = dishesOpen(s).map((id) => {
-    const x = DISHES[id], mine = id === shop.dish, o = { act: `serve:${id}`, title: x.name, note: `${s.craze?.dish === id ? '<em class="now">Everybody wants it.</em> ' : ''}${weather(id, s)}`, pic: pic(id) };
-    const cost = `$${unitCost(s, { ...shop, dish: id }).toFixed(2)}`, known = knows(s, site, id) ? `${TASTES[tasteOf(s, site, id)].name}.` : 'Nobody here has tried it. You find out at the end of the month.';
-    const c = mine ? { ...o, act: 'unpick', on: !picked, price: 'Now' } : offers.add({ ...o, price: money(x.setup), off: s.cash < x.setup }, `${x.blurb} **${known}** ${cost} to make.`);
-    return `<button class="card dish ${c.on ? 'on' : ''}" data-do="${c.act}" ${'off' in c && c.off ? 'disabled' : ''}>${mood(s, site, id)}<span class="art">${c.pic}</span><strong>${c.title}</strong><small>${c.note}</small><b class="tag">${c.price}</b></button>`;
+  const shop = shopAt(s, site), left = untried(s, site).length;
+  const cards = dishesOpen(s).filter((id) => id !== shop.dish).map((id) => {
+    const x = DISHES[id], known = knows(s, site, id) ? `${TASTES[tasteOf(s, site, id)].name}.` : 'Nobody here has tried it. You find out at the end of the month.', off = s.cash < x.setup, right = climateIn(x.climate, calendarMonth(s.month)) >= 1.05;
+    const c = offers.add({ act: `serve:${id}`, title: x.name, note: '', price: money(x.setup), off }, `${x.blurb} **${known}** ${isOpen(s, 'suppliers') ? `Comes from **${supplierOf({ dish: id, supplier: shop.supplier }).name}**, at ` : ''}$${unitCost(s, { ...shop, dish: id }).toFixed(2)} each. ${weather(id, s)}`);
+    return `<button class="dish ${c.on ? 'on' : ''} ${s.craze?.dish === id ? 'craze' : ''}" data-key="${id}" data-do="${c.act}" ${off ? 'disabled' : ''}>${mood(s, site, id)}${x.climate === 'any' ? '' : `<i class="sky ${x.climate} ${right ? 'right' : ''}">${SKY[x.climate]}</i>`}<span class="art">${pic(id)}</span><strong>${x.name}</strong><b class="tag">${c.price}</b></button>`;
   }).join('');
   const ask = left ? `<div class="opts">${row(offers.add({ act: 'askaround', pic: pic('edna'), title: 'Ask around', note: `Find out what they think of ${Math.min(3, left)} more ${left === 1 ? 'dish' : 'dishes'}` }, 'You stand in your own queue in a hat, and listen.'))}</div>` : '';
-  return part('What you sell', `<div class="shelfs cards">${cards}</div>${ask}`, `${left ? `${left} untried` : 'You know this street'}`, 'menu');
+  const craze = s.craze && s.craze.dish !== shop.dish && dishesOpen(s).includes(s.craze.dish) ? `<p class="note"><em class="now">Everybody wants ${DISHES[s.craze.dish].name.toLowerCase()} right now.</em></p>` : '';
+  return part('Sell something else', `${craze}${ask}<div class="dishes">${cards}</div>`, left ? `${left} untried` : 'You know this street', 'menu');
 }
 /** Things that are going on for a while. */
 export function spellStrip(s: State, site: SiteId | null): string {
@@ -44,7 +46,7 @@ export function landSheet(s: State, d: Draft): string {
     const o = { act: `enlarge:${i}`, pic: pic(x.build), title: `${SIZES[x.size - 1]} ${b.name.toLowerCase()}`, note: `${b.effect}${pays > 0 ? ` <em class="now">${money(pays)} this month.</em>` : ''}` };
     return full ? `<div class="opt still pictured">${o.pic}<p><b>${o.title}</b><small>${rich(o.note)}</small></p></div>` : row(offers.add({ ...o, price: money(price), off: s.cash < price }, `Makes it **${SIZES[x.size as 1 | 2].toLowerCase()}**. Everything it does, it does once more.`)); }).join('');
   const build = cost === null ? '<p class="note">All six plots are yours. The sheep have moved to the roof.</p>' : `<p class="note">Plot ${s.land.length + 1} of 6 costs <b>${money(cost)}</b>, whatever you put on it. The next one will cost more.</p><div class="cards">${BUILD_IDS.map((id) => { const c = offers.add({ act: `build:${id}`, pic: pic(id), title: BUILDS[id].name, note: BUILDS[id].effect, price: money(cost), off: s.cash < cost }, `${BUILDS[id].blurb} You will have ${money(s.cash - cost)} left.`); return `<button class="card ${c.on ? 'on' : ''}" data-do="${c.act}" ${c.off ? 'disabled' : ''}><span class="art">${c.pic}</span><strong>${c.title}</strong><small>${rich(c.note)}</small></button>`; }).join('')}</div>`;
-  return object('land', `<div class="meadow lid">${pic('sheep')}<h2>The open land</h2>${tools()}</div>`, `${help('land', d)}${s.land.length ? part('Yours', `<div class="opts">${mine}</div>`, total > 0 ? `${signed(total)} this month` : '') : quote('marge', '"It\'s a field. Your uncle used to eat lunch there."', 'He always said somebody ought to do something with it.')}${part('Build something', build)}`, offers.foot, 'unlatch');
+  return object('land', `<div class="meadow lid">${pic('sheep')}<h2>The open land</h2>${tools()}</div>`, `${help('land', d)}${s.land.length ? part('Yours', `<div class="opts">${mine}</div>`, total > 0 ? `${signed(total)} this month` : '') : quote('marge', '"It\'s a field. Your uncle used to eat lunch there."', 'He always said somebody ought to do something with it.')}${part('Build something', build, '', 'build')}`, offers.foot, 'unlatch');
 }
 
 const chart = (past: number[]): string => { const xs = [past[0]!, ...past], lo = Math.min(...xs) * 0.97, hi = Math.max(...xs) * 1.03, n = xs.length - 1, pts = xs.map((v, i) => `${((i / n) * 100).toFixed(1)} ${(38 - ((v - lo) / Math.max(0.01, hi - lo)) * 34).toFixed(1)}`).join('L'), up = xs.at(-1)! >= xs[0]!; return `<svg class="line" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M${pts}L100 40L0 40z" fill="${up ? '#2fe39a' : '#ff6a5a'}" opacity=".18"/><path d="M${pts}" fill="none" stroke="${up ? '#2fe39a' : '#ff6a5a'}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`; };
@@ -57,8 +59,8 @@ ${q.shares ? `<p class="held">${q.shares.toLocaleString()} shares, worth <b>${mo
 export function exchangeSheet(s: State, d: Draft): string {
   const piece = pieceOf(s), price = piece ? stakePrice(s, piece) : 0, waited = s.memories['stake'] === s.month;
   const chair = s.stake >= CONTROL ? '"Would you like the good pen?"' : s.stake >= SEAT ? '"You are in my father\'s chair."' : s.stake > 0 ? '"How... enterprising."' : '"It isn\'t for sale. Well. *Technically.*"';
-  const holdings = !isOpen(s, 'takeover') ? '' : part('Worthington Holdings', `${quote('sterling', chair, s.stake >= CONTROL ? 'It is yours. He asked to keep the desk.' : `At ${SEAT}% you vote on your own rent. At ${CONTROL}% you own it.`)}<div class="stake"><i style="width:${(s.stake / CONTROL) * 100}%"></i><b style="left:${(SEAT / CONTROL) * 100}%"></b><span>${s.stake}% yours</span></div>${piece ? `<button class="go" data-do="stake" ${waited || s.cash < price ? 'disabled' : ''}>${waited ? 'Next piece next month' : s.cash < price ? `${piece}% costs ${money(price)}` : `Buy ${piece}% for ${money(price)}`}</button>` : s.stake < CONTROL ? '<p class="note">Nobody is selling any more of it yet. Reach your next goal, and they will come to you.</p>' : ''}`, `${s.stake}%`);
-  return object('exchange', `<div class="boardroom lid"><h2>The exchange</h2>${tools()}</div>`, `${help('exchange', d)}<div class="stats n2"><div><small>Cash</small><span class="num">${money(s.cash)}</span></div><div><small>Made from selling</small><span class="num ${s.gains ? 'up' : ''}">${money(s.gains)}</span></div></div>${holdings}${part('On the board', `<div class="stocks">${STOCK_IDS.map((id) => ticket(s, id)).join('')}</div>`, s.market.mood === 'calm' ? 'A calm month' : s.market.mood === 'boom' ? 'Everybody is a genius' : 'Everybody is frightened')}`, '', 'up');
+  const holdings = !isOpen(s, 'takeover') ? '' : part('Worthington Holdings', `${quote('sterling', chair, s.stake >= CONTROL ? 'It is yours. He asked to keep the desk.' : `At ${SEAT}% you vote on your own rent. At ${CONTROL}% you own it.`)}<div class="stake"><i style="width:${(s.stake / CONTROL) * 100}%"></i><b style="left:${(SEAT / CONTROL) * 100}%"></b><span>${s.stake}% yours</span></div>${piece ? `<button class="go" data-do="stake" ${waited || s.cash < price ? 'disabled' : ''}>${waited ? 'Next piece next month' : s.cash < price ? `${piece}% costs ${money(price)}` : `Buy ${piece}% for ${money(price)}`}</button>` : s.stake < CONTROL ? '<p class="note">Nobody is selling any more of it yet. Reach your next goal, and they will come to you.</p>' : ''}`, `${s.stake}%`, 'stake');
+  return object('exchange', `<div class="boardroom lid"><h2>The exchange</h2>${tools()}</div>`, `${help('exchange', d)}<div class="stats n2"><div><small>Cash</small><span class="num">${money(s.cash)}</span></div><div><small>Made from selling</small><span class="num ${s.gains ? 'up' : ''}">${money(s.gains)}</span></div></div>${holdings}${part('On the board', `<div class="stocks">${STOCK_IDS.map((id) => ticket(s, id)).join('')}</div>`, s.market.mood === 'calm' ? 'A calm month' : s.market.mood === 'boom' ? 'Everybody is a genius' : 'Everybody is frightened', 'board')}`, '', 'up');
 }
 
 /** Three thoughts in the shower. You can only write one of them down before the paper gets wet. */

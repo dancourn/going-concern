@@ -20,7 +20,7 @@ describe('the books', () => {
       const s = newGame(seed, 0);
       for (let m = 0; m < 60; m++) audited(s, (x) => { while (x.moves > 0 && random(x) < 0.7) randomPlay(x); });
     }
-  }, 30000);
+  });
   it('replay identically from the same seed', () => {
     const run = () => { const s = newGame(7, 0); for (let m = 0; m < 30; m++) audited(s, sensible); return JSON.stringify(s); };
     expect(run()).toBe(run());
@@ -43,7 +43,7 @@ describe('balance', () => {
       console.log(n, 'lazy', mid(lazy, (x) => x.worth), 'broke', lazy.filter((x) => x.broke).length, '| good', mid(good, (x) => x.worth), 'cash', mid(good, (x) => x.cash), 'second', mid(good, (x) => x.second), 'shops', mid(good, (x) => x.shops), 'broke', good.filter((x) => x.broke).length, 'rivalDef', mid(good, (x) => x.rival), 'events', mid(good, (x) => x.ev));
       expect(mid(good, (x) => x.worth)).toBeGreaterThan(mid(lazy, (x) => x.worth));
     }
-  }, 20000);
+  });
   it('lets five managed shops keep their income, however often Chip comes back', () => {
     const bosses: ManagerId[] = ['priya', 'gus', 'dale', 'brenda'], years = [0, 0, 0, 0, 0];
     for (let seed = 1; seed <= 4; seed++) {
@@ -72,7 +72,7 @@ describe('the four scenes', () => {
     const mean = (f: (s: State) => void): number => Array.from({ length: 240 }, (_, i) => night(i + 1, f)).reduce((a, b) => a + b, 0) / 240, good = mean(careful), wild = mean((s) => { const x = s.scene!; if (x.kind === 'poker' && x.you > x.call && x.them > 0) raise(s); else see(s); });
     console.log('poker, chips a night of 12: reading tells', good.toFixed(1), 'always raising', wild.toFixed(1));
     expect(good).toBeGreaterThan(0.5); expect(good).toBeGreaterThan(wild);
-  }, 20000);
+  });
   it('has a table limit, and only seats Chip while he is in town', () => {
     const s = established(1), met = (): Set<string> => new Set(Array.from({ length: 80 }, () => startPoker(s).who));
     s.cash = 1e9; expect(Math.max(...stakes(s).map((x) => x.chip * CHIPS))).toBeLessThanOrEqual(21000);
@@ -107,7 +107,7 @@ describe('levels', () => {
     for (let seed = 1; seed <= 8; seed++) { const s = newGame(seed, 0); for (let m = 0; m < 340; m++) { const before = s.level; audited(s, sensible); expect(s.level - before).toBeLessThanOrEqual(3); for (let l = before; l < Math.min(s.level, LEVELS.length + 1); l++) at[l - 1]!.push(s.month - 1); } }
     console.log(LEVELS.map((l, i) => { const xs = at[i]!.sort((a, b) => a - b); return `${i + 1} ${l.opens.name}: month ${xs[Math.floor(xs.length / 2)]} (${xs.length}/8)`; }).join('\n'));
     for (const xs of at) expect(xs.length).toBeGreaterThan(6);
-  }, 30000);
+  });
   it('keeps locked things locked', () => { const s = newGame(1, 0); expect(() => hire(s, 'corner')).toThrow(/unlocked/); expect(() => openShop(s, 'station')).toThrow(/unlocked/); expect(goalMet(s)).toBe(false); });
 });
 
@@ -120,5 +120,5 @@ describe('booms and crashes', () => {
     }
     console.log('months by mood', months);
     expect(months.boom).toBeGreaterThan(50); expect(months.crash).toBeGreaterThan(50); expect(months.calm).toBeGreaterThan(months.boom + months.crash);
-  }, 20000);
+  });
 });

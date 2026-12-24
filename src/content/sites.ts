@@ -1,4 +1,4 @@
-import type { CityId, ManagerId, SiteId, SupplierId } from '../sim/types';
+import type { CityId, ManagerId, SiteId } from '../sim/types';
 import type { Unlock } from './levels';
 
 export interface Site {
@@ -21,12 +21,6 @@ export const SITES: Record<SiteId, Site> = {
   port: { id: 'port', city: 'costa', needs: 'port', name: 'Cruise Port', blurb: 'The ships come when the beach is empty. Four thousand people, all hungry, all wearing the same lanyard.', traffic: 9500, willingness: 2, rent: 8000, openCost: 120000, season: [1.6, 1.6, 1.4, 1.1, 0.8, 0.5, 0.4, 0.4, 0.7, 1.2, 1.5, 1.7] },
   hotel: { id: 'hotel', city: 'costa', needs: 'hotel', name: 'Grand Hotel', blurb: 'Guests in robes who sign for everything. The rent signs for you.', traffic: 11000, willingness: 3, rent: 13500, openCost: 180000, season: [0.7, 0.8, 0.9, 1, 1, 1.2, 1.3, 1.3, 1, 0.9, 0.8, 1.1] },
   pier: { id: 'pier', city: 'costa', needs: 'pier', name: 'Shop Six', blurb: "The end of the old pier. Morty's name is still on it, if you know where to look.", traffic: 15000, willingness: 2.6, rent: 12500, openCost: 250000, season: [0.4, 0.4, 0.7, 1, 1.3, 1.6, 1.8, 1.8, 1.2, 0.8, 0.5, 0.6] },
-};
-
-export const SUPPLIERS: Record<SupplierId, { name: string; blurb: string; cost: number; quality: number }> = {
-  mystery: { name: 'Mystery Tubes Ltd.', blurb: 'The label says "contains food".', cost: 0.9, quality: 32 },
-  standard: { name: 'Sal & Family', blurb: "Honest sausages. Sal knows the pigs' names.", cost: 1.4, quality: 56 },
-  butcher: { name: 'Heritage Butcher', blurb: 'Each hot dog comes with a biography.', cost: 2.1, quality: 84 },
 };
 
 export interface Manager {

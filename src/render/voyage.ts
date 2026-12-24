@@ -76,7 +76,7 @@ function hotdog(k: Kit, stuff: Stuff, tones: [number, number, number], size: num
 const NAMES = ['PROBABLY FINE', 'S.S. SOLVENT', 'WIENER TAKES ALL'] as const;
 function signs(style: Style): THREE.CanvasTexture {
   return texture(canvas(1024, 512, (c) => {
-    const [back, ink] = ([['#efe2c4', '#b8321f'], ['#1f2f57', '#ffd27a'], ['#fffaf0', '#1f2f57']] as const)[style], font = (size: number): string => `${size}px ${style === 1 ? '"Alfa Slab One"' : '"Bagel Fat One"'}`; c.fillStyle = back; c.fillRect(0, 0, 1024, 192); c.fillStyle = ink; c.textBaseline = 'middle';
+    const [back, ink] = ([['#efe2c4', '#b8321f'], ['#1f2f57', '#ffd27a'], ['#fffaf0', '#1f2f57']] as const)[style], font = (size: number): string => `${size}px ${style === 1 ? '"Alfa Slab One"' : '"Lilita One"'}`; c.fillStyle = back; c.fillRect(0, 0, 1024, 192); c.fillStyle = ink; c.textBaseline = 'middle';
     c.font = font(150); c.font = font(150 * Math.min(1, 940 / c.measureText(NAMES[style]).width)); let x = (1024 - c.measureText(NAMES[style]).width) / 2;
     // The ferry's name was painted by hand, on a windy day.
     for (const [i, ch] of [...NAMES[style]].entries()) { const w = c.measureText(ch).width; c.save(); c.translate(x + w / 2, 100); if (style === 0) { c.rotate(Math.sin(i * 2.7) * 0.09); c.translate(0, Math.sin(i * 4.1) * 9); } c.fillText(ch, -w / 2, 0); c.restore(); x += w; }

@@ -1,4 +1,5 @@
-import { MANAGERS, SITES, SUPPLIERS } from '../content/sites';
+import { MANAGERS, SITES } from '../content/sites';
+import { supplierOf } from '../content/suppliers';
 import { DISHES, climateIn } from '../content/dishes';
 import { modsOf } from './mods';
 import { pull } from './menu';
@@ -30,7 +31,7 @@ export const activeShocks = (s: State): Shock[] => [
 
 export function unitCost(s: State, shop: Shop): number {
   const waste = shop.manager ? MANAGERS[shop.manager].waste : 1;
-  return SUPPLIERS[shop.supplier].cost * DISHES[shop.dish].cost * modsOf(s, shop.site).cost * s.ingredientDeal * waste * (hasPartner(s, 'delphine') ? 0.94 : 1);
+  return supplierOf(shop).cost * DISHES[shop.dish].cost * modsOf(s, shop.site).cost * s.ingredientDeal * waste * (hasPartner(s, 'delphine') ? 0.94 : 1);
 }
 
 export const rentOf = (s: State, shop: Shop): number => Math.round(shop.rent * modsOf(s, shop.site).rent * (1 - (shop.manager ? MANAGERS[shop.manager].rentCut : 0)) * (hasPartner(s, 'lorraine') ? 0.88 : 1));
@@ -101,7 +102,7 @@ export function managerPlan(s: State, shop: Shop, boss: ManagerId): { price: num
 export function driftReputation(s: State, shop: Shop, m: ShopMonth): void {
   const service = m.wanted === 0 ? 1 : m.sold / m.wanted;
   const manager = shop.manager ? MANAGERS[shop.manager].reputation : 0;
-  const { rep, fade } = modsOf(s, shop.site), target = SUPPLIERS[shop.supplier].quality * 0.72 + service * 28 + manager + rep;
+  const { rep, fade } = modsOf(s, shop.site), target = supplierOf(shop).quality * 0.72 + service * 28 + manager + rep;
   shop.reputation = clamp(shop.reputation + (target - shop.reputation) * 0.22, 0, 100);
   shop.buzz = 1 + (shop.buzz - 1) * (1 - 0.4 * fade);
 }

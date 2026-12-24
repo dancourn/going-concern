@@ -33,7 +33,7 @@ describe('two cities', () => {
       for (let m = 0; m < 70; m++) { const was = s.city; audited(s, (x) => { while (x.moves > 0 && random01(x) < 0.8) randomPlay(x); }); if (s.city !== was) sailed++; shut += s.shops.filter((x) => x.shut !== null).length; troubled += s.branches.filter((b) => b.trouble).length; }
     }
     console.log({ sailed, shut, troubled }); expect(sailed).toBeGreaterThan(50); expect(shut).toBeGreaterThan(20); expect(troubled).toBeGreaterThan(20);
-  }, 60000);
+  });
 
   it('need somebody left in charge, and a move', () => {
     const s = traveller(1); const cost = SITES.boardwalk.openCost, cash = s.cash, worth = netWorth(s);
@@ -88,7 +88,7 @@ describe('goals', () => {
       for (let m = 0; m < 150; m++) { audited(s, seed % 2 ? sensible : (x) => { while (x.moves > 0 && random01(x) < 0.7) randomPlay(x); }); expect(goalOf(s).need).toBeGreaterThan(0); expect(Number.isSafeInteger(s.cash)).toBe(true); }
       expect(isOpen(s, 'pier')).toBe(true); expect(s.level).toBeGreaterThanOrEqual(LAST_LEVEL);
     }
-  }, 60000);
+  });
 });
 
 describe('old saves', () => {

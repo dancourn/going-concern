@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { BuildId, Plot } from '../sim/types';
 import { PLOT_AT } from '../content/land';
 import { PITCH } from './city';
+import type { Part } from './assembly';
 import { Heap, LAND, ball, box, rod } from './fields';
 
 const WALL = 0xf4e6c8, RED = 0xd6402c, ROOF = 0x8a4a3a, WHITE = 0xfaf6ec, DARK = 0x3a3230, WOOD = 0xa9713f, GLASS = 0x8fd0e8, LIT = 0xffdf8a, LEAF = 0x5f9a3a, GREY = 0x8a90a4, YOLK = 0xffc531;
@@ -32,21 +33,22 @@ const RAISE: Record<BuildId, (h: Heap, n: number) => Spin[]> = {
 export class Estate {
   readonly root = new THREE.Group();
   private readonly paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-  private readonly up: { key: string; root: THREE.Group; age: number }[] = [];
+  private readonly up: { key: string; root: THREE.Group }[] = [];
   private readonly turning: { mesh: THREE.Object3D; speed: number; at: number }[] = [];
-  /** Shows this land. Whatever is new grows out of the ground, unless it was there when you arrived. */
-  sync(land: Plot[], fresh: boolean): void {
+  /** What stands on one plot. */
+  at(plot: number): THREE.Group { return this.up[plot]!.root; }
+  /** Shows this land. */
+  sync(land: Plot[]): void {
     land.forEach((x, i) => {
       const key = `${x.build}${x.size}`, had = this.up[i];
       if (had?.key === key) return;
       if (had) { this.root.remove(had.root); had.root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); for (let k = this.turning.length - 1; k >= 0; k--) if (this.turning[k]!.at === i) this.turning.splice(k, 1); }
       const root = new THREE.Group(), h = new Heap(), [a, b] = PLOT_AT[i]!; root.position.set(a * PITCH, LAND, b * PITCH);
-      for (const s of RAISE[x.build](h, x.size)) { const mesh = s.parts.mesh(this.paint); mesh.position.copy(s.at); root.add(mesh); this.turning.push({ mesh, speed: s.speed * (x.build === 'fair' && s.at.y < 1 ? -1 : 1), at: i }); mesh.userData['flat'] = x.build === 'fair' && s.at.y < 1; }
-      root.add(h.mesh(this.paint)); this.root.add(root); this.up[i] = { key, root, age: fresh ? 0 : 1 };
+      for (const s of RAISE[x.build](h, x.size)) { const mesh = s.parts.mesh(this.paint); mesh.position.copy(s.at); mesh.userData['parts'] = (mesh.userData['parts'] as Part[]).map((p) => ({ ...p, turn: p.turn + h.size })); root.add(mesh); this.turning.push({ mesh, speed: s.speed * (x.build === 'fair' && s.at.y < 1 ? -1 : 1), at: i }); mesh.userData['flat'] = x.build === 'fair' && s.at.y < 1; }
+      root.add(h.mesh(this.paint)); this.root.add(root); this.up[i] = { key, root };
     });
   }
   tick(dt: number): void {
-    for (const x of this.up) if (x.age < 1) { x.age = Math.min(1, x.age + dt / 0.9); const k = x.age - 1, e = 1 + 2.7 * k ** 3 + 1.7 * k ** 2; x.root.scale.set(1, Math.max(0.01, e), 1); }
     for (const t of this.turning) if (t.mesh.userData['flat']) t.mesh.rotation.y += dt * t.speed; else t.mesh.rotation.z += dt * t.speed;
   }
 }

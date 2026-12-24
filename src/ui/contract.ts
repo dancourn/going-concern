@@ -11,7 +11,7 @@ const RENT = SITES.pier.rent;
 const LATER: Record<Trap, string> = {
   upward: `Rent goes up every January. ${money(RENT * REVIEW)} more a month, for a start.`,
   share: 'A tenth of everything Shop Six sells is his.',
-  sausages: 'Shop Six serves Mystery Tubes. Forever.',
+  sausages: 'His cousin supplies Shop Six. Forever.',
   always: 'Shop Six can never close for winter.',
   guarantee: 'If you go broke, the tow truck starts closer.',
 };

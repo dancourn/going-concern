@@ -9,9 +9,10 @@ const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() =
 /** Waits until what was just changed can be seen. */
 export const shown = async (): Promise<void> => { await frame(); await frame(); };
 
-/** How the screen is covered: the shop doors, blinds, a runaway hot dog, a metal shutter, a clapperboard, or just the coin. */
-export type Look = 'coin' | 'doors' | 'blinds' | 'dog' | 'drop' | 'clapper';
+/** How the screen is covered: the shop doors, blinds, a runaway hot dog, a metal shutter, a clapperboard, or just the coin. Most of the time the city simply melts into what comes next (Stage.cut), and only light passes over the screen. */
+export type Look = 'light' | 'coin' | 'doors' | 'blinds' | 'dog' | 'drop' | 'clapper';
 const LOOKS: Record<Look, { shut: [cue: Cue, at: number][]; open: Cue }> = {
+  light: { shut: [['whoosh', 0]], open: 'sparkle' },
   coin: { shut: [['whoosh', 0]], open: 'sparkle' },
   doors: { shut: [['creak', 0], ['slam', 260]], open: 'ding' },
   blinds: { shut: [['ratchet', 0]], open: 'whoosh' },
@@ -25,26 +26,29 @@ export class Curtain {
   busy = false;
   /** Resolves once you can see what is behind it. */
   lifted: Promise<void> = Promise.resolve();
-  constructor(private readonly host: HTMLElement, private readonly sound: Sound) { host.innerHTML = `${'<b></b>'.repeat(5)}<em>${pic('hotdog')}</em><div class="flip">${COIN}</div><i></i>`; }
+  constructor(private readonly host: HTMLElement, private readonly sound: Sound) { host.innerHTML = `${'<b></b>'.repeat(5)}${'<u></u>'.repeat(3)}<em>${pic('hotdog')}</em><div class="flip">${COIN}</div><i></i>`; }
+  private leaving = 0;
   async over(change: () => void | Promise<void>, look: Look = 'coin'): Promise<void> {
     if (this.busy) throw new Error('The curtain is already closed');
     this.busy = true;
     let lift = (): void => {};
     this.lifted = new Promise((r) => { lift = r; });
+    clearTimeout(this.leaving); this.host.classList.remove('gone');
     this.host.dataset['look'] = look;
     this.host.getBoundingClientRect(); // takes its place at the edge before it starts to move
     this.host.classList.add('shut');
     for (const [cue, at] of LOOKS[look].shut) setTimeout(() => this.sound.play(cue), at);
-    this.sound.hush();
-    await wait(360);
-    await Promise.all([change(), wait(620)]); // one full flip of the coin
+    const light = look === 'light';
+    if (!light) this.sound.hush();
+    await wait(light ? 260 : 380);
+    await Promise.all([change(), wait(light ? 0 : 620)]); // one full flip of the coin
     await shown();
     this.host.classList.replace('shut', 'gone');
     this.sound.play(LOOKS[look].open);
-    this.sound.swell();
+    if (!light) this.sound.swell();
     lift();
     await wait(380);
-    this.host.classList.remove('gone');
     this.busy = false;
+    this.leaving = window.setTimeout(() => this.host.classList.remove('gone'), 700); // the last of the light goes by itself
   }
 }

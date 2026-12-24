@@ -1,20 +1,29 @@
 /* ---- the opening film ---- */
 /* Two dark bars, like at the pictures, with the story in the lower one. It is never read against the city. */
 .film { position: absolute; inset: 0; overflow: clip; color: #fff; cursor: pointer; --bars: #0b0d1f; }
-.film .edge { position: absolute; inset: 0 0 auto; height: calc(var(--top) + 48px); background: var(--bars); animation: edge .5s var(--ease) .2s backwards; } @keyframes edge { from { transform: translateY(-100%); } }
+.film .edge { position: absolute; inset: 0 0 auto; height: calc(var(--top) + 58px); background: var(--bars); animation: edge .5s var(--ease) .2s backwards; } @keyframes edge { from { transform: translateY(-100%); } }
 .film footer { position: absolute; inset: auto 0 0; min-height: 27cqh; padding: var(--s4) var(--s5) var(--bottom); display: grid; align-content: center; background: var(--bars); }
 .film footer p { max-width: 520px; margin-inline: auto; font: 400 clamp(23px, min(7.6cqw, 3.9cqh), 40px)/1.18 var(--show); text-align: center; text-wrap: balance; }
-.film footer span { display: inline-block; animation: word .34s var(--pop) calc(var(--n) * 90ms + .2s) backwards; } .film .loud { color: var(--yolk); } @keyframes word { from { opacity: 0; transform: translateY(12px) scale(.86); } }
-/* Every cut comes up out of the dark. */
-.film .dip { position: absolute; inset: 0; background: var(--bars); opacity: 0; }
-.film .jump { position: absolute; top: calc(var(--top) + 2px); right: var(--s2); min-width: 64px; height: 44px; padding: 0 var(--s3); border-radius: 22px; font: 600 var(--t2)/1 var(--say); text-align: center; color: #c9cfec; }
+.film footer p span { display: inline-block; animation: word .34s var(--pop) calc(var(--n) * 90ms + .2s) backwards; } .film .loud { color: var(--yolk); } @keyframes word { from { opacity: 0; transform: translateY(12px) scale(.86); } }
+.film .jump { position: absolute; top: calc(var(--top) - 7px); right: var(--s2); min-width: 64px; height: 44px; padding: 0 var(--s3); border-radius: 22px; font: 600 var(--t2)/1 var(--say); text-align: center; color: #c9cfec; }
 
 /* The names of the stands. They hang in the city itself (#pins). */
 .pin.sign { padding: 0; background: none; box-shadow: none; pointer-events: none; } .pin.sign b { padding: 6px var(--s3) 9px; border-radius: 10px; font-size: var(--t3); background: var(--yolk); color: #4a2a00; box-shadow: inset 0 2px 0 #fff3c4, inset 0 -3px 0 var(--yolk-lip), 0 6px 16px #0a0f2a73; transform-origin: 50% 130%; animation: hung .42s var(--pop) backwards; } @keyframes hung { from { opacity: 0; transform: translateY(14px) scale(.3) rotate(-8deg); } }
 .pin.sign.shut b { background: #39406a; color: #dfe4fa; box-shadow: inset 0 2px 0 #59629a, inset 0 -3px 0 #232946, 0 6px 16px #0a0f2a73; } .pin.sign.taken b { background: var(--red); color: #fff; box-shadow: inset 0 2px 0 #ff8d78, inset 0 -3px 0 var(--red-lip), 0 6px 16px #0a0f2a73; animation-name: struck; } @keyframes struck { from { opacity: 0; transform: scale(2.2) rotate(7deg); } }
 
+/* An old film: holes along the edge, and the year it was. */
+.film .edge::after { content: ''; position: absolute; inset: auto 0 6px; height: 12px; background: repeating-linear-gradient(90deg, #0000 0 9px, #f3dcae 9px 23px, #0000 23px 32px); opacity: 0; transition: opacity .4s; animation: reeling 1.1s steps(8) infinite; } @keyframes reeling { to { background-position-x: 32px; } }
+.film.old .edge::after { opacity: .85; } .film.old { --bars: #140c07; } .film .edge, .film footer { transition: background .5s; }
+.film .year { position: absolute; left: var(--m); bottom: 29px; font: 400 30px/1 var(--show); color: #f3dcae; opacity: 0; } .film.old .year { opacity: 1; animation: stamped .5s var(--pop); } @keyframes stamped { from { opacity: 0; transform: scale(2.4) rotate(-12deg); } }
+.film.old .loud { color: #ffcf7a; }
+/* Winning a shop back ends on Morty's five, and one more light. */
+.film .quest { width: 100%; max-width: 420px; margin-inline: auto; } .film .quest .fresh i { animation: lightup .8s 1.4s backwards; }
 /* The last shot: Morty's note unfolds, and there is one thing to do. */
-.film footer .go { display: none; } .film.last { cursor: auto; } .film.last .jump { display: none; } .film.last footer { gap: var(--s4); } .film.last footer p { font: 600 clamp(17px, 4.7cqw, 22px)/1.35 var(--say); color: #dfe4fa; } .film.last footer .go { display: grid; max-width: 420px; margin-inline: auto; font-size: 24px; animation: word .4s var(--pop) 1.5s backwards; }
+.film footer .go { display: none; } .film.last { cursor: auto; } .film.last .jump { display: none; } .film.last footer { gap: var(--s4); } .film.noted footer p { font: 600 clamp(17px, 4.7cqw, 22px)/1.35 var(--say); color: #dfe4fa; } .film.last footer .go { display: grid; max-width: 420px; margin-inline: auto; font-size: 24px; animation: word .4s var(--pop) 1.5s backwards; }
 .film .note { position: absolute; left: 50%; top: 40%; width: min(86cqw, 400px); translate: -50% -50%; perspective: 900px; rotate: -2deg; text-align: center; color: var(--ink); filter: drop-shadow(0 18px 30px #0a0f2a99); animation: hung .5s var(--pop) .15s backwards; }
 .film .note div { background: linear-gradient(#fffaf0, #fff4dc); padding: var(--s5) var(--s4); } .film .note div:first-child { padding-bottom: var(--s1); border-radius: 6px 6px 0 0; } .film .note div:last-child { padding-top: 0; border-radius: 0 0 6px 6px; transform-origin: 50% 0; animation: notedown .6s cubic-bezier(.3, 0, .2, 1) .6s backwards; } @keyframes notedown { from { transform: rotateX(-92deg); } }
 .film .note p { font: 400 clamp(30px, 9.6cqw, 46px)/1.08 var(--show); white-space: nowrap; } .film .note b { display: block; margin-top: var(--s3); font: 400 24px/1 var(--show); color: var(--red); }
+
+/* The films Marge has shown you, in their tins. */
+.films { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s2); } .films button { display: grid; gap: 2px; justify-items: center; padding: var(--s3) var(--s2); border-radius: var(--r); color: #f3dcae; background: radial-gradient(circle at 50% 0, #5a3f28, #2a1a10); box-shadow: inset 0 0 0 2px #7a5a3c, var(--lift); transition: transform .15s; } .films button:active { transform: scale(.95); }
+.films b { font: 400 var(--t4)/1.1 var(--show); } .films span { font-size: var(--t1); font-weight: 700; color: #fff; }

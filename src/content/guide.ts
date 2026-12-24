@@ -82,7 +82,7 @@ export const TIPS: Tip[] = [
 ];
 
 export const HELP: Record<Menu, string> = {
-  shop: 'Set your **price** with plus and minus. The bar shows what is left after ingredients. More options appear here as you level up. Tap one to weigh it up, then **lock it in**. That uses one of your three monthly **moves**.',
+  shop: 'Set your **price** with plus and minus. The bar shows what is left after ingredients. More **pages** appear here as you level up. Tap a choice to weigh it up, then **lock it in**. That uses one of your three monthly **moves**.',
   lease: 'A new shop earns more, but its **rent is due every month**, busy or not. The price to open covers equipment you will own.',
   rival: 'Chip watches what works for you, then copies it. He takes the most customers when he beats you on **both** price and quality. Sell more than **8 for every 5** of his, and he counts the month as lost. Five in a row and he leaves.',
   paper: 'At most two of these small stories hint at what happens **this month**. The rest is nonsense. Spend a move to check one, or learn which reporters to trust.',

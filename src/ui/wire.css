@@ -1,0 +1,28 @@
+/* The news, on a wall of little red lamps in a dark metal frame. The words glow, and the frame catches some of it. */
+.wire { position: relative; height: var(--wire); padding: 3px; display: grid; grid-template-columns: auto 1fr; gap: 3px; border-radius: 9px; background: linear-gradient(#666d86, #2b3044 22%, #171a28 70%, #3a4059); box-shadow: inset 0 1px 0 #ffffff59, 0 0 26px #ff2a1238, var(--drop); }
+.wire > strong, .wire > .screen { position: relative; overflow: hidden; background: linear-gradient(#1c0508, #0d0204 55%, #180407); box-shadow: inset 0 0 0 1px #000, inset 0 2px 6px #000c, inset 0 0 16px #ff2a121f; }
+.wire > strong { display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 6px 2px 2px 6px; font: 700 var(--t1)/1 var(--say); letter-spacing: .08em; text-transform: uppercase; color: #ff7a66; text-shadow: 0 0 8px #ff2a12b3; }
+.wire > strong::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff4a34; box-shadow: 0 0 4px #ff8a78, 0 0 12px #ff2a12; animation: live 1.8s ease-in-out infinite; } @keyframes live { 50% { opacity: .3; } }
+.wire > .screen { border-radius: 2px 6px 6px 2px; background: radial-gradient(circle at center, #ff3a2229 30%, #ff3a2200 60%) 0 0 / 2.4px 2.4px, radial-gradient(90% 160% at 50% 50%, #3a0a08, #120305); }
+/* The lamps are holes in a dark sheet. The words slide past behind it, which is how a real one shows smooth movement. */
+.screen::before { content: ''; position: absolute; z-index: 1; inset: 0; background: linear-gradient(90deg, #0d0204, #0d020400 26px calc(100% - 26px), #0d0204), radial-gradient(circle at center, #0d020400 52%, #0d020480 80%) 0 0 / 2.4px 2.4px; }
+/* Light on the glass in front, and now and then a reflection passing over it. */
+.screen::after { content: ''; position: absolute; z-index: 2; inset: 0; background: linear-gradient(100deg, #fff0 40%, #ffd9d01f 50%, #fff0 60%) no-repeat, linear-gradient(#ffffff1a, #ffffff05 44%, #fff0 46%); background-size: 300% 100%, 100% 100%; animation: glass 9s ease-in-out infinite; } @keyframes glass { 0%, 70% { background-position: 130% 0, 0 0; } to { background-position: -30% 0, 0 0; } }
+.screen p { position: absolute; top: 0; bottom: 0; left: 0; min-width: 200%; display: flex; width: max-content; animation: tape var(--long) linear infinite; will-change: transform; } @keyframes tape { to { transform: translateX(-50%); } }
+.screen span { flex: 1 0 50%; display: flex; align-items: center; white-space: nowrap; font: 750 17px/1 var(--say); letter-spacing: .04em; text-transform: uppercase; font-variant-numeric: tabular-nums; color: #ff5f48; text-shadow: 0 0 3px #ff3a22, 0 0 10px #ff2a12, 0 0 22px #ff2a1299; }
+.screen b, .screen u { font: inherit; text-decoration: none; } .screen u { display: flex; align-items: center; gap: 7px; color: #ffa492; }
+.screen i { flex: none; width: 5px; height: 5px; margin: 0 16px; border-radius: 50%; background: #ff5a44; box-shadow: 0 0 8px #ff2a12; }
+.screen em { width: 0; height: 0; border: 5px solid transparent; filter: drop-shadow(0 0 4px #ff2a12); } .screen .rise { border-bottom: 8px solid #ff7a66; translate: 0 -3px; } .screen .sink { border-top: 8px solid #ff7a66; translate: 0 3px; }
+/* It comes on like a wall of lamps does: a line, a flash, and then the words. */
+.wire { animation: switchon .5s backwards; } @keyframes switchon { from { transform: scale(.2, .06); opacity: 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); } 45% { transform: scale(1, .08); opacity: 1; animation-timing-function: cubic-bezier(.3, 0, .2, 1); } }
+.screen span { animation: lampson .9s .3s backwards; } @keyframes lampson { from { opacity: 0; } 22% { opacity: .9; } 34% { opacity: .15; } 52% { opacity: 1; } 62% { opacity: .5; } }
+/* Without movement it says one thing, and holds still. */
+.calm .screen p { animation: none !important; } .calm .screen span + span { display: none; }
+
+/* What a goal is for folds out of it, and folds back in by itself. */
+.fold { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s cubic-bezier(.3, .8, .25, 1); } .goal.open .fold { grid-template-rows: 1fr; }
+.fold > .hint { min-height: 0; overflow: hidden; margin: 0; padding-block: 0; border: 0; opacity: 0; transition: opacity .2s; } .goal.open .hint { opacity: 1; transition: opacity .3s .12s; }
+.hint > :first-child { margin-top: var(--s2); padding-top: var(--s3); border-top: 2px dotted #ffffff40; }
+.fuse { display: block; height: 3px; border-radius: 2px; background: #ffffff80; transform-origin: 50% 0; animation: fuse 8s linear forwards; } @keyframes fuse { to { transform: scaleX(0); } }
+/* While something else is open, the goal is gone. Not half gone. */
+.top > .goal { transition: opacity .14s, transform .3s var(--ease), background .5s; } .away .top > .goal, .playing .top > .goal { opacity: 0; transform: translateY(-14px); pointer-events: none; }

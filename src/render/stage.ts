@@ -21,14 +21,17 @@ import { HOME, StageSet, type SetId } from './sets';
 import { MarketWeather } from './weather';
 import { TowTruck } from './truck';
 import { Sky, type Light } from './sky';
+import type { Cue } from '../audio/sound';
+import { Assembly } from './assembly';
+import { Works } from './crane';
 import { Estate } from './estate';
 import { PLOT_AT } from '../content/land';
 import { EmptyLot, FORM, PlayerStall, QUEUE, RivalStall, SPOT, Stall, type RivalSite } from './stalls';
-import { Crowd, PITCH, Traffic, atOnce, type CityModel } from './city';
+import { Crowd, HALF, PITCH, Traffic, atOnce, type CityModel } from './city';
 import { BeachStall } from './beachstalls';
 import { PLACES, blockAt, type Place } from './places';
 import { Sea } from './sea';
-import { Voyage, type Helm, type Shot, type Style } from './voyage';
+import { Voyage, type Shot, type Style } from './voyage';
 import { canvas, glow, texture } from './textures';
 
 /** Where the camera is in a film: what it looks at, from where, through which lens, how much of the world fits across the screen, and what time it is. */
@@ -76,18 +79,24 @@ const SIMPLE = 4;
 const usd = (n: number): string => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, dark: { value: 0 }, flash: { value: 0 }, tilt: { value: 0 }, px: { value: new THREE.Vector2() }, dot1: { value: new THREE.Vector2() } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, dark: { value: 0 }, flash: { value: 0 }, tilt: { value: 0 }, soft: { value: 0 }, old: { value: 0 }, was: { value: null }, melt: { value: 0 }, heat: { value: 1 }, seed: { value: 0 }, px: { value: new THREE.Vector2() }, dot1: { value: new THREE.Vector2() } },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float time,dark,flash,tilt; uniform vec2 px,dot1; varying vec2 u;
+  fragmentShader: `uniform sampler2D tDiffuse,was; uniform float time,dark,flash,tilt,soft,old,melt,heat,seed; uniform vec2 px,dot1; varying vec2 u;
 float r(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453); }
 vec3 at(vec2 o){ return texture2D(tDiffuse,u+o*dot1).rgb; } float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
 /* Finds stair steps in the finished picture and blurs along them, never across. Lit windows and signs are too bright for the usual smoothing. */
 vec3 clean(){ vec3 m=at(vec2(0.)); float a=lum(at(vec2(-1.,-1.))),b=lum(at(vec2(1.,-1.))),c=lum(at(vec2(-1.,1.))),e=lum(at(vec2(1.,1.))),n=lum(m),lo=min(n,min(min(a,b),min(c,e))),hi=max(n,max(max(a,b),max(c,e))); if(hi-lo<max(.04,hi*.1)) return m;
 vec2 v=vec2(c+e-a-b,a+c-b-e); v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+e)*.03125,.0078)),-4.,4.);
 vec3 x=.5*(at(v*-.1667)+at(v*.1667)), y=x*.5+.25*(at(v*-.5)+at(v*.5)); float q=lum(y); return q<lo||q>hi?x:y; }
-void main(){ vec2 d=u-.5; float k=dot(d,d), b=smoothstep(.27,.6,abs(u.y-.47))*tilt; vec3 c=clean();
+void main(){ vec2 d=u-.5; float k=dot(d,d), b=max(smoothstep(.27,.6,abs(u.y-.47))*tilt,soft); vec3 c=clean();
 if(b>.01){ vec3 s=c; float w=1.; for(int i=0;i<12;i++){ float a=float(i)*2.4, q=sqrt((float(i)+.5)/12.); s+=texture2D(tDiffuse,u+vec2(cos(a),sin(a))*q*b*px).rgb; w+=1.; } c=s/w; }
-float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.2); c=c*vec3(1.02,1.,.985); c*=1.-k*.26; c+=(r(u)-.5)*.018; c=mix(c,vec3(1.,.96,.86),flash); gl_FragColor=vec4(c*(1.-dark),1.); }`,
+float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.2); c=c*vec3(1.02,1.,.985); c*=1.-k*.26; c+=(r(u)-.5)*.018; c*=1.-soft*.3;
+/* An old film: sepia, a flicker, a scratch now and then, and dark corners. */
+if(old>0.){ float f=floor(time*13.), g=dot(c,vec3(.3,.59,.11)); vec3 s=mix(vec3(.075,.04,.025),vec3(1.05,.9,.68),smoothstep(-.03,.95,g)); s*=1.+.045*sin(f*7.3); s+=.13*smoothstep(.0016,0.,abs(u.x-fract(sin(f*12.7)*437.)))*step(.6,fract(f*.37)); s+=(r(u+f)-.5)*.075; s*=1.-smoothstep(.16,.62,k*1.35)*.75; c=mix(c,s,old*.92); }
+c=mix(c,vec3(1.,.96,.86),flash);
+/* The last picture burns away in soft patches, and light leaks in along the edges of them. */
+if(melt>0.){ vec3 w=texture2D(was,(u-.5)*(.95+.05*melt)+.5).rgb; float n=.5+.5*sin(u.x*2.3+seed+sin(u.y*2.6+seed*1.7)*1.3)*cos(u.y*2.1-seed+u.x*1.2), q=smoothstep(n*.5,n*.5+.5,1.-melt), burn=4.*q*(1.-q); c=mix(w,c,q); c=1.-(1.-c)*(1.-mix(vec3(1.,.22,.05),vec3(1.,.72,.36),burn)*burn*.72*heat); }
+gl_FragColor=vec4(c*(1.-dark),1.); }`,
 };
 
 /** Everything seen through the lens: the city, the sets, the weather and the camera. */
@@ -138,8 +147,8 @@ export class Stage {
   onLost: () => void = () => {};
   onTap: (t: StageTap) => void = () => {};
 
-  /** Something on the crossing makes a sound. */
-  onCue: (sound: Parameters<Helm['cue']>[0]) => void = () => {};
+  /** Something out there makes a sound. */
+  onCue: (sound: Cue) => void = () => {};
 
   constructor(private readonly host: HTMLElement, private readonly labels: HTMLElement, private here: CityId) {
     this.place = PLACES[here]; this.city = atOnce(this.place.build());
@@ -151,7 +160,7 @@ export class Stage {
 
     const w = this.world; w.fog = this.sky.fog; w.environment = this.envDay; w.add(this.sky.dome, this.sky.sun, this.sky.sun.target, this.sky.fill, this.sea.mesh, this.city.root, this.traffic.root, this.crowd.root, this.market.root, this.flows);
     this.steamMap = texture(glow(), true);
-    const face = texture(canvas(128, 128, (c) => { c.fillStyle = '#c89a3c'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#7a5416'; c.lineWidth = 5; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); c.fillStyle = '#7a5416'; c.font = '88px "Bagel Fat One"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 64, 68); }), true), gold = new THREE.MeshStandardMaterial({ map: face, metalness: 0.9, roughness: 0.26, emissive: 0x6a3c08, emissiveIntensity: 0.5 }), rim = new THREE.MeshStandardMaterial({ color: 0xc89a3c, metalness: 1, roughness: 0.3 });
+    const face = texture(canvas(128, 128, (c) => { c.fillStyle = '#c89a3c'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#7a5416'; c.lineWidth = 5; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); c.fillStyle = '#7a5416'; c.font = '88px "Lilita One"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 64, 68); }), true), gold = new THREE.MeshStandardMaterial({ map: face, metalness: 0.9, roughness: 0.26, emissive: 0x6a3c08, emissiveIntensity: 0.5 }), rim = new THREE.MeshStandardMaterial({ color: 0xc89a3c, metalness: 1, roughness: 0.3 });
     this.coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 26), [rim, gold, gold], BITS); this.specks = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.13), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.7, 0.7) }), BITS); for (const m of [this.coins, this.specks]) { m.frustumCulled = false; w.add(m); }
     const drops = 900, pos = new Float32Array(drops * 6), fl = new Float32Array(1400 * 3); for (let i = 0; i < drops; i++) { const x = (Math.random() - 0.5) * 90, y = Math.random() * 40, z = (Math.random() - 0.5) * 90; pos.set([x, y, z, x + 0.05, y + 1.3, z], i * 6); } for (let i = 0; i < 1400; i++) fl.set([(Math.random() - 0.5) * 90, Math.random() * 40, (Math.random() - 0.5) * 90], i * 3);
     this.weather = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.LineBasicMaterial({ color: 0xb8c8d8, transparent: true, opacity: 0 })); this.snow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(fl, 3)), new THREE.PointsMaterial({ map: this.steamMap, color: 0xffffff, size: 0.42, transparent: true, opacity: 0, depthWrite: false })); this.weather.frustumCulled = this.snow.frustumCulled = false; w.add(this.weather, this.snow);
@@ -207,7 +216,7 @@ export class Stage {
   // ---- what the game asks for ----
   /** Lays out the streets this save has reached, in the city it is in. Without a save, everything there is. */
   async lay(s: State | null): Promise<void> {
-    if (s) this.estate.sync(s.land, false);
+    if (s) this.estate.sync(s.land);
     if (s && s.city !== this.here) return this.raise(s);
     this.plan(s);
     for (const t of this.city.tiles) { t.root.visible = this.built.has(`${t.i},${t.j}`); t.root.position.y = 0; }
@@ -239,19 +248,18 @@ export class Stage {
     const at = [...this.built].map((k) => k.split(',').map(Number) as [number, number]), xs = at.map((a) => a[0]), zs = at.map((a) => a[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
     this.sky.frame(((x0 + x1) / 2) * PITCH, ((z0 + z1) / 2) * PITCH, (Math.hypot(x1 - x0 + 1, z1 - z0 + 1) / 2) * PITCH + 8); this.crowd.settle(this.place.homes, this.isBuilt); this.stir = 0.3;
   }
-  /** New streets push up out of the map. */
-  async grow(what: Unlock, s: State): Promise<void> {
+  /** New streets go up piece by piece, with a crane on every block, while the days fly by. */
+  async grow(what: Unlock, s: State, day: (k: number) => void): Promise<void> {
     const mine = (this.place.streets[what] ?? []).map(String), rising = this.city.tiles.filter((t) => mine.includes(`${t.i},${t.j}`) && !t.root.visible);
     if (rising.length) {
-      const mid = rising.reduce((a, t) => a.add(V(t.i * PITCH, 0, t.j * PITCH)), V(0, 0, 0)).divideScalar(rising.length);
-      await this.move({ ...this.wide(), at: mid.clone().multiplyScalar(0.62), dist: this.wide().dist * 1.06 }, 0.7);
-      this.stir = 2.2; const depth = 46;
-      await Promise.all(rising.map(async (t, i) => {
-        t.root.position.y = -depth; t.root.visible = true; await this.tween(0.12 * i, () => {}); const plot = this.city.fields.plots.find((f) => f.i === t.i && f.j === t.j);
-        await this.tween(1.15, (k) => { const e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; t.root.position.y = -depth * (1 - e); if (plot) { plot.root.position.y = -9 * Math.min(1, k * 2.4); plot.root.visible = k < 0.42; } });
-        this.burst(V(t.i * PITCH + 12, 0.5, t.j * PITCH + 12), 'dust', 14);
-      }));
+      const spots = rising.map((t) => V(t.i * PITCH, 0, t.j * PITCH)), mid = spots.reduce((a, p) => a.add(p), V(0, 0, 0)).divideScalar(rising.length), far = Math.max(...spots.map((p) => p.distanceTo(mid))), wide = this.wide();
+      const jobs = rising.map((t, i) => {
+        const tall = new THREE.Box3().setFromObject(t.root).max.y, works = new Works(HALF, Math.min(34, tall + 5), false), plot = this.city.fields.plots.find((f) => f.i === t.i && f.j === t.j);
+        works.root.position.copy(spots[i]!); return { job: new Assembly([t.root]), works, start: (k: number) => { t.root.visible = true; if (plot) plot.root.visible = k < 0.14; } };
+      });
+      await this.erect(jobs, { ...wide, at: mid.clone().setY(5), dist: Math.min(wide.dist * 1.05, wide.dist * 0.56 + far * 2.6) }, rising.length > 1 ? 7 : 5.6, 2, day);
       for (const k of mine) this.built.add(k); this.jolt(); this.settle();
+      for (const p of spots) this.burst(p.setY(8), 'sparks', 24);
     }
     if (what === 'rival') this.city.blimp!.visible = true;
     this.sync(s, false);
@@ -272,7 +280,7 @@ export class Stage {
 
   private clear(stall: Stall): void { this.world.remove(stall.root); stall.dispose(); }
   sync(s: State, celebrate: boolean): void {
-    this.estate.sync(s.land, celebrate); this.estate.root.visible = this.here === 'lowside';
+    this.estate.sync(s.land); this.estate.root.visible = this.here === 'lowside';
     const month = calendarMonth(s.month), season = ([0, 1, 11].includes(month) ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn') as keyof Place['leaves'];
     this.city.leaves.color.setHex(this.place.leaves[season]); this.city.fields.lawn.color.setHex(this.place.lawn[season]); this.snowing = this.place.snow && season === 'winter' ? 1 : 0;
     this.fill(SITES[sitesIn(s.city)[0]!].season[month]! / BUSIEST);
@@ -335,18 +343,57 @@ export class Stage {
   get visionOn(): boolean { return this.visionGoal === 1; }
   hidePins(): void { this.clearPins(); }
 
-  /** Cut to an interior. Call while the shutters are closed. */
-  async enter(who: CharacterId | Outfit, room: SetId = HOME[who]): Promise<void> { const next = await this.furnish(who, room); this.set?.dispose(); this.clearPins(); this.set = next; }
+  private was = new THREE.FramebufferTexture(1, 1); private cuts = 0;
+  /** Call this just before the picture changes all at once. What you see now stays, and burns away into whatever comes next. `heat` is how much light leaks in. */
+  cut(secs = 1.15, heat = 1): void {
+    const u = this.grade.uniforms, size = this.renderer.getDrawingBufferSize(new THREE.Vector2()), id = ++this.cuts;
+    if (u['melt']!.value < 1) { // otherwise the last picture is still the one on screen
+      if (this.was.image.width !== size.x || this.was.image.height !== size.y) { this.was.dispose(); this.was = new THREE.FramebufferTexture(size.x, size.y); }
+      this.composer.render(0); this.renderer.setRenderTarget(null); this.renderer.copyFramebufferToTexture(this.was);
+      u['was']!.value = this.was; u['seed']!.value = Math.random() * 40; u['melt']!.value = 1;
+    }
+    u['heat']!.value = this.calm ? 0 : heat;
+    void this.tween(this.calm ? 0.4 : secs, (k) => { if (id === this.cuts) u['melt']!.value = 1 - k; });
+  }
+  /** Lets the city go soft behind a menu, so the menu is what you look at. */
+  soften(on: boolean): void { this.softGoal = on ? 1 : 0; }
+  private softGoal = 0;
+  /** Shows the city the way Morty's old films would. */
+  age(old: boolean): void { this.grade.uniforms['old']!.value = old ? 1 : 0; }
+
+  /** Cut to an interior. */
+  async enter(who: CharacterId | Outfit, room: SetId = HOME[who]): Promise<void> { const next = await this.furnish(who, room); this.cut(); this.set?.dispose(); this.clearPins(); this.set = next; }
   private async furnish(who: CharacterId | Outfit, room: SetId): Promise<StageSet> { if (who !== 'morty') await dress(who); const next = new StageSet(room, who, this.envDay, this.calm); this.renderer.shadowMap.needsUpdate = true; await this.prepare(next.scene); next.photograph(this.renderer); await this.prepare(next.scene); return next; }
-  leave(s: State): void { if (!this.set) return; this.set.dispose(); this.set = null; this.stir = 0.3; this.shot = { ...this.wide(), pitch: 0.95, dist: this.wide().dist * 1.35, turn: 0.5 }; void this.back(1.5); this.pinSites(s); }
+  leave(s: State): void { if (!this.set) return; this.cut(); this.set.dispose(); this.set = null; this.stir = 0.3; this.shot = { ...this.wide(), pitch: 0.95, dist: this.wide().dist * 1.35, turn: 0.5 }; void this.back(1.5); this.pinSites(s); }
   get inside(): boolean { return this.set !== null; }
 
   /** Swoops down to the pavement in front of a shop. */
   focus(site: SiteId): void { const p = SPOT[site], [y, dist, fov] = FORM[site].look; this.clearPins(); this.move({ at: V(p.x, y, p.z), turn: Math.PI / 4 + 0.16, pitch: 0.17, dist, fov, lift: 0.265 }, 1.25); }
   /** Flies out to one of your plots, to watch what goes up there. */
   survey(plot: number): void { const [i, j] = PLOT_AT[plot]!; this.clearPins(); void this.move({ at: V(i * PITCH, 3, j * PITCH), turn: Math.PI / 4, pitch: 0.92, dist: this.host.clientWidth < this.host.clientHeight ? 104 : 70, fov: 30, lift: 0.2 }, 1.4); }
-  /** Something has just gone up on one of your plots. */
-  raised(plot: number): void { const [i, j] = PLOT_AT[plot]!; this.burst(V(i * PITCH, 1, j * PITCH), 'dust', 26); }
+  /** Puts up what you just paid for on your land, from the ground. */
+  async construct(plot: number, day: (k: number) => void): Promise<void> {
+    const round = PLOT_AT[plot]![0] < -2 ? -1 : 1, root = this.estate.at(plot), works = new Works(HALF + 1.5, 21, true); works.root.position.copy(root.position); this.clearPins();
+    await this.erect([{ job: new Assembly([root]), works, start: () => {} }], { at: V(root.position.x, 6, root.position.z), turn: Math.PI / 4 + round * 0.3, pitch: 0.72, dist: this.host.clientWidth < this.host.clientHeight ? 118 : 78, fov: 28, lift: 0.02 }, 7.5, 3, day, round);
+    this.jolt(); this.burst(root.position.clone().setY(9), 'sparks', 40);
+  }
+  /** Days and nights go over, the crane swings, and piece after piece drops into place. */
+  private async erect(jobs: { job: Assembly; works: Works; start(k: number): void }[], from: Shot, secs: number, days: number, day: (k: number) => void, round = 1): Promise<void> {
+    this.clearPins(); this.rushing = 1; this.world.add(...jobs.map((x) => x.works.root)); jobs.forEach((x) => { x.start(0); x.works.tick(0, 0, 0, 0); });
+    const ready = this.prepare(this.world), long = this.calm ? 3 : secs, slow = (k: number): number => k * k * (3 - 2 * k), clock = this.hour, dawn = clock + this.market.crash * (DUSK - clock);
+    await Promise.all([this.move({ ...from, turn: from.turn - round * 0.16, dist: from.dist * 1.08 }, 1.2), ready]);
+    this.rush = 2.4; this.travelling = true; let was = 0, next = 0.1, n = 0;
+    await this.tween(long, (k) => {
+      const dt = (k - was) * long; was = k; this.stir = 0.3; day(k);
+      jobs.forEach(({ job, works, start }, i) => { const late = (i / jobs.length) * 0.12; job.set(Math.min(1, Math.max(0, (k - 0.08 - late) / 0.72))); works.tick(k, k * long + i * 2, dt, this.dark); start(k - late); });
+      if (!this.calm) { const d = days * slow(k), NIGHTFALL = 0.43; this.hour = dawn + 24 * (d + 0.13 * (Math.sin((d - NIGHTFALL) * 2 * Math.PI) + Math.sin(NIGHTFALL * 2 * Math.PI))); this.shot = { ...this.shot, turn: from.turn + round * (0.34 * slow(k) - 0.16), dist: from.dist * (1.08 - 0.1 * slow(k)) }; }
+      if (k > next && k < 0.84) { next += 0.042; n++; jobs[n % jobs.length]!.works.dust(n % 3 ? 2 : 6, HALF * (0.3 + Math.random() * 0.7)); this.onCue(n % 4 === 0 ? 'slam' : n % 2 ? 'step' : 'rattle'); }
+    });
+    for (const { job, works } of jobs) { job.finish(); this.world.remove(works.root); works.dispose(); }
+    this.hour = clock; this.rush = 1; this.rushing = 0; this.travelling = false; this.stir = 0.6;
+  }
+  /** Something is going up, and a tap makes it go faster. */
+  get working(): boolean { return this.rushing > 0; }
   home(s: State): void { this.back(1.2); this.pinSites(s); }
   /** The slow drift behind the start screen. */
   opening(): void { this.shot = { ...this.wide(), turn: 0.35, pitch: 0.58, dist: this.wide().dist * 0.96, lift: -0.05 }; this.drifting = true; }
@@ -367,17 +414,21 @@ export class Stage {
     await this.tween(this.calm ? 4 : 11.5, (k) => { this.shot.turn = turn - k * 0.16; });
     this.sunrise(); await this.back(1.2);
   }
-  // ---- the opening film ----
+  // ---- films ----
   /** Somebody who is already dressed and lit, so cutting to them takes no time. */
   private wings: StageSet | null = null;
-  /** Lays out the city as Morty knew it, with every street and no FRÄNK, and gets `who` ready to be cut to. */
-  async past(s: State, who: CharacterId, room: SetId): Promise<void> {
-    this.away = true; await this.lay(s); this.sync(s, false);
+  /** Lays out the city as Morty knew it: every street, no FRÄNK, and nothing on the land. */
+  past(s: State): void {
+    for (const [site, stall] of this.rivals) { this.clear(stall); this.rivals.delete(site); }
+    this.away = true; void this.lay(s); this.sync(s, false); this.estate.root.visible = false;
     for (const t of this.city.tiles) if (`${t.i},${t.j}` === TOWER) t.root.visible = false;
     for (const f of this.city.fields.plots) if (`${f.i},${f.j}` === TOWER) f.root.visible = true;
     this.city.blimp!.visible = false;
-    await this.prepare(this.world); this.wings = await this.furnish(who, room);
   }
+  /** Gets everything a film shows ready to be drawn, so that no cut has to wait for it. */
+  async rehearse(s: State | null): Promise<void> { this.away = true; if (s) { await this.lay(s); this.past(s); } await this.prepare(this.world); }
+  /** Dresses somebody who is cut to later on. */
+  async cast(who: CharacterId, room: SetId): Promise<void> { await this.prepare(this.world); this.wings = await this.furnish(who, room); }
   /** Cuts to whoever is waiting, and back to the city. */
   meet(): void { if (!this.wings) throw new Error('Nobody is waiting'); this.clearPins(); this.set = this.wings; this.wings = null; }
   part(): void { this.set?.dispose(); this.set = null; this.stir = 0.3; }
@@ -399,7 +450,7 @@ export class Stage {
   /** Whether anybody is out. */
   people(out: boolean): void { this.crowd.root.visible = this.traffic.root.visible = out; }
   /** The film is over, and everything it borrowed goes back. Its stands go too, because their lights may be off. */
-  wrap(): void { for (const [site, { view }] of this.shops) { this.clear(view); this.shops.delete(site); } this.moveId++; this.travelling = false; this.wings?.dispose(); this.wings = null; this.part(); this.clearPins(); this.people(true); this.snow.scale.setScalar(1); this.hour = AFTERNOON; }
+  wrap(): void { for (const [site, { view }] of this.shops) { this.clear(view); this.shops.delete(site); } for (const [site, stall] of this.rivals) { this.clear(stall); this.rivals.delete(site); } this.moveId++; this.travelling = false; this.wings?.dispose(); this.wings = null; this.part(); this.clearPins(); this.people(true); this.snow.scale.setScalar(1); this.hour = AFTERNOON; }
 
   // ---- the repo run ----
   private readonly truck = new TowTruck();
@@ -451,7 +502,7 @@ export class Stage {
     this.time += dt; this.pace(dt);
     const step = Math.min(dt, 0.05) * Math.max(1, this.rushing); for (const t of [...this.tweens]) { t.t += step; const k = Math.min(1, t.t / t.dur); t.step(k); if (k === 1) { this.tweens.splice(this.tweens.indexOf(t), 1); t.done(); } }
     const ease = 1 - Math.exp(-dt * 3.2); this.vision += (this.visionGoal - this.vision) * ease; this.gloom += (this.gloomGoal - this.gloom) * ease * 0.5; this.wet += ((this.gloomGoal === 1 ? 1 : 0) - this.wet) * ease * 0.5; this.shake *= Math.exp(-dt * 5); this.flash *= Math.exp(-dt * 6);
-    const { w, h } = this, u = this.grade.uniforms; u['time']!.value = this.time % 10; u['flash']!.value = this.flash;
+    const { w, h } = this, u = this.grade.uniforms; u['time']!.value = this.time % 10; u['flash']!.value = this.flash; u['soft']!.value += (this.softGoal - u['soft']!.value) * (1 - Math.exp(-dt * 7)); if (u['soft']!.value < 0.004) u['soft']!.value = 0;
     let lift: number;
     if (this.set) { u['tilt']!.value = 0; this.renderer.shadowMap.needsUpdate = true; this.set.tick(this.calm ? 0.02 : dt, this.cam, this.room); this.airPass.scene = this.set.scene; this.airPass.air = this.set.air; this.renderer.toneMappingExposure = this.set.exposure; this.bloom.strength = 0.1; lift = 0; }
     else { lift = this.shot.lift; this.airPass.scene = this.world; this.airPass.air = this.outside; this.outdoors(dt); }
@@ -479,12 +530,14 @@ export class Stage {
   private look(secs: number): void { this.began = this.time; this.judged = this.time + secs; this.drawn = this.late = 0; }
 
   private readonly outside: Air = { light: this.sky.sun, beam: new THREE.Color(), shade: new THREE.Color(), density: 0, height: 4.5, patch: 0.055, reach: 2.8, strength: 1 };
+  /** From 0 in daylight to 1 when every lamp is on. */
+  private dark = 0;
   private outdoors(dt: number): void {
     const u = this.grade.uniforms;
     const s = this.city, mood = this.market, hurry = this.rush * (1 + mood.boom * 0.8 + mood.crash * 0.5), rush = this.calm ? Math.min(1.4, hurry) : hurry, light: Light = this.sky.set(Math.max(this.hour, this.hour + mood.crash * (DUSK - this.hour)) + (this.rush === 1 ? Math.sin(this.time * 0.05) * 0.12 : 0), this.gloom, this.vision, this.shot.dist);
     const { beam, shade } = this.outside, near = Math.min(1, 40 / this.shot.dist); beam.copy(this.sky.sun.color).multiplyScalar(this.sky.sun.intensity * 0.2); shade.copy(this.sky.fog.color).multiplyScalar(0.42); this.outside.density = (0.006 + near * 0.004 + this.gloom * 0.012) * (1 - this.vision) * this.haze;
     this.estate.tick(this.calm ? dt * 0.4 : dt);
-    this.stir -= dt; if (this.stir > 0 || this.sunWas.distanceTo(this.sky.sun.position) > 3) { this.sunWas.copy(this.sky.sun.position); this.renderer.shadowMap.needsUpdate = true; }
+    this.dark = light.lamps; this.stir -= dt; if (this.stir > 0 || this.sunWas.distanceTo(this.sky.sun.position) > 3) { this.sunWas.copy(this.sky.sun.position); this.renderer.shadowMap.needsUpdate = true; }
     this.world.environmentIntensity = light.env; this.renderer.toneMappingExposure = light.expo; u['tilt']!.value = Math.min(1, this.shot.dist / 80); this.bloom.strength = 0.06 + light.lamps * 0.4 + this.vision * 0.5; this.sky.dome.material.uniforms['time']!.value = this.time + this.hour * 3;
     for (const [i, m] of s.windows.entries()) m.emissiveIntensity = light.lamps * 0.95 * (this.calm ? 1 : mood.power(this.time, i)); for (const [i, m] of s.signs.entries()) m.emissiveIntensity = (0.22 + light.lamps * 0.8) * (this.calm ? 1 : mood.power(this.time, i + 3)) * (m.userData['power'] as number) * (1 - this.vision * 0.85); for (const m of s.halos) m.opacity = light.lamps * 0.55; for (const [i, l] of s.lamps.entries()) { const blue = i % 2 === 1, lean = mood.siren(this.time) * (blue ? 1 : -1); l.color.setHex(0xffb878).lerp(blue ? SIREN_BLUE : SIREN_RED, mood.crash); l.intensity = light.lamps * 60 * (1 - mood.crash) + mood.crash * (20 + Math.max(0, lean) * 260); }
     for (const v of [...[...this.shops.values()].map((x) => x.view), ...this.rivals.values()]) v.setLamps(light.lamps * (1 - this.vision * 0.6));

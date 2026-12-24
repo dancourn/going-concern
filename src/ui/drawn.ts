@@ -9,7 +9,12 @@ const steam = `<path d="M46 26q-6-7 0-14M62 24q-6-8 0-16M78 26q-6-7 0-14" fill="
 const ground = (color = '#7dba48'): string => `<ellipse cx="60" cy="100" rx="54" ry="15" fill="${color}" ${L}/>`;
 const win = (x: number, y: number, c = '#bfe6f5'): string => `<rect x="${x}" y="${y}" width="9" height="11" rx="2" fill="${c}" stroke="${ink}" stroke-width="3"/>`;
 
+const van = (body: string, cab: string, on = ''): string => `<ellipse cx="60" cy="102" rx="54" ry="8" fill="#0a0f2a" opacity=".16"/><path d="M6 36q0-8 8-8h64v64H14q-8 0-8-8z" fill="${body}" ${L}/><path d="M78 44h16q5 0 8 5l12 22v13q0 8-8 8H78z" fill="${cab}" ${L}/><path d="M86 52h8l9 17H86z" fill="#bfe6f5" stroke="${ink}" stroke-width="4" stroke-linejoin="round"/>${on}${[30, 92].map((x) => `<circle cx="${x}" cy="92" r="12" fill="#2b2f42" ${L}/><circle cx="${x}" cy="92" r="4" fill="#dfe5f0"/>`).join('')}`;
 const DRAWN: Record<string, string> = {
+  /* Whoever brings the food: one with no name on it, one that is family, and one that is polished every morning. */
+  'van-mystery': van('#a9b0c0', '#8d95a8', `<path d="M12 78h30M50 34l14 10M66 80l8-6" stroke="#6d7488" stroke-width="4" stroke-linecap="round"/><path d="M14 38l12 6M14 46l10-8" stroke="#6d7488" stroke-width="4" stroke-linecap="round"/>`),
+  'van-standard': van('#fff3d6', '#f0452e', `<path d="M8 76h70v10H8z" fill="#f0452e"/>`),
+  'van-butcher': van('#1f3d36', '#1f3d36', `<path d="M8 74h70M80 74h32" stroke="#ffc531" stroke-width="5"/><path d="M10 34h64" stroke="#ffc531" stroke-width="4"/>`),
   dogs: bun('#d9573a', zig('#ffc531')),
   chili: bun('#9c3b1e', `<path d="M14 48q8-14 18-8 8-12 20-4 10-10 20 1 12-8 18 4 12-2 14 9-46 14-90-2z" fill="#a8321a" ${L}/><g fill="#6e1c0c"><circle cx="34" cy="46" r="4"/><circle cx="58" cy="43" r="4"/><circle cx="82" cy="47" r="4"/></g>`),
   lemonade: `${cup('#ffe46b')}<path d="M70 44L84 8l12 4" fill="none" stroke="#f0452e" stroke-width="7" stroke-linecap="round"/><circle cx="36" cy="38" r="17" fill="#ffd23a" ${L}/><path d="M36 26v24M25 32l22 12M47 32L25 44" stroke="#fff6c4" stroke-width="3"/>`,

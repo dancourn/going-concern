@@ -1,3 +1,4 @@
+import type { Part } from './assembly';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildFields, type Fields } from './fields';
@@ -145,7 +146,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   // Park
   { const x = 0, z = PITCH; put(slab(18.4, 18.4, 0.12, 2), M.grass, x, 0.2, z, 0, false); put(cyl(4, 4.1, 0.14, 48), M.stone, x - 1, 0.36, z - 1); put(cyl(3.5, 3.5, 0.16, 48), pond, x - 1, 0.38, z - 1); for (const [tx, tz, s] of [[-7, -7, 1.15], [-7.4, 0, 1], [-6, 6.6, 1.2], [0.4, 7.2, 1], [6.8, 6.6, 1.15], [7.4, 0, 1], [6.6, -6.8, 0.95], [0, -7.6, 1]] as const) tree(x + tx, z + tz, s, 0.3); for (const [bx, bz, r] of [[4.2, 2.4, 0.7], [-4, 4.6, 0.6]] as const) { put(box(2, 0.12, 0.6), M.timber, x + bx, 0.85, z + bz, r); put(box(2, 0.6, 0.1), M.timber, x + bx, 1.2, z + bz - 0.3, r); } }
   // The Roxy, behind the diner's lot
-  { const x = PITCH, z = 0, t = texture(canvas(256, 768, (c) => { c.fillStyle = '#c8302a'; c.fillRect(0, 0, 256, 768); c.fillStyle = '#fff2c8'; c.textAlign = 'center'; c.font = '190px "Bagel Fat One"'; 'ROXY'.split('').forEach((ch, k) => c.fillText(ch, 128, 176 + k * 180)); }), true), m = lit({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6 }, 1.8); put(box(0.5, 6.6, 2.2), M.red, x - 3, 9.4, z + 2.2); put(new THREE.PlaneGeometry(2.1, 6.3), m, x - 2.74, 9.4, z + 2.2, Math.PI / 2, false); put(new THREE.PlaneGeometry(2.1, 6.3), m, x - 3.26, 9.4, z + 2.2, -Math.PI / 2, false); for (let k = 0; k < 4; k++) put(box(0.14, 0.03, 4), M.paint, x + 3 + k * 2.2, 0.22, z - 6, 0, false); tree(x + 9, z - 8.8, 0.9); }
+  { const x = PITCH, z = 0, t = texture(canvas(256, 768, (c) => { c.fillStyle = '#c8302a'; c.fillRect(0, 0, 256, 768); c.fillStyle = '#fff2c8'; c.textAlign = 'center'; c.font = '190px "Lilita One"'; 'ROXY'.split('').forEach((ch, k) => c.fillText(ch, 128, 176 + k * 180)); }), true), m = lit({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6 }, 1.8); put(box(0.5, 6.6, 2.2), M.red, x - 3, 9.4, z + 2.2); put(new THREE.PlaneGeometry(2.1, 6.3), m, x - 2.74, 9.4, z + 2.2, Math.PI / 2, false); put(new THREE.PlaneGeometry(2.1, 6.3), m, x - 3.26, 9.4, z + 2.2, -Math.PI / 2, false); for (let k = 0; k < 4; k++) put(box(0.14, 0.03, 4), M.paint, x + 3 + k * 2.2, 0.22, z - 6, 0, false); tree(x + 9, z - 8.8, 0.9); }
   yield; // FRÄNK tower
   { const x = -2 * PITCH, z = -2 * PITCH; let y = 0.2; for (const [w, h] of [[17, 30], [13, 20], [9, 13]] as const) { put(prism(w, w, h, 1.6, 2.2, 2.7), skin('glass', '#4a5a78'), x, y, z); y += h; put(slab(w + 0.8, w + 0.8, 0.8, 1.8), M.gold, x, y, z); y += 0.8; } put(new THREE.ConeGeometry(4.4, 14, 4).rotateY(Math.PI / 4), M.gold, x, y + 7, z); const t = texture(lettering('FRÄNK', 1024, 256, '#ffe2a0', null), true), m = lit({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6, transparent: true }, 2.4); put(new THREE.PlaneGeometry(12, 3), m, x, 44, z + 6.62, 0, false); put(new THREE.PlaneGeometry(12, 3), m, x + 6.62, 44, z, Math.PI / 2, false); }
 
@@ -203,15 +204,16 @@ const SPECIAL = new Set(['0,-1', '-1,-1', '1,-1', '0,1', '-2,-2']);
 export const PLAIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), METAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.75 });
 /** Within a tile nothing moves, so plain colours become one mesh and everything else one mesh per material. */
 export function mergeStatic(tile: THREE.Group): void {
-  const groups = new Map<string, { m: THREE.Material; shadow: boolean; gs: THREE.BufferGeometry[] }>();
-  for (const o of [...tile.children]) {
+  const groups = new Map<string, { m: THREE.Material; shadow: boolean; gs: THREE.BufferGeometry[]; parts: Part[] }>();
+  for (const [turn, o] of [...tile.children].entries()) {
     if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || !(o.material instanceof THREE.MeshStandardMaterial)) continue;
     const own = o.material as THREE.MeshStandardMaterial, plain = !own.map && own.emissive.getHex() === 0 && own.side === THREE.FrontSide && own.roughness > 0.2, m = plain ? (own.metalness > 0.3 ? METAL : PLAIN) : own;
     o.updateMatrix(); const copy = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrix), g = copy.index ? copy.toNonIndexed() : copy, key = `${m.uuid}${o.castShadow}`, had = groups.get(key);
     if (plain) { const n = g.attributes['position']!.count, c = new Float32Array(n * 3); for (let k = 0; k < n; k++) own.color.toArray(c, k * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-    if (had) had.gs.push(g); else groups.set(key, { m, shadow: o.castShadow, gs: [g] }); tile.remove(o);
+    const part = { corners: g.attributes['position']!.count, turn };
+    if (had) { had.gs.push(g); had.parts.push(part); } else groups.set(key, { m, shadow: o.castShadow, gs: [g], parts: [part] }); tile.remove(o);
   }
-  for (const { m, shadow, gs } of groups.values()) { const o = new THREE.Mesh(mergeGeometries(gs), m); o.castShadow = shadow; o.receiveShadow = true; tile.add(o); }
+  for (const { m, shadow, gs, parts } of groups.values()) { const o = new THREE.Mesh(mergeGeometries(gs), m); o.userData['parts'] = parts; o.castShadow = shadow; o.receiveShadow = true; tile.add(o); }
 }
 
 /** Says whether a spot in the city has been built yet. */

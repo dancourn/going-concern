@@ -115,7 +115,7 @@ export function marble(seed: number, base = '#d9d4ca', vein = '#6b6660'): HTMLCa
   return canvas(N, N, (c) => { c.fillStyle = base; c.fillRect(0, 0, N, N); stains(c, N, N, rnd, 24, 0.12); for (let i = 0; i < 16; i++) { let x = rnd() * N, y = rnd() * N; c.strokeStyle = vein; c.globalAlpha = 0.12 + rnd() * 0.4; c.lineWidth = 0.6 + rnd() * 2; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 22; k++) { x += 12 + (rnd() - 0.5) * 30; y += (rnd() - 0.4) * 32; c.lineTo(x, y); } c.stroke(); } });
 }
 
-export const FACE = { display: '"Bagel Fat One"', sans: '"Instrument Sans Variable"' };
+export const FACE = { display: '"Lilita One"', sans: '"Nunito Variable"' };
 /** A sign board: `bg` null gives glowing letters on nothing. */
 export function lettering(text: string, w: number, h: number, ink: string, bg: string | null, font = `400 ${FACE.display}`): HTMLCanvasElement {
   return canvas(w, h, (c) => {

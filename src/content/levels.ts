@@ -45,7 +45,7 @@ export const LEVELS: Level[] = [
     opens: { photo: 'photo-first', name: 'The first morning', line: "'Day one,' it says on the back. 'Sold four. Ate three.'" } },
   { text: 'Have $6,000 in the bank', hint: 'Save up. Rent comes due whatever the weather does.', need: 6000, now: (s) => Math.max(0, s.cash), show: 'money',
     why: "Morty never kept anything back. That's how one bad winter could finish him.",
-    opens: { id: 'upgrades', name: 'Upgrades', pic: 'grill', what: 'A better grill serves faster. A better sign brings more people past.', how: 'You pay once and it lasts. Look for **Upgrades** at your cart.' } },
+    opens: { id: 'upgrades', name: 'Upgrades', pic: 'grill', what: 'A better grill serves faster. A better sign brings more people past.', how: 'You pay once and it lasts. Tap your cart, then **Grow**.' } },
   { text: 'Buy an upgrade', hint: 'Turning people away? Improve the grill. Quiet cart? Improve the sign.', need: 1, now: (s) => s.shops.reduce((a, x) => a + x.kitchen - 1 + x.looks, 0), show: 'count',
     why: "That grill is older than you are. It's the one thing the Worthingtons didn't want.",
     opens: { photo: 'photo-edna', name: 'Customer number one', line: "Edna, 1974. She sent it back. Morty made another, and she has come every day since." } },
@@ -57,8 +57,8 @@ export const LEVELS: Level[] = [
     opens: { photo: 'photo-marge', name: 'The woman with the books', line: "'Hired Marge today,' says the back. 'She found nine mistakes on her way in.'" } },
   { text: 'Make $2,000 profit in a month', hint: 'A better price, a better grill, or one more pair of hands.', need: 2000, now: profit, show: 'money',
     why: "The next shop costs $7,500, and this cart has to pay for it.",
-    opens: { id: 'menu', name: 'A new menu', pic: 'tacos', what: 'Nobody said it had to be hot dogs. Every neighborhood loves something, and nobody knows what until somebody tries.', how: 'Look for **What you sell** at your cart. Tastes are **different in every game**, so nobody can tell you the answer.' } },
-  { text: 'Sell something new', hint: 'Pick a dish under What you sell, then end the month to see how it went.', need: 1, now: (s) => allShops(s).reduce((a, x) => a + s.known[x.site].length - 1, 0), show: 'count',
+    opens: { id: 'menu', name: 'A new menu', pic: 'tacos', what: 'Nobody said it had to be hot dogs. Every neighborhood loves something, and nobody knows what until somebody tries.', how: 'Tap your cart, then **Menu**. Tastes are **different in every game**, so nobody can tell you the answer.' } },
+  { text: 'Sell something new', hint: 'Pick a dish on the Menu page of your cart, then end the month to see how it went.', need: 1, now: (s) => allShops(s).reduce((a, x) => a + s.known[x.site].length - 1, 0), show: 'count',
     why: "Morty only ever sold hot dogs. The Worthingtons sold whatever people wanted.",
     opens: { photo: 'photo-kiosk', name: 'The second shop', line: "The Station Kiosk on opening day. 'Ran out by nine,' says the back. 'Cried by ten. Good cry.'" } },
   { text: 'Have $11,000 in the bank', hint: 'Save up, and keep something back. The Kiosk has rent of its own.', need: 11000, now: (s) => Math.max(0, s.cash), show: 'money',
@@ -66,13 +66,13 @@ export const LEVELS: Level[] = [
     opens: { id: 'station', name: 'Station Kiosk', pic: 'key', what: 'The second of Morty\'s five shops. Thousands of commuters, and a bigger rent.', how: 'Tap its price in the city when you can afford it.' } },
   { text: 'Open the Station Kiosk', hint: 'It costs $7,500. Keep enough back for a bad month.', need: 1, now: has('station'), show: 'count',
     why: "It was Morty's second shop, and the first one the Worthingtons took. Take it back.",
-    opens: { id: 'managers', name: 'Managers', pic: 'gus', what: 'You cannot be in two places. A manager runs a shop, even while you are away.', how: 'Look for **Manager** at either shop.' } },
+    opens: { id: 'managers', name: 'Managers', pic: 'gus', what: 'You cannot be in two places. A manager runs a shop, even while you are away.', how: 'Tap a shop, then **Crew**.' } },
   { text: 'Hire a manager', hint: 'They cost a salary, and save you three moves a month.', need: 1, now: (s) => s.shops.filter((x) => x.manager).length, show: 'count',
     why: "Morty trusted a partner with everything. You're going to pay somebody, and check.",
     opens: { photo: 'photo-partner', name: 'The partner', line: "Sterling Worthington. 'He's good with money,' Morty wrote on the back. He was." } },
   { text: 'Serve 4,000 people in a month', hint: 'Two busy stands with enough crew will get you there.', need: 4000, now: sold, show: 'count',
     why: "Morty's record with two shops. Edna wrote it on the wall, and it's still there.",
-    opens: { id: 'suppliers', name: 'Suppliers', pic: 'butcher', what: 'Better sausages cost more, and bring people back. Cheap ones do the opposite.', how: 'Pick yours under **Supplier** at either shop.' } },
+    opens: { id: 'suppliers', name: 'Suppliers', pic: 'butcher', what: 'Better food costs more, and brings people back. Every dish has **its own three companies**.', how: 'Tap a shop, then **Menu**. A new dish brings a new supplier.' } },
   { text: 'Reach a reputation of 60', hint: 'Better ingredients and shorter queues both help.', need: 60, now: (s) => Math.round(s.shops[0]!.reputation), show: 'count',
     why: "Two shops, one name. Morty used to say a bad hot dog travels faster than a good one.",
     opens: { id: 'rush', name: 'Lunch rush', pic: 'rush', what: "Twelve o'clock. Everyone at once. You put on the apron and do it yourself.", how: '**Once a month**, tap Work the lunch rush at your own stand. The more you serve, the more tips, and the more people hear about it.' } },
@@ -108,10 +108,10 @@ export const LEVELS: Level[] = [
     opens: { photo: 'photo-pen', name: 'The nice pen', line: "The page Morty signed, and the pen he signed it with. He kept the pen. He never used it again." } },
   { text: 'Sell what people love at 2 stands', hint: 'Try dishes, or ask around. A heart means they love it there.', need: 2, now: (s) => loved(s, allShops(s)), show: 'count',
     why: "The Worthingtons sell the same thing on every corner. You know what each street likes.",
-    opens: { id: 'street', name: 'Street food', pic: 'noodles', what: 'Four new things to sell, and four new things to be wrong about. People pay more for them, and the equipment costs more too.', how: 'Find them under **What you sell**. Ask around first: it takes a move, and it is cheaper than guessing.' } },
+    opens: { id: 'street', name: 'Street food', pic: 'noodles', what: 'Four new things to sell, and four new things to be wrong about. People pay more for them, and the equipment costs more too.', how: 'Find them under **Menu**. Ask around first: it takes a move, and it is cheaper than guessing.' } },
   { text: 'Make $15,000 profit in a month', hint: 'New dishes sell for more. Find out who loves them.', need: 15000, now: profit, show: 'money',
     why: "Somebody in a tall building has started asking who you are. Give them a number.",
-    opens: { id: 'ads', name: 'Advertising', pic: 'billboard', what: 'Buy a crowd. It fades by almost half each month.', how: 'Find it under **Upgrades**. Make sure you can serve them all.' } },
+    opens: { id: 'ads', name: 'Advertising', pic: 'billboard', what: 'Buy a crowd. It fades by almost half each month.', how: 'Find it under **Grow**. Make sure you can serve them all.' } },
   { text: 'Serve 11,000 people in a month', hint: 'Advertise where you have crew to spare.', need: 11000, now: sold, show: 'count',
     why: "That's more people than Morty ever fed in one month. Word of it reaches the right tables.",
     opens: { id: 'poker', name: 'Poker night', pic: 'cards', what: 'The people who run this city play cards on Thursdays, and do their real business between hands. Morty\'s old chair is free.', how: 'Beat someone and they **owe you a favor**. You can only lose what you sit down with. Find it in the **Office**.' } },
@@ -153,7 +153,7 @@ export const LEVELS: Level[] = [
     opens: { id: 'shutter', name: 'Closed for the season', pic: 'shutter', what: 'An empty beach costs wages and buys nothing. Now you can pull the shutter down.', how: 'In a dead month, a shop can close until the crowds are back. **No wages, and half the rent.**' } },
   { text: 'Have $750,000 in the bank', hint: 'A fund for the winter. Morty never had one.', need: 750000, now: (s) => Math.max(0, s.cash), show: 'money',
     why: "He wrote you a whole letter about this. It's the money that would have saved him.",
-    opens: { id: 'seafood', name: 'Things from the sea', pic: 'crab', what: 'Crab rolls, fish and chips, and ice with a flavor. The gulls are already in position.', how: 'Find them under **What you sell**, in both cities. They cost real money to set up.' } },
+    opens: { id: 'seafood', name: 'Things from the sea', pic: 'crab', what: 'Crab rolls, fish and chips, and ice with a flavor. The gulls are already in position.', how: 'Find them under **Menu**, in both cities. They cost real money to set up.' } },
   { text: 'Sell what people love at 7 stands', hint: 'In both cities together. Every neighborhood has something it would sell its shoes for.', need: 7, now: (s) => loved(s, allShops(s)), show: 'count',
     why: "The Worthingtons own this town. Feed it what it loves, and it starts to be yours.",
     opens: { id: 'port', name: 'Cruise Port', pic: 'anchor', what: 'The ships come when the beach is empty. Four thousand people, all hungry, all wearing the same lanyard.', how: 'Its busy months are the beach\'s dead ones. **Own both**, and winter stops being scary.' } },
@@ -171,7 +171,7 @@ export const LEVELS: Level[] = [
     opens: { id: 'estates', name: 'Enormous buildings', pic: 'fair', what: 'You own a tenth of the biggest landlord in two cities. The council returns your calls before you make them.', how: 'Buildings on your land can grow to a **third size**.' } },
   { text: 'Be worth $10,000,000', hint: 'You own several things you have never seen.', need: 10000000, now: worth, show: 'money',
     why: "To buy the Worthingtons out, you have to be bigger than they are.",
-    opens: { id: 'legend', name: 'The silly money menu', pic: 'gold', what: 'Gold leaf. Twelve courses. Breakfast at ten at night. For people who read the price first and then order.', how: 'Find them under **What you sell**. They cost a fortune to set up, and people pay **a great deal more**.' } },
+    opens: { id: 'legend', name: 'The silly money menu', pic: 'gold', what: 'Gold leaf. Twelve courses. Breakfast at ten at night. For people who read the price first and then order.', how: 'Find them under **Menu**. They cost a fortune to set up, and people pay **a great deal more**.' } },
   { text: 'Own 25% of Worthington Holdings', hint: 'A quarter gets you a chair in the room where he decides your rent.', need: 25, now: (s) => s.stake, show: 'count',
     why: "A quarter gets you a chair in the room where they decided about Morty.",
     opens: { id: 'board', name: 'A seat on the board', pic: 'handshake', what: 'There is a long table, and a jug of water nobody touches, and Sterling at the far end, not smiling for the first time in his life.', how: 'You vote on your own rent now. **Every rent is 25% lower**, in both cities.' } },
@@ -193,6 +193,8 @@ const beyond = (level: number): Goal => {
 };
 
 export const goalOf = (s: State): Goal => LEVELS[s.level - 1] ?? beyond(s.level);
+/** What you did to reach this level. */
+export const metAt = (level: number): string => (LEVELS[level - 2] ?? beyond(level - 1)).text;
 /** What the goal you are on will give you. */
 export const nextPrize = (s: State): Opening | Photo | null => LEVELS[s.level - 1]?.opens ?? null;
 /** What reaching this level gave you. */

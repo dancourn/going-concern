@@ -2,38 +2,35 @@ import { CAST, type CharacterId } from '../content/cast';
 import { eventBy } from '../content/visitors';
 import { CITIES } from '../content/cities';
 import { FIRSTS } from '../content/firsts';
-import { LAST_LEVEL, LEVELS, album, goalOf, isOpen, isPhoto, levelAfter, nextPrize, prizeAt, type Photo } from '../content/levels';
+import { LAST_LEVEL, LEVELS, album, goalOf, isOpen, isPhoto, metAt, levelAfter, nextPrize, prizeAt, type Photo } from '../content/levels';
 import { isBack, known, lostShop } from '../content/quest';
 import { settings } from '../settings';
 import { BRIEF, HELP, type Menu, type Tip } from '../content/guide';
 import { EDITIONS, type Edition } from '../content/editions';
 import { PICTURED } from '../content/news';
-import { MANAGERS, SITES, SUPPLIERS } from '../content/sites';
-import type { Entry, FlowId, ManagerId, SiteId, State, SupplierId, Trait } from '../sim/types';
-import { ADVERTS, SEVERANCE, bankOffer, canShut, isHired, kitchenCost, looksCost, reopens, resale, shopAt } from '../sim/actions';
+import { MANAGERS, SITES } from '../content/sites';
+import type { Entry, FlowId, SiteId, State, Trait } from '../sim/types';
+import { bankOffer, canShut, reopens, shopAt } from '../sim/actions';
 import { debt, equipment, holdings, investorsPart, lastFlows, netWorth, owedToYou, paymentFor } from '../sim/books';
 import { buyBackPrice, soldShare } from '../sim/partners';
 import { canPitch } from '../sim/scenes/pitch';
 import { canPlayPoker } from '../sim/scenes/poker';
 import { TAX_RATE } from '../sim/scenes/tax';
 import { FLOWS } from '../content/flows';
-import { onTheWire } from '../sim/wire';
 import { OUTFITS } from '../content/outfits';
 import { CHAPTERS, chapterAt } from '../content/chapters';
-import { SHUT_RENT, WAGE, breakEven, crewCapacity, managerPlan, rentOf, trade, unitCost } from '../sim/market';
+import { SHUT_RENT, managerPlan, rentOf, trade } from '../sim/market';
 import { brief, explain, fullMonth, money, monthName, rich, signed, tone, yearOf } from './format';
 import { ICON, glyph } from './icons';
 import { COIN } from './curtain';
 import { framed } from './phone';
 import { pic } from './pictures';
+import { clip } from './clips';
 import { yearAhead } from './year';
 import { canMeet } from '../sim/scenes/contract';
-import { bound } from '../sim/lease';
-import { canRush } from '../sim/scenes/rush';
 import { movesOf } from '../sim/actions';
-import { modsOf } from '../sim/mods';
-import { ideasPart, menuPart, spellStrip } from './empire';
-import { best } from './rush';
+import { ideasPart, spellStrip } from './empire';
+import type { Tab } from './shop';
 import { canSay, costOf, isFork, type Choice as Answer, type GameEvent } from '../content/events';
 import { BONDS } from '../content/bonds';
 import { OPPOSITE, RANKS, STANDING } from '../content/standing';
@@ -43,7 +40,7 @@ import type { Change } from '../sim/changes';
 export const VERSION = EDITIONS[0].version;
 
 /** What the player is weighing up and hasn't done yet. `pick` is a choice that will cost a move once it's locked in; `flow` is the payment they asked about on the money map. */
-export interface Draft { /** The road you are looking down, at a fork. */ side: number | null; borrow: number; helping: boolean; hint: boolean; pick: string | null; flow: FlowId | null }
+export interface Draft { /** The road you are looking down, at a fork. */ side: number | null; borrow: number; helping: boolean; /** Whether the goal is folded out: because it is new, or because you asked. */ hint: false | 'shown' | 'asked'; pick: string | null; flow: FlowId | null; /** Which page of a shop is open. */ tab: Tab }
 export const face = (id: CharacterId): string => pic(id, 'face');
 export const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
 const head = (title: string, sub: string): string => `<header><h2>${title}</h2><p>${rich(sub)}</p></header>`;
@@ -52,8 +49,8 @@ export const help = (menu: Menu, d: Draft): string => (d.helping ? `<div class="
 export const object = (kind: string, lid: string, inner: string, foot = '', leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="close"></div><div class="object ${kind} col" data-key="${kind}" data-leave="${leave}">${lid}<div class="sheet">${inner}</div>${foot}</div>`;
 export const part = (title: string, inner: string, aside = '', id = ''): string => `<section data-part="${id}"><h3>${title}${aside ? `<span>${aside}</span>` : ''}</h3>${inner}</section>`;
 const count = (n: number, plus = false): string => `<span class="num ${tone(n)}" data-count="${n}" ${plus ? 'data-plus' : ''}>${plus ? signed(n) : brief(n)}</span>`;
-const stat = (label: string, value: string, cls = ''): string => `<div><small>${label}</small><span class="num ${cls}">${value}</span></div>`;
-interface Choice { act: string; title: string; note: string; price?: string; on?: boolean; off?: boolean; pic?: string }
+export const stat = (label: string, value: string, cls = ''): string => `<div><small>${label}</small><span class="num ${cls}">${value}</span></div>`;
+export interface Choice { act: string; title: string; note: string; price?: string; on?: boolean; off?: boolean; pic?: string }
 /** Choices that cost a move. Tapping one only picks it up, so they can be compared; locking it in is what uses the move. */
 export class Offers {
   private readonly all: (Choice & { change: string })[] = [];
@@ -67,7 +64,7 @@ export class Offers {
   }
 }
 export const row = (o: Choice): string => `<button class="opt ${o.on ? 'on' : ''} ${o.pic ? 'pictured' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}>${o.pic ?? ''}<span><strong>${o.title}</strong><small>${rich(o.note)}</small></span>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
-const card = (o: Choice): string => `<button class="card ${o.on ? 'on' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}><span class="art">${o.pic ?? ''}</span><strong>${o.title}</strong><small>${rich(o.note)}</small>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
+export const card = (o: Choice): string => `<button class="card ${o.on ? 'on' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}><span class="art">${o.pic ?? ''}</span><strong>${o.title}</strong><small>${rich(o.note)}</small>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
 export const quote = (who: CharacterId, line: string, note: string): string => `<div class="quote">${face(who)}<p><strong>${line}</strong><small>${note}</small></p></div>`;
 
 export function hud(s: State, cash: number): string {
@@ -78,21 +75,13 @@ ${bank ? `<div class="worth" data-key="worth"><span><small>Net worth</small><spa
 }
 
 const amount = (n: number, how: 'money' | 'count'): string => (how === 'money' ? money(n) : n.toLocaleString('en-US'));
-/** What the city is saying about you right now. */
-export function ticker(s: State): string {
-  const lines = onTheWire(s);
-  if (s.phase !== 'plan' || lines.length === 0 || !isOpen(s, 'visitors')) return ''; // nobody talks about you until somebody knows you
-  const tape = lines.map((x) => `<span>${x}</span>`).join('');
-  return `<div class="wire" data-key="wire-${s.wire[0]!.text.length}-${s.month}" role="status"><b>${isOpen(s, 'costa') ? CITIES[s.city].name : 'Live'}</b><div style="--long:${Math.round(lines.join('').length * 0.12 + 6)}s"><i>${tape}</i></div></div>`;
-}
-
 /** Morty's shops: the ones that are back, lit up, and the ones the Worthingtons still have. */
 export const board = (s: State, fresh: SiteId | null = null): string => `<span class="quest" role="img" aria-label="Morty's shops: ${known(s).map((x) => `${x.short}, ${isBack(s, x.site) ? 'yours' : 'not yet'}`).join('. ')}">${known(s).map((x) => `<span class="${isBack(s, x.site) ? 'lit' : ''} ${x.site === fresh ? 'fresh' : ''}"><i></i><small>${x.short}</small></span>`).join('')}</span>`;
 
 /** The one thing to aim for, what it's for, and what it opens. */
-export function goal(s: State, hint: boolean): string {
+export function goal(s: State, hint: Draft['hint']): string {
   const g = goalOf(s), now = g.now(s), next = nextPrize(s), done = now >= g.need;
-  return `<button class="goal ${done ? 'done' : ''}" data-key="goal" data-do="hint" aria-expanded="${hint}" aria-label="Level ${s.level}. ${g.text}"><span class="lvl">${s.level}</span><span class="aim"><b>${g.text}</b><span><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? (s.phase === 'plan' ? 'Done! End the month' : 'Goal met') : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span></span>${next ? `<span class="prize">${isPhoto(next) ? `<i class="snap">${pic(next.photo)}</i>` : pic(next.pic)}</span>` : ''}${hint ? `<span class="hint"><span><b>Why</b>${rich(g.why)}</span><span><b>How</b>${rich(`${g.hint}${next ? ` It gives you **${next.name}**.` : ''}`)}</span>${board(s)}</span>` : ''}</button>`;
+  return `<button class="goal ${done ? 'done' : ''} ${hint ? 'open' : ''}" data-key="goal" data-do="hint" aria-expanded="${hint !== false}" aria-label="Level ${s.level}. ${g.text}"><span class="lvl">${s.level}</span><span class="aim"><b>${g.text}</b><span><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? (s.phase === 'plan' ? 'Done! End the month' : 'Goal met') : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span></span>${next ? `<span class="prize">${isPhoto(next) ? `<i class="snap">${pic(next.photo)}</i>` : pic(next.pic)}</span>` : ''}<span class="fold" ${hint ? '' : 'aria-hidden="true"'}><span class="hint"><span><b>Why</b>${rich(g.why)}</span><span><b>How</b>${rich(`${g.hint}${next ? ` It gives you **${next.name}**.` : ''}`)}</span>${board(s)}${hint === 'shown' ? '<i class="fuse"></i>' : ''}</span></span></button>`;
 }
 
 export function rail(s: State, vision: boolean): string {
@@ -113,44 +102,10 @@ export function deck(s: State, tip: Tip | null, paperRead: boolean, map: string)
 }
 const pips = (s: State): string => `<span class="pips" aria-label="${s.moves} moves left">${Array.from({ length: movesOf(s) }, (_, i) => `<i class="${i < s.moves ? 'on' : ''}"></i>`).join('')}</span>`;
 
-const awning = (name: string, cls = ''): string => `<div class="awning lid ${cls}"><div class="board">${name}</div>${tools()}</div>`;
-
-export function siteSheet(s: State, site: SiteId, d: Draft): string {
-  const def = SITES[site];
-  if (!s.shops.some((x) => x.site === site)) return leaseSheet(s, site, d);
-  const shop = shopAt(s, site);
-  if (shop.shut !== null) return shutSheet(s, site, shop.shut, d);
-  const cost = unitCost(s, shop), keep = shop.price - cost, m = shop.last, idle = s.moves < 1;
-  const even = breakEven(s, shop), here = s.ownerAt === site;
-  const managed = shop.manager ? MANAGERS[shop.manager] : null;
-  const offers = new Offers(s, d), pick = (o: Choice, change?: string): Choice => offers.add(o, change);
-  const last = m
-    ? `<div class="stats">${stat('Sold', m.sold.toLocaleString())}${stat('Left hungry', m.turnedAway.toLocaleString(), m.turnedAway > m.sold * 0.15 ? 'down' : '')}${stat('Shop profit', money(m.profit), tone(m.profit))}</div>`
-    : `<div class="stats">${stat('You can serve', crewCapacity(s, shop).toLocaleString())}${stat('Reputation', `${Math.round(shop.reputation)}`)}${stat('Rent', money(shop.rent))}</div>`;
-  const dial = managed
-    ? quote(managed.id, `${managed.name} runs this place`, `${managed.effect} Sets price ($${shop.price.toFixed(2)}) and staff (${shop.staff}) each month, without using your moves.`)
-    : `<div class="dial"><div class="price"><button class="round big" data-do="price:-0.25" aria-label="Lower price">${ICON.minus}</button><span class="num big">$${shop.price.toFixed(2)}</span><button class="round big" data-do="price:0.25" aria-label="Raise price">${ICON.plus}</button></div>
-<div class="split"><div><b class="down">$${cost.toFixed(2)} food</b><b class="up">${keep > 0 ? `$${keep.toFixed(2)} yours` : 'Nothing yours'}</b></div><i><span class="cost" style="flex-grow:${Math.min(cost, shop.price)}"></span><span class="keep" style="flex-grow:${Math.max(0, keep)}"></span></i></div>
-<p>${even === null ? "Every sale loses money at this price. Selling more won't help." : `The first <b>${even.toLocaleString()}</b> sales pay the rent${shop.staff ? ' and wages' : ''}. You can make <b>${crewCapacity(s, shop).toLocaleString()}</b> a month.`}</p></div>`;
-  const crew = managed || !isOpen(s, 'crew') ? '' : part('Crew', `<div class="cards">${card(pick({ act: 'hire', pic: pic('hire'), title: 'Hire', note: 'One more pair of hands', price: `${money(WAGE * modsOf(s, site).wages)}/mo` }, `You can serve ${crewCapacity(s, shop).toLocaleString()} a month now, and ${crewCapacity(s, { ...shop, staff: shop.staff + 1 }).toLocaleString()} with one more.`))}${card(pick({ act: 'letgo', pic: pic('letgo'), title: 'Let go', note: 'Severance, paid now', price: money(SEVERANCE), off: shop.staff < 1 || s.cash < SEVERANCE }, `Saves ${money(WAGE * modsOf(s, site).wages)} a month. You could serve ${crewCapacity(s, { ...shop, staff: Math.max(0, shop.staff - 1) }).toLocaleString()}, down from ${crewCapacity(s, shop).toLocaleString()}.`))}</div>
-<p class="note">${here ? "You're working here too." : "You're not here, so an unsupervised crew works at 75%."}</p>${here ? '' : `<div class="opts">${row(pick({ act: 'workhere', pic: pic('you'), title: 'Work here yourself', note: 'You leave your current shop' }))}</div>`}`, `${shop.staff} hired`, 'crew');
-  const managers = managed
-    ? `<div class="opts">${row(pick({ act: 'dismiss', pic: pic('letgo'), title: `Part ways with ${managed.name}`, note: 'Half a month of salary', price: money(managed.salary / 2), off: s.cash < managed.salary / 2 }, 'You run this shop yourself again, or hire someone else.'))}</div>`
-    : `<p class="note">Runs the shop for you, and keeps earning while the game is closed.</p><div class="cards">${(Object.keys(MANAGERS) as ManagerId[]).filter((id) => MANAGERS[id].city === s.city && !isHired(s, id)).map((id) => { const x = MANAGERS[id]; return card(pick({ act: `manager:${id}`, pic: face(id), title: x.name, note: x.effect, price: `${money(x.salary * modsOf(s, site).pay)}/mo` })); }).join('')}</div>`;
-  const buy = (act: string, art: string, title: string, note: string, price: number): string => card(pick({ act, pic: pic(art), title, note, price: money(price), off: s.cash < price }));
-  const now = SUPPLIERS[shop.supplier], each = (supplier: SupplierId): string => `$${unitCost(s, { ...shop, supplier }).toFixed(2)}`;
-  const suppliers = bound(s, site, 'sausages') ? part('Supplier', '<p class="note">Your lease says <b>Mystery Tubes</b>, for good. You signed it.</p>', '', 'suppliers') : isOpen(s, 'suppliers') ? part('Supplier', `<div class="opts">${(Object.keys(SUPPLIERS) as SupplierId[]).map((id) => { const x = SUPPLIERS[id], o = { act: `supplier:${id}`, pic: pic(id), title: x.name, note: `${x.blurb} Quality ${x.quality}.`, price: each(id) }; return row(id === shop.supplier ? { ...o, act: 'unpick', note: `${o.note} <em class="now">Yours now.</em>`, on: !d.pick?.startsWith('supplier:') } : pick(o, `${each(id)} for each one, was ${each(shop.supplier)}. Quality ${x.quality}, was ${now.quality}.`)); }).join('')}</div>`, '', 'suppliers') : '';
-  const ads = isOpen(s, 'ads') ? `${buy('advert:flyers', 'flyers', ADVERTS.flyers.name, 'A small crowd that fades', ADVERTS.flyers.cost)}${buy('advert:billboard', 'billboard', ADVERTS.billboard.name, 'A big crowd that fades', ADVERTS.billboard.cost)}` : '';
-  const upgrades = isOpen(s, 'upgrades') ? part('Upgrades', `<div class="cards">${buy('upgrade:kitchen', 'grill', `Grill, level ${shop.kitchen + 1}`, 'Everyone serves more. **Lasts.**', kitchenCost(shop))}${buy('upgrade:looks', 'sign', `Sign, level ${shop.looks + 1}`, `${Math.round(10 / (1 + 0.1 * shop.looks))}% more passers-by. **Lasts.**`, looksCost(shop))}${ads}</div>`, '', 'upgrades') : '';
-  const boss = isOpen(s, 'managers') ? part(managed ? 'Manager' : 'Hire a manager', managers, '', 'managers') : '';
-  const rush = isOpen(s, 'rush') && here ? `<div class="opts">${row({ act: 'play:rush', pic: pic('rush'), title: 'Work the lunch rush', note: s.memories['rush'] === s.month ? 'You did this month\'s. Your feet remember.' : best(s), price: '1 move', off: !canRush(s) })}</div>` : '';
-  const moves = isOpen(s, 'crew') ? `<div class="moves ${idle ? 'none' : ''}"><span>${idle ? 'No moves left. End the month to get more.' : `${s.moves} ${s.moves === 1 ? 'move' : 'moves'} left this month`}</span>${pips(s)}</div>` : '';
-  return object(`shop at-${site}`, awning(def.name), `${help('shop', d)}${spellStrip(s, site)}${dial}${last}${rush}${year(s, site, offers)}${moves}${menuPart(s, site, offers, d)}${crew}${upgrades}${suppliers}${boss}
-${site === CITIES[s.city].first ? '' : part('Give up the lease', `<div class="opts">${row(pick({ act: 'closeshop', pic: pic('lock'), title: `Close ${def.name}`, note: 'Sell the equipment for half its value', price: `+${money(resale(shop))}` }, 'You stop paying rent here. The shop and its reputation are gone.'))}</div>`)}`, offers.foot);
-}
+export const awning = (name: string, cls = '', under = ''): string => `<div class="awning lid ${cls}"><div class="board">${name}${under}</div>${tools()}</div>`;
 
 /** The twelve months ahead, and the way out of the quiet ones. */
-function year(s: State, site: SiteId, offers: Offers | null): string {
+export function year(s: State, site: SiteId, offers: Offers | null): string {
   if (!isOpen(s, 'seasons')) return '';
   return part('The year ahead', `${yearAhead(s, site)}${offers && isOpen(s, 'shutter') && canShut(s, site) ? closing(s, site, offers) : ''}`, '', 'year');
 }
@@ -159,12 +114,12 @@ function closing(s: State, site: SiteId, offers: Offers): string {
   const shop = shopAt(s, site), plan = shop.manager ? managerPlan(s, shop, shop.manager) : {}, stay = trade(s, { ...shop, ...plan }, []).profit, shut = -Math.round(rentOf(s, shop) * SHUT_RENT), until = fullMonth(reopens(s, site));
   return `<div class="stats n2">${stat('Stay open this month', signed(stay), tone(stay))}${stat('Close this month', signed(shut), 'down')}</div><div class="opts">${row(offers.add({ act: 'shutter', pic: pic('shutter'), title: `Close until ${until}`, note: 'No sales, no wages, half the rent' }, `It opens again by itself in ${until}.${stay > shut ? ' **You would lose less by staying open.**' : ''}`))}</div>`;
 }
-function shutSheet(s: State, site: SiteId, opens: number, d: Draft): string {
+export function shutSheet(s: State, site: SiteId, opens: number, d: Draft): string {
   const half = Math.round(rentOf(s, shopAt(s, site)) * SHUT_RENT);
   return object(`shop at-${site} asleep`, awning(SITES[site].name, 'vacant'), `${help('shop', d)}<div class="lot">${pic('shutter')}<p>Closed until ${fullMonth(opens)}. It opens again by itself.</p></div><div class="stats n2">${stat('Rent while closed', `${money(half)}/mo`)}${stat('Reputation', String(Math.round(shopAt(s, site).reputation)))}</div>${year(s, site, null)}`);
 }
 
-function leaseSheet(s: State, site: SiteId, d: Draft): string {
+export function leaseSheet(s: State, site: SiteId, d: Draft): string {
   const x = SITES[site], short = x.openCost - s.cash;
   return object('shop lease', awning(x.name, 'vacant'), `${help('lease', d)}<div class="lot">${pic('key')}<p>${x.blurb}</p></div><div class="stats">${stat('People a month', x.traffic.toLocaleString())}${stat('Rent', money(x.rent))}${stat('To open', money(x.openCost))}</div>
 <p class="note">${x.willingness > 0.5 ? `People here will pay about $${x.willingness.toFixed(2)} more than at the Corner.` : 'People here pay about the same as at the Corner.'} It opens with one employee, and you can't be in two places, so plan for a manager.</p>${year(s, site, null)}
@@ -240,7 +195,7 @@ export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
   const have = FIRSTS.filter((f) => s.firsts[f.id] !== undefined);
   const wear = OUTFITS.findIndex((o) => o.id === s.outfit), better = OUTFITS[wear + 1];
   return object('desk', `<div class="wallpaper lid">${pic(s.outfit)}<h2>The office</h2>${tools()}</div>`, `${help('office', d)}
-${part('The story so far', `${board(s)}<p class="note">${CHAPTERS[chapterAt(s.level)]!.opening} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p><button class="go alt" data-do="film">Watch the opening again</button>`, `Chapter ${chapterAt(s.level) + 1}`)}
+${part('The story so far', `${board(s)}<p class="note">${CHAPTERS[chapterAt(s.level)]!.opening} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p>${films(s)}`, `Chapter ${chapterAt(s.level) + 1}`)}
 ${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.city !== 'lowside' ? 'The table is in Lowside. The cards don\'t travel well.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
 ${ideasPart(s)}${s.spells.length ? part('Going on right now', spellStrip(s, null)) : ''}${part('Wall of Firsts', `<div class="shelf">${FIRSTS.map((f) => (s.firsts[f.id] !== undefined ? `<button class="medal" data-do="first:${f.id}" aria-label="${f.title}">${glyph(f.glyph)}</button>` : '<div class="medal none">?</div>')).join('')}</div>`, `${have.length} of ${FIRSTS.length}`)}
@@ -330,15 +285,19 @@ const BOXES = [
   packed('<rect x="40" y="92" width="120" height="88" rx="9" fill="#f0452e" stroke="#8e1d0c" stroke-width="6"/><path d="M100 95v82" stroke="#ffc531" stroke-width="24"/>', '<path d="M100 72Q58 74 56 48q8-26 44 24 36-50 44-24-2 26-44 24z" fill="#ffc531" stroke="#a86400" stroke-width="6" stroke-linejoin="round"/><rect x="30" y="70" width="140" height="34" rx="9" fill="#ff6a4a" stroke="#8e1d0c" stroke-width="6"/><path d="M100 73v28" stroke="#ffc531" stroke-width="24"/>'),
   packed('<ellipse cx="100" cy="170" rx="92" ry="15" fill="#cfd6e6" stroke="#6a7490" stroke-width="6"/>', '<circle cx="100" cy="52" r="13" fill="#ffc531" stroke="#a86400" stroke-width="6"/><path d="M26 166q0-100 74-100t74 100z" fill="#e6ecf8" stroke="#6a7490" stroke-width="6" stroke-linejoin="round"/><path d="M46 148q4-54 40-64" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>'),
 ];
+const because = (did: string): string => `<p class="did"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M6.5 12.5l4 4 7.5-8.5"/></svg>${did}</p>`;
+/** Everything Marge has shown you so far. The projector only has the films of the city you are in. */
+const films = (s: State): string => `<div class="films">${[['opening', '1974', 'How it began'], ...known(s).filter((x) => FILMED[x.site] && SITES[x.site].city === s.city && isBack(s, x.site)).map((x) => [x.site, FILMED[x.site]!, x.short])].map(([id, year, name]) => `<button data-do="film:${id}"><b>${year}</b><span>${name}</span></button>`).join('')}</div>`;
+const FILMED: Partial<Record<SiteId, string>> = { station: '1976', plaza: '1979', stadium: '1983', diner: '1987', pier: '1989' };
 export function levelCard(level: number): string {
   const x = prizeAt(level);
-  if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>Goal met</h2><p>There's always another one.</p><button class="go" data-do="continue">Keep going</button></div></div>`;
-  if (isPhoto(x)) return photoCard(x, `Level ${level}`);
-  return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="gift" data-lands="460">${pic(x.pic)}<div class="box">${BOXES[level % BOXES.length]!}</div></div><h2>${x.name}</h2><div class="lesson"><p>${x.what}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
+  if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span>${because(metAt(level))}<div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>Goal met</h2><p>There's always another one.</p><button class="go" data-do="continue">Keep going</button></div></div>`;
+  if (isPhoto(x)) return photoCard(x, `Level ${level}`, metAt(level));
+  return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span>${because(metAt(level))}<div class="gift" data-lands="460">${pic(x.pic)}<div class="box">${BOXES[level % BOXES.length]!}</div></div><h2>${x.name}</h2>${clip(x.id)}<div class="lesson"><p>${rich(x.what)}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
 }
 /** One of Morty's photographs, held up to the light. */
-export function photoCard(x: Photo, rank: string): string {
-  return `<div class="first memory" data-key="memory" data-leave="fade"><div class="col"><span class="rank">${rank}</span><div class="snap large" data-lands="420">${pic(x.photo)}</div><h2>${x.name}</h2><p>${rich(x.line)}</p><button class="go" data-do="continue">Put it in the shoebox</button></div></div>`;
+export function photoCard(x: Photo, rank: string, did = ''): string {
+  return `<div class="first memory" data-key="memory" data-leave="fade"><div class="col"><span class="rank">${rank}</span>${did && because(did)}<div class="snap large" data-lands="420"><div class="view">${pic(x.photo)}</div></div><h2>${x.name}</h2><p>${rich(x.line)}</p><button class="go" data-do="continue">Put it in the shoebox</button></div></div>`;
 }
 /** You won one of Morty's shops back. */
 export function wonCard(s: State, site: SiteId): string {
@@ -373,7 +332,7 @@ export function infoPanel(): string {
 /** What changed, as a special edition of the paper. */
 export function extraPanel(): string {
   const [now, ...before] = EDITIONS;
-  const news = (x: Edition): string => (x.fresh.length ? `<ul class="brief">${x.fresh.map(([art, title, text]) => `<li>${pic(art)}<span><strong>${title}</strong>${text}</span></li>`).join('')}</ul>` : '');
+  const news = (x: Edition): string => (x.fresh.length ? `<ul class="brief">${x.fresh.map(([art, title, text]) => `<li>${pic(art)}<span><strong>${title}</strong>${rich(text)}</span></li>`).join('')}</ul>` : '');
   const corrections = (x: Edition): string => `<ul class="fixes">${x.fixed.map((line) => `<li>${line}</li>`).join('')}</ul>`;
   return `<div class="scrim" data-leave="fade" data-do="shut"></div><div class="object panel news extra col" data-key="extra" data-leave="toss"><div class="mast"><div class="lid"><h2>Special edition</h2><button class="round x" data-do="shut" aria-label="Close">${ICON.close}</button></div><p><span>Version ${now.version}</span><span>All of it is true</span></p></div><div class="sheet"><h3 class="lead">${now.lead}</h3><div class="front"><div class="photo">${pic(now.pic)}</div><p><span>${rich(now.body)}</span></p></div>
 ${now.fresh.length ? `<div class="inside"><h4>New today</h4>${news(now)}</div>` : ''}<div class="inside"><h4>Corrections</h4>${corrections(now)}</div><p class="ad">${now.ad}</p>
@@ -381,7 +340,7 @@ ${now.fresh.length ? `<div class="inside"><h4>New today</h4>${news(now)}</div>` 
 }
 
 export function creditsPanel(): string {
-  return panel('credits', 'Credits', `<div class="mark">${COIN}</div><section class="center"><h3>Going Concern</h3><p>Version ${VERSION}</p></section>${part('Made with', '<div class="keys"><div class="key"><span>Character shapes</span><b>MakeHuman, CC0</b></div><div class="key"><span>3D engine</span><b>three.js, MIT</b></div><div class="key"><span>Lettering</span><b>Bagel Fat One, OFL</b></div><div class="key"><span>Headlines</span><b>Alfa Slab One, OFL</b></div><div class="key"><span>Text</span><b>Instrument Sans, OFL</b></div></div>')}${part('Your privacy', '<p>No account, no ads, no tracking. Your game is stored on this device and never leaves it.</p>')}<p class="note">Any resemblance to real moguls is their own fault.</p>`, 'scroll');
+  return panel('credits', 'Credits', `<div class="mark">${COIN}</div><section class="center"><h3>Going Concern</h3><p>Version ${VERSION}</p></section>${part('Made with', '<div class="keys"><div class="key"><span>Character shapes</span><b>MakeHuman, CC0</b></div><div class="key"><span>3D engine</span><b>three.js, MIT</b></div><div class="key"><span>Lettering</span><b>Lilita One, OFL</b></div><div class="key"><span>Headlines</span><b>Alfa Slab One, OFL</b></div><div class="key"><span>Text</span><b>Nunito, OFL</b></div></div>')}${part('Your privacy', '<p>No account, no ads, no tracking. Your game is stored on this device and never leaves it.</p>')}<p class="note">Any resemblance to real moguls is their own fault.</p>`, 'scroll');
 }
 
 export function confirmPanel(): string {

@@ -42,7 +42,7 @@ describe('the people of two cities', () => {
       for (const x of s.shops) expect(Number.isInteger(x.rent), where).toBe(true);
       collectFirsts(s); endMonth(s); nextMonth(s);
     }
-  }, 20000);
+  });
   it('all turn up sooner or later', () => {
     for (const city of ['costa'] as const) {
       const met = new Set<string>();

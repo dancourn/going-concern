@@ -4,6 +4,32 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
+    version: '0.11.0', lead: 'City installs red lights, admits it was sloppy', pic: 'eye',
+    body: 'This one is about **the little things**. The news glows, buildings get built, scenes melt into each other, and Marge has found a film projector. She will not say where.',
+    fresh: [
+      ['sign', 'New signs all over town', 'Every letter in the game has been replaced with a chunkier, friendlier one. The old sign painter has been told. He took it well.'],
+      ['hotdog', 'Shops have pages now', 'Tap a shop and you get four tidy pages: the counter, the menu, the crew, and ways to grow. No more scrolling past a billboard to find a pretzel.'],
+      ['van-butcher', 'Forty-eight suppliers', 'Whoever makes sausages does not make lemonade. Every dish has its own three companies, each with a price, a quality and a van. Ask Abuela, Inc.'],
+      ['shutter', 'Everything new gets a tiny film', 'When something opens, a few seconds show you what it does. Forty-one films. No Oscars.'],
+      ['marge', 'Marge has a flashlight', '**Show me** now takes you there calmly, dims the room, and Marge points at the right thing and says one useful sentence.'],
+      ['paper', 'The news has gone electric', 'A wall of red lamps, with headlines, your shops and your shares running past. You can read it from the bus.'],
+      ['farm', 'Buildings get built', 'A crane, scaffolding, dust, and days flying by. Then somebody with very large scissors cuts the ribbon. New streets go up the same way.'],
+      ['photo-kiosk', 'Morty\'s home movies', 'Win back a shop and see what it was, how he lost it, and the lights coming on again. Every new chapter opens with a short film, too. Watch them again in the Office.'],
+      ['coins', 'Scenes melt', 'No more slamming doors between two people talking. The picture burns through to the next one, with a bit of light leaking in.'],
+      ['crown', 'Big moments know why', 'When you reach a level, the card says what you did to get there. Photographs, medals and presents all move, and catch the light.'],
+    ],
+    fixed: [
+      'The goal at the top folds open when it is new, and folds itself away again. It no longer hangs around while you are trying to use a menu.',
+      'Menus used to slide in over a half see-through goal. The goal now leaves the room.',
+      'Menus, buttons, tags and price tickets now bounce a little, because they are happy to see you.',
+      'Show me no longer jumps there in one frame and paints the floor yellow.',
+      'The money map shows the food you really sell, and who really delivers it.',
+      'The city goes soft behind a menu, and menus leave gently.',
+      'Two animations had the same name as two others, and turned up at the wrong party.',
+    ],
+    ad: 'FOR HIRE: crane, tall, sees everything, says nothing.',
+  },
+  {
     version: '0.10.0', lead: 'Relative vows to win back four hot dog shops', pic: 'key',
     body: 'Morty had five shops. **The Worthingtons took four.** You have the cart. From now on the game tells you that at the start, reminds you why at every step, and stops throwing everything at you in the first ten minutes.',
     fresh: [

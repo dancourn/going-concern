@@ -67,6 +67,6 @@ export async function retire(n: ChildNode): Promise<void> {
   const way = LEAVE[n.dataset['leave']];
   if (!way) throw new Error(`No way to leave called "${n.dataset['leave']}"`);
   n.dataset['leaving'] = '';
-  await n.animate(settings.calm ? LEAVE['fade']! : way, { duration: settings.calm ? 100 : 220, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' }).finished;
+  await n.animate(settings.calm ? LEAVE['fade']! : way, { duration: settings.calm ? 100 : 260, easing: 'cubic-bezier(.45,0,.75,.3)', fill: 'forwards' }).finished;
   n.remove();
 }

@@ -20,12 +20,16 @@
 
 /* ---- menus ---- */
 .scrim { animation: fade .2s backwards; }
-.object { animation: up .32s var(--ease) backwards; }
+.object { animation: up .52s var(--spring) backwards; }
+/* What's inside settles in just behind it, from the top down. Anything with an entrance of its own keeps it. */
+:where(.object > .sheet > *, .pane > *) { animation: settle .6s var(--bounce) backwards; } :where(.pane) { animation: none; }
+:where(.object > .sheet > :nth-child(1)) { animation-delay: 0.08s; } :where(.object > .sheet > :nth-child(2)) { animation-delay: 0.14s; } :where(.object > .sheet > :nth-child(3)) { animation-delay: 0.2s; } :where(.object > .sheet > :nth-child(4)) { animation-delay: 0.26s; } :where(.object > .sheet > :nth-child(n+5)) { animation-delay: 0.32s; }
+:where(.pane > :nth-child(1)) { animation-delay: 0.08s; } :where(.pane > :nth-child(2)) { animation-delay: 0.14s; } :where(.pane > :nth-child(3)) { animation-delay: 0.2s; } :where(.pane > :nth-child(4)) { animation-delay: 0.26s; } :where(.pane > :nth-child(n+5)) { animation-delay: 0.32s; }
 
 /* A shop: the awning rolls down with a clatter, and the counter comes up behind it. */
 .object.shop { animation: fade .1s backwards; }
 .shop > .awning { transform-origin: 50% 0; animation: unroll .32s backwards; } .shop .board { transform-origin: 50% -10px; animation: swing .8s var(--ease) .1s backwards; }
-.shop > .sheet { animation: up .3s var(--ease) .04s backwards; }
+.shop > .sheet, .shop > .tabs { animation: up .58s var(--spring) .04s backwards; }
 @keyframes unroll { from { transform: translateY(-100%); clip-path: inset(100% 0 -24px); animation-timing-function: cubic-bezier(.4, 0, .8, .7); } 46% { transform: none; clip-path: inset(0 0 -24px); } 62% { transform: scaleY(1.1); } 80% { transform: scaleY(.97); clip-path: inset(0 0 -24px); } }
 @keyframes swing { from { transform: rotate(-9deg) translateY(-24px); } 30% { transform: rotate(5deg); } 60% { transform: rotate(-2.5deg); } 82% { transform: rotate(1deg); } }
 /* Some shops have their own way of opening. A train pulls in at the station, the truck lifts its hatch, the stadium does the wave, the diner has a real door. */
@@ -216,16 +220,12 @@
 /* ---- small things ---- */
 /* The lock-in bar snaps up like a latch. */
 .lock { transform-origin: 50% 100%; animation: latch .24s backwards; } @keyframes latch { from { transform: translateY(100%); animation-timing-function: cubic-bezier(.6, 0, 1, .8); } 58% { transform: scaleY(1.12); } 80% { transform: scaleY(.98); } } .lock[data-leaving] { position: absolute; left: 0; right: 0; bottom: 0; }
-/* The goal unrolls what it means. */
-.hint { transform-origin: 50% 0; animation: unscroll .28s cubic-bezier(.3, 0, .2, 1) backwards; } @keyframes unscroll { from { clip-path: inset(0 0 100%); transform: translateY(-12px); } to { clip-path: inset(0); } }
 /* Marge leans in with help, and hops up with a tip. */
 .help { transform-origin: 100% 100%; animation: leanin .3s cubic-bezier(.2, 1.3, .4, 1) backwards; } @keyframes leanin { from { opacity: 0; transform: translateX(46%) rotate(9deg); } }
 .tip { transform-origin: 12% 100%; animation: hop .5s .3s backwards; } @keyframes hop { from { opacity: 0; transform: translateY(80px) scale(.9); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 38% { opacity: 1; transform: translateY(-16px) rotate(-1.2deg); animation-timing-function: ease-in; } 58% { transform: scale(1.02, .94); animation-timing-function: ease-out; } 76% { transform: translateY(-7px); animation-timing-function: ease-in; } }
 .coach > img { animation: hopin .46s backwards, nod 3s ease-in-out .46s infinite; } @keyframes hopin { from { transform: translateX(-130%); } 26% { transform: translate(-62%, -26px) rotate(-6deg); } 46% { transform: translateX(-28%) scale(1.04, .94); } 70% { transform: translate(-8%, -16px) rotate(4deg); } 88% { transform: scale(1.04, .94); } } .say { transform-origin: 0 88%; animation: speak .34s var(--pop) .16s backwards; } @keyframes speak { from { opacity: 0; transform: scale(.2) rotate(-6deg); } } .coach:has(ul) .say { transform-origin: 50% 100%; }
 /* The money map is a hologram: it scans in from the floor. */
 .tip.map { animation: hologram .42s steps(9) backwards; } @keyframes hologram { from { opacity: .3; clip-path: inset(96% 0 0); } 30% { opacity: 1; } 44% { opacity: .4; } 58% { opacity: 1; } 70% { opacity: .6; } to { opacity: 1; clip-path: inset(-40px -40px -40px); } }
-/* The news ticker switches on like an old television. */
-.wire { animation: switchon .42s backwards; } @keyframes switchon { from { transform: scale(0, .06); animation-timing-function: cubic-bezier(.2, .8, .3, 1); } 46% { transform: scale(1, .06); animation-timing-function: cubic-bezier(.3, 0, .2, 1.4); } }
 /* Small news at the top: a medal rolls in and its story opens out of it. Everything else drops in on a spring. */
 .toast { animation: dropin .5s backwards; } @keyframes dropin { from { transform: translateY(-160%); animation-timing-function: cubic-bezier(.2, .6, .5, 1); } 46% { transform: translateY(14px) scale(.99, 1.03); } 72% { transform: translateY(-5px); } }
 .toast.won { animation: openout .52s .3s cubic-bezier(.3, 0, .2, 1) backwards; } @keyframes openout { from { clip-path: inset(0 calc(100% - 68px) 0 0 round 34px); } to { clip-path: inset(0 0 0 0 round 18px); } } .toast.won .medal { animation: rollin .42s cubic-bezier(.2, .7, .3, 1) backwards; } @keyframes rollin { from { transform: translateX(-100cqw) rotate(-720deg); } } .toast.won > p { animation: say .24s var(--ease) .5s backwards; }

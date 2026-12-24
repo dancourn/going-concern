@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HALF, PITCH, type Tile } from './city';
 import { PLOT_AT } from '../content/land';
+import type { Part } from './assembly';
 import { canvas, lettering, seeded, texture } from './textures';
 
 type Block = readonly [number, number];
@@ -17,12 +18,14 @@ const PETALS = [0xffffff, 0xffd84a, 0xff7f9c, 0xe8503a, 0xb79af0];
 /** Every plain thing on a plot, melted into one mesh with its colors painted on. */
 export class Heap {
   private readonly parts: THREE.BufferGeometry[] = [];
+  /** How many things are on it, which is also the order they went on in. */
+  get size(): number { return this.parts.length; }
   add(g: THREE.BufferGeometry, color: number, x: number, y: number, z: number, ry = 0, rx = 0): void {
     const part = (g.index ? g.toNonIndexed() : g.clone()).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')).setPosition(x, y, z)), n = part.attributes['position']!.count, c = new THREE.Color(color), paint = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(paint, i * 3);
     part.deleteAttribute('uv'); part.setAttribute('color', new THREE.BufferAttribute(paint, 3)); this.parts.push(part); g.dispose();
   }
-  mesh(m: THREE.Material): THREE.Mesh { const o = new THREE.Mesh(mergeGeometries(this.parts), m); o.castShadow = o.receiveShadow = true; return o; }
+  mesh(m: THREE.Material): THREE.Mesh { const o = new THREE.Mesh(mergeGeometries(this.parts), m); o.castShadow = o.receiveShadow = true; o.userData['parts'] = this.parts.map((g, turn): Part => ({ corners: g.attributes['position']!.count, turn })); return o; }
 }
 export const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d), rod = (r: number, h: number, n = 6): THREE.BufferGeometry => new THREE.CylinderGeometry(r, r, h, n), ball = (r: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry => new THREE.SphereGeometry(r, 10, 7).scale(sx, sy, sz);
 

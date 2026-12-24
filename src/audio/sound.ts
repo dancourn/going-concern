@@ -4,7 +4,7 @@ import type { Voice } from './voices';
 import { NOTE, STYLES, echo, playBar, sing, type Note } from './score';
 
 /** Every sound is synthesized, so there are no audio files to load. */
-export type Cue = 'tap' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot' | 'horn' | 'gull' | 'splash' | 'bell' | 'anchor' | 'lights' | 'flap' | 'storm' | 'heart' | 'verdict' | 'whoosh' | 'slap' | 'slam' | 'step' | 'rattle' | 'shutter' | 'creak' | 'ratchet' | 'slash' | 'print' | 'boing' | 'skid' | 'notify' | 'spooky' | 'sizzle' | 'ding' | 'sparkle' | 'cheer' | 'aww' | 'drum' | 'fanfare' | 'bang' | 'tick';
+export type Cue = 'tap' | 'spot' | 'step' | 'slide' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot' | 'horn' | 'gull' | 'splash' | 'bell' | 'anchor' | 'lights' | 'flap' | 'storm' | 'heart' | 'verdict' | 'whoosh' | 'slap' | 'slam' | 'step' | 'rattle' | 'shutter' | 'creak' | 'ratchet' | 'slash' | 'print' | 'boing' | 'skid' | 'notify' | 'spooky' | 'sizzle' | 'ding' | 'sparkle' | 'cheer' | 'aww' | 'drum' | 'fanfare' | 'bang' | 'tick';
 /** Where you are standing, and so what you hear behind the music. */
 export type Place = 'street' | 'inside' | 'shore' | 'winter shore' | 'sea';
 
@@ -176,6 +176,9 @@ export class Sound {
       case 'lights': [0, 0.28, 0.54, 0.78].forEach((k, i) => { this.noise(t + k, 0.06, 0.45, 1400); this.tone(150 + i * 25, t + k, 0.14, 0.45, 'sine', 60); }); [77, 81, 84, 86, 89, 93, 96, 98, 101].forEach((n, i) => this.tone(NOTE(n), t + 1 + i * 0.055, 0.9, 0.08, 'sine')); this.wash(t + 0.95, 0.5, 1, 0.04, 1500, 5000); break;
       case 'flap': for (let i = 0; i < 28; i++) this.noise(t + 0.7 * (i / 28) ** 1.3, 0.025, 0.25 + Math.random() * 0.25, 1300 + Math.random() * 1300); break;
       case 'storm': [0, 0.4, 0.95, 1.5].forEach((k, i) => this.wash(t + k, 0.15 + Math.random() * 0.2, 3 - k, 1.1 - i * 0.2, 70, 380 - i * 60)); break;
+      case 'spot': [79, 83, 86, 91].forEach((n, i) => { this.tone(NOTE(n), t + i * 0.07, 0.5 - i * 0.06, 0.1, 'sine', NOTE(n)); this.tone(NOTE(n + 12), t + i * 0.07, 0.24, 0.03, 'triangle', NOTE(n + 12)); }); this.noise(t, 0.3, 0.05, 5200); break;
+      case 'step': this.tone(NOTE(84), t, 0.26, 0.09, 'sine', NOTE(84)); this.tone(NOTE(91), t + 0.05, 0.3, 0.05, 'sine', NOTE(91)); break;
+      case 'slide': this.noise(t, 0.09, 0.12, 1900); this.tone(NOTE(76), t + 0.03, 0.08, 0.1, 'triangle', NOTE(81)); break;
       case 'voice': for (let i = 0; i < 5; i++) this.tone(180 + Math.random() * 170, t + i * 0.075, 0.06, 0.07, 'square', 160 + Math.random() * 160); break;
     }
   }

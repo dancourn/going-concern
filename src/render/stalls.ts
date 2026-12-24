@@ -177,7 +177,7 @@ export class EmptyLot extends Stall {
     super(); const s = SPOT[site]; this.root.position.set(s.x, 0.2, s.z); this.root.rotation.y = s.face; this.root.scale.setScalar(SIZE);
     const board = std({ map: texture(wood('#4a3626', '#8a6a48', 5), true), roughness: 0.9 });
     this.add(new THREE.BoxGeometry(2.1, 1.3, 0.07), board, 0, 1.75, 0); for (const x of [-0.8, 0.8]) this.add(new THREE.BoxGeometry(0.09, 2.3, 0.09), board, x, 1.1, -0.05);
-    this.sign('For Lease', 1.9, 0.62, '#2a120c', '#e6dabf', 0, 1.95, 0.04); this.sign(SITES[site].city === 'costa' ? 'Worthington Holdings' : 'Pike Homes', 1.9, 0.36, '#8e2a1e', '#e6dabf', 0, 1.42, 0.04, 1, '700 "Instrument Sans Variable"');
+    this.sign('For Lease', 1.9, 0.62, '#2a120c', '#e6dabf', 0, 1.95, 0.04); this.sign(SITES[site].city === 'costa' ? 'Worthington Holdings' : 'Pike Homes', 1.9, 0.36, '#8e2a1e', '#e6dabf', 0, 1.42, 0.04, 1, '700 "Nunito Variable"');
     for (const x of [-1.5, 1.5]) { this.add(new THREE.ConeGeometry(0.16, 0.5, 16), std({ color: 0xc4501c, roughness: 0.8 }), x, 0.26, 0.5); this.add(new THREE.BoxGeometry(0.36, 0.03, 0.36), std({ color: 0xc4501c, roughness: 0.8 }), x, 0.02, 0.5); }
   }
 }
