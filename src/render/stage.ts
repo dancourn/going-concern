@@ -89,8 +89,9 @@ vec3 clean(){ vec3 m=at(vec2(0.)); float a=lum(at(vec2(-1.,-1.))),b=lum(at(vec2(
 vec2 v=vec2(c+e-a-b,a+c-b-e); v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+e)*.03125,.0078)),-4.,4.);
 vec3 x=.5*(at(v*-.1667)+at(v*.1667)), y=x*.5+.25*(at(v*-.5)+at(v*.5)); float q=lum(y); return q<lo||q>hi?x:y; }
 void main(){ vec2 d=u-.5; float k=dot(d,d), b=max(smoothstep(.27,.6,abs(u.y-.47))*tilt,soft); vec3 c=clean();
-if(b>.01){ vec3 s=c; float w=1.; for(int i=0;i<12;i++){ float a=float(i)*2.4, q=sqrt((float(i)+.5)/12.); s+=texture2D(tDiffuse,u+vec2(cos(a),sin(a))*q*b*px).rgb; w+=1.; } c=s/w; }
-float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.2); c=c*vec3(1.02,1.,.985); c*=1.-k*.26; c+=(r(u)-.5)*.018; c*=1.-soft*.3;
+if(b>.01){ vec3 s=c; float w=1.; float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; for(int i=0;i<16;i++){ float a=float(i)*2.4+turn, q=sqrt((float(i)+.5)/16.); s+=texture2D(tDiffuse,u+vec2(cos(a),sin(a))*q*b*px).rgb; w+=1.; } c=s/w; }
+/* Dull colors get richer and loud ones are left alone, shadows lean cool and light leans warm, and a soft curve gives it depth. */
+float l=dot(c,vec3(.3,.59,.11)), loud=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)); c=mix(vec3(l),c,1.2-.2*smoothstep(.2,.75,loud)); c*=mix(vec3(.96,.995,1.05),vec3(1.025,1.,.965),smoothstep(.05,.7,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.16); c*=1.-k*.26; c+=(r(u)-.5)*.018; c*=1.-soft*.3;
 /* An old film: sepia, a flicker, a scratch now and then, and dark corners. */
 if(old>0.){ float f=floor(time*13.), g=dot(c,vec3(.3,.59,.11)); vec3 s=mix(vec3(.075,.04,.025),vec3(1.05,.9,.68),smoothstep(-.03,.95,g)); s*=1.+.045*sin(f*7.3); s+=.13*smoothstep(.0016,0.,abs(u.x-fract(sin(f*12.7)*437.)))*step(.6,fract(f*.37)); s+=(r(u+f)-.5)*.075; s*=1.-smoothstep(.16,.62,k*1.35)*.75; c=mix(c,s,old*.92); }
 c=mix(c,vec3(1.,.96,.86),flash);
@@ -607,7 +608,7 @@ export class Stage {
     for (const v of [...[...this.shops.values()].map((x) => x.view), ...this.rivals.values()]) v.setLamps(light.lamps * (1 - this.vision * 0.6));
     for (const [i, m] of s.ground.entries()) { m.roughness = 1 - this.wet * 0.62; m.color.setScalar(1 - this.wet * 0.42).lerp(new THREE.Color(1.9, 1.95, 2.05), i === 0 ? this.snowing * 0.16 : this.snowing * 0.75); }
     s.tick(this.time, dt, light.lamps); this.sea.tick(dt); this.crossing?.tick(this.cam);
-    this.truck.tick(this.time); this.traffic.tick(dt, rush, light.lamps, this.drivable); this.crowd.tick(dt, rush); mood.tick(dt, this.time, this.calm); for (const { view } of this.shops.values()) if (view instanceof PlayerStall) view.hum(this.time);
+    this.truck.tick(this.time); this.traffic.tick(dt, rush, light.lamps, this.drivable); this.crowd.tick(dt, rush, this.shot.dist < 60); mood.tick(dt, this.time, this.calm); for (const { view } of this.shops.values()) if (view instanceof PlayerStall) view.hum(this.time);
     const wind = (o: THREE.BufferGeometry, step: number, fall: number, high: number) => { const a = o.attributes['position'] as THREE.BufferAttribute; for (let i = 0; i < a.count; i += step) { let y = a.getY(i) - fall * dt; if (y < 0) y += high; a.setY(i, y); if (step === 2) a.setY(i + 1, y + 1.3); else a.setX(i, a.getX(i) + Math.sin(this.time + i) * dt * 0.35); } a.needsUpdate = true; };
     (this.weather.material as THREE.LineBasicMaterial).opacity = this.wet * 0.36; this.weather.visible = this.wet > 0.02; if (this.weather.visible) wind(this.weather.geometry, 2, 46, 40); (this.snow.material as THREE.PointsMaterial).opacity = this.snowing * 0.8 * (1 - this.vision); this.snow.visible = this.snowing > 0; if (this.snow.visible) wind(this.snow.geometry, 1, 3.2, 40);
     this.weather.position.set(this.shot.at.x, 0, this.shot.at.z); this.snow.position.copy(this.weather.position);

@@ -29,15 +29,23 @@ const EDGE = `
 { float edge = pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.4 );
   reflectedLight.directSpecular += edge * ( smoothstep( -.05, .75, dot( normal, normalize( vec3( -.86, .3, -.42 ) ) ) ) * rimL + smoothstep( -.05, .75, dot( normal, normalize( vec3( .86, .24, -.42 ) ) ) ) * rimR ); }`;
 
+/** Hair is combed: up close it keeps some of its strands, from further off it is one smooth shape, and the light lies across it in two soft bands, as on a sculpted head in an animated film. */
+const COMBED = `
+{ vec4 mass = texture2D( map, vMapUv, 5. ); diffuseColor.rgb = mix( mass.rgb / max( mass.a, .35 ), diffuseColor.rgb, .28 ); diffuseColor.a = mix( diffuseColor.a, texture2D( map, vMapUv, 2.6 ).a, .8 ); }`;
+const BANDS = `
+{ vec3 v = normalize( vViewPosition ), t = normalize( cross( normal, cross( vec3( .12, - 1., .1 ), normal ) ) + normal * .12 ); float a = dot( t, normalize( v + vec3( .35, .85, .4 ) ) ), b = dot( t, normalize( v + vec3( - .5, .5, .2 ) ) );
+  reflectedLight.directSpecular += ( pow( sqrt( max( 1. - a * a, 0. ) ), 60. ) * .34 + pow( sqrt( max( 1. - b * b, 0. ) ), 22. ) * .1 ) * ( diffuseColor.rgb * .75 + .12 ) * smoothstep( - .1, .5, dot( normal, v ) ); }`;
+
 /** Lets light through a material (red travels furthest in skin) and gives it a lit edge. */
-export function alive(m: THREE.MeshPhysicalMaterial, scatter: [number, number, number]): void {
+export function alive(m: THREE.MeshPhysicalMaterial, scatter: [number, number, number], hair = false): void {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, RIMS, { scatter: { value: new THREE.Vector3(...scatter) } });
     let f = swap(shader.fragmentShader, '#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${LIVING}`);
     f = swap(f, '#include <lights_fragment_begin>', LIGHTS);
-    shader.fragmentShader = swap(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>\n${EDGE}`);
+    if (hair) f = swap(f, '#include <map_fragment>', `#include <map_fragment>\n${COMBED}`);
+    shader.fragmentShader = swap(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>\n${EDGE}${hair ? BANDS : ''}`);
   };
-  m.customProgramCacheKey = () => 'alive';
+  m.customProgramCacheKey = () => (hair ? 'alive hair' : 'alive');
 }
 
 // ---- the air: bounced light, contact shadow and fog with real beams in it ----
