@@ -27,3 +27,4 @@
 @keyframes thud { from { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; transform: scale(.94); } }
 .regained h2 { animation: thud .5s .9s backwards; } .regained .col > p { animation: rise .3s var(--ease) 1.2s backwards; } .regained .go { animation: rise .3s var(--ease) 1.4s backwards; }
 @container (max-height: 680px) { .snap.large { width: min(60cqw, 34cqh); } .first.chapter > .col { gap: var(--s3); } }
+.regained em { color: #fff0b0; }

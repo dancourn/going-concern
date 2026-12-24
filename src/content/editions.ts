@@ -4,6 +4,25 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
+    version: '0.10.0', lead: 'Relative vows to win back four hot dog shops', pic: 'key',
+    body: 'Morty had five shops. **The Worthingtons took four.** You have the cart. From now on the game tells you that at the start, reminds you why at every step, and stops throwing everything at you in the first ten minutes.',
+    fresh: [
+      ['key', 'An opening worth watching', 'Half a minute on what Morty had, who took it, and what you are going to do about it.'],
+      ['crown', 'Every goal has a reason', 'Tap the goal at the top. It says why it matters, how to do it, and which of Morty\'s shops are yours so far.'],
+      ['hotdog', 'A calm first year', 'One new thing at a time, and a month or two to get used to it. After that the city speeds up, and it keeps speeding up. Nothing has been taken out.'],
+      ['photo-first', 'Morty\'s shoebox', 'Twelve old photographs, handed over one by one. Put together, they tell you what really happened.'],
+      ['handshake', 'Shops come back with a bang', 'Win one back and the whole street hears about it.'],
+      ['edna', 'The name on the cart can wait', 'Edna now asks you about it once you have met her, and not in the first ten seconds.'],
+    ],
+    fixed: [
+      'New players were given a letter, a life decision and nine instructions before selling one hot dog. The lawyer has apologized.',
+      'Medals used to arrive three at a time. They now form a line, like everybody else.',
+      'You can no longer go up two levels in the same month. If a goal is done early, end the month to collect.',
+      'If you were already playing, everything you had opened is still open. Your level has a new number, because there are more of them.',
+    ],
+    ad: 'WANTED: four hot dog shops, one careful previous owner.',
+  },
+  {
     version: '0.9.1', lead: 'Mustard now applied evenly', pic: 'hotdog',
     body: 'The opening used to jump from one number to the next while you waited. It now climbs **one percent at a time**, and the mustard, the sign and the crowd keep up with it.',
     fresh: [],

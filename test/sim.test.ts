@@ -10,7 +10,7 @@ import { hire, hireManager, openShop, repay, shopAt, takeLoan } from '../src/sim
 import { trade } from '../src/sim/market';
 import type { ManagerId } from '../src/sim/types';
 import { random } from '../src/sim/rng';
-import { LEVELS, goalMet, isOpen } from '../src/content/levels';
+import { LEVELS, levelAfter, goalMet, isOpen } from '../src/content/levels';
 import { onTheWire } from '../src/sim/wire';
 import { affordable, audited, playScene, randomPlay, sensible } from './players';
 
