@@ -36,7 +36,7 @@ import { buyShares, buyStake, sellShares } from './sim/exchange';
 import { Rush, rushView, type Topping } from './ui/rush';
 import * as empire from './ui/empire';
 import * as act from './sim/actions';
-import { branchIn, sail } from './sim/cities';
+import { branchIn, deputies, passage, sail } from './sim/cities';
 import { eventBy } from './content/visitors';
 import { CAST, type CharacterId } from './content/cast';
 import { LAST_LEVEL, WINTER, isOpen, isPhoto, prizeAt, type Unlock, goalMet } from './content/levels';
@@ -133,6 +133,8 @@ class Game {
   /** The month is passing, or a ship is crossing. Any tap finishes it early. */
   private playing = false;
   private sailing = false;
+  /** The city that is still in earshot. */
+  private behind: CityId | null = null;
   /** A goal was met in the middle of a month, and hasn't been celebrated yet. */
   private reached = false;
   /** The opening film is on. */
@@ -245,6 +247,7 @@ class Game {
     this.sheet = sheet;
     this.draft.helping = this.draft.hint = false; this.draft.pick = null; this.draft.tab = 'counter';
     if (sheet.kind === 'land' && this.s.city === 'lowside') this.city.survey(Math.max(0, this.s.land.length - 1));
+    if (sheet.kind === 'ship') this.plan();
     if (sheet.kind === 'paper') { this.paperRead = this.s.month; }
     if (sheet.kind === 'money') { this.draft.borrow = Math.max(500, Math.floor(act.bankOffer(this.s).limit / 1000) * 500); void wait(1000).then(() => { const hole = overlay.querySelector('.hole'); if (hole) pops.from(hole, 'coins'); }); }
     this.draw();
@@ -582,19 +585,33 @@ class Game {
   }
 
   // ---- travelling ----
+  /** The ticket window is open: the other city goes up behind it, the way it will be when you get there. */
+  private plan(): void {
+    const s = this.s, to: CityId = s.city === 'costa' ? 'lowside' : 'costa', deputy = deputies(s)[0];
+    if (!deputy || s.moves < 1 || s.cash < passage(s, to)) return;
+    const there = structuredClone(s); sail(there, to, deputy);
+    this.city.expect(there, branchIn(s, to) !== null);
+  }
   /** Leaves this city to a deputy and crosses to the other one. It is saved before the ship leaves, so closing the game on the way is the same as arriving. */
   private async sail(to: CityId, deputy: ManagerId): Promise<void> {
-    const s = this.s, from = s.city, first = branchIn(s, to) === null;
+    const s = this.s, first = branchIn(s, to) === null;
+    this.playing = true;
+    document.body.classList.add('boarding');
+    await this.city.packed();
+    document.body.classList.remove('boarding');
+    this.behind = s.city;
     this.reached = achieve(s, () => sail(s, to, deputy)) || this.reached;
     collectFirsts(s);
     this.save();
     if (this.city.visionOn) this.city.setVision(false, s);
     this.sheet = null;
-    this.playing = this.sailing = true;
+    this.sailing = true;
     this.draw();
-    await this.city.voyage(s, from);
-    this.playing = this.sailing = false;
-    if (first) this.cards.push({ kind: 'postcard' });
+    await this.city.voyage(s, () => { this.behind = null; this.listen(); });
+    this.sailing = false;
+    this.shown = s.cash; // the fare was paid on the other side
+    if (first) { this.draw(); await wait(900); this.cards.push({ kind: 'postcard' }); }
+    this.playing = false;
     this.showMedals();
     if (this.reached && !first) return this.celebrate();
     this.draw();
@@ -778,6 +795,7 @@ class Game {
   private told = 0;
   private draw(): void {
     this.think();
+    if (this.sheet?.kind !== 'ship' && !this.playing) this.city.forget();
     if (this.idle && !this.guide.touring && this.told !== this.s.level && !goalMet(this.s)) { this.told = this.s.level; this.draft.hint = 'shown'; setTimeout(() => { if (this.draft.hint === 'shown') this.fold(); }, 8000); }
     if (this.idle && this.city.away && !this.city.visionOn) this.city.home(this.s); // whatever took the camera away is over
     const s = this.s, over = this.overlayHtml(), tip = this.playing || this.growing || this.city.visionOn ? null : this.guide.tip(s);
@@ -786,7 +804,7 @@ class Game {
     document.body.classList.toggle('sailing', this.sailing);
     document.body.classList.toggle('away', over !== '' || this.panel !== null);
     document.body.classList.toggle('calm', settings.calm);
-    morph(ui, this.atTitle || this.filming ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash)}${this.playing || this.city.inside ? '' : ticker(s)}${view.goal(s, this.draft.hint)}${view.rail(s, this.city.visionOn)}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '')}`);
+    if (!this.sailing) morph(ui, this.atTitle || this.filming ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash)}${this.playing || this.city.inside ? '' : ticker(s)}${view.goal(s, this.draft.hint)}${view.rail(s, this.city.visionOn)}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '')}`);
     morph(overlay, over);
     morph(panels, this.panelHtml());
     const bubble = overlay.querySelector<HTMLElement>('.bubble:not([data-leaving])');
@@ -827,7 +845,7 @@ class Game {
 
   /** The street is only heard from the street, and a shop's machines only from beside them. */
   private listen(): void {
-    const s = this.s, winter = WINTER.includes(calendarMonth(s.month)), beach = s.city === 'costa';
+    const s = this.s, winter = WINTER.includes(calendarMonth(s.month)), beach = (this.behind ?? s.city) === 'costa';
     const chapter = chapterAt(s.level), late = chapter > 7;
     sound.turnPage(beach && winter ? 6 : late ? chapter : !beach ? Math.min(4, chapter) : isOpen(s, 'pier') ? 7 : 5, this.atTitle ? 1 : s.level); // each city has its own band, winter by the sea has a very small one, and every level has its own song
     sound.listen(s.market.mood, this.sailing ? 'sea' : this.atTitle || this.city.inside ? 'inside' : !beach ? 'street' : winter ? 'winter shore' : 'shore');

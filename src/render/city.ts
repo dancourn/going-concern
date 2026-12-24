@@ -124,10 +124,10 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) {
     yield; const x = i * PITCH, z = j * PITCH, key = `${i},${j}`;
     street(x, z); put(slab(HALF * 2 + 0.5, HALF * 2 + 0.5, 0.16, 2.4), M.kerb, x, 0, z, 0, false); put(slab(HALF * 2, HALF * 2, 0.2, 2.2), walk, x, 0, z, 0, false);
-    const own = LOTS[key]; if (own) { for (const l of own) raise({ ...l, x: x + l.x, z: z + l.z }); continue; } if (SPECIAL.has(key)) continue;
+    const own = LOTS[key]; if (own) { for (const l of own) { yield; raise({ ...l, x: x + l.x, z: z + l.z }); } continue; } if (SPECIAL.has(key)) continue;
     const back = Math.max(0, -(i + j)), front = i + j >= 2;
     const cut = rnd() < 0.5 ? [[-4.2, 0, 6.6, 15], [4, 0, 7.8, 15]] : [[0, -4.2, 15, 6.6], [0, 4, 15, 7.8]];
-    for (const [lx, lz, w, d] of cut as [number, number, number, number][]) { const wall = (['brick', 'stone', 'concrete', 'glass'] as const)[Math.floor(rnd() * (front ? 2 : 4))]!; raise({ x: x + lx, z: z + lz, w, d, h: (front ? 4 : 9) + back * 5 + rnd() * (6 + back * 5), wall, color: TONES[wall][Math.floor(rnd() * TONES[wall].length)]!, ...(rnd() < 0.7 ? { shop: SHOPS[Math.floor(rnd() * SHOPS.length)]! } : {}), top: (['garden', 'tank', 'pool', 'solar', 'plain', 'board'] as const)[Math.floor(rnd() * 6)]! }); }
+    for (const [lx, lz, w, d] of cut as [number, number, number, number][]) { yield; const wall = (['brick', 'stone', 'concrete', 'glass'] as const)[Math.floor(rnd() * (front ? 2 : 4))]!; raise({ x: x + lx, z: z + lz, w, d, h: (front ? 4 : 9) + back * 5 + rnd() * (6 + back * 5), wall, color: TONES[wall][Math.floor(rnd() * TONES[wall].length)]!, ...(rnd() < 0.7 ? { shop: SHOPS[Math.floor(rnd() * SHOPS.length)]! } : {}), top: (['garden', 'tank', 'pool', 'solar', 'plain', 'board'] as const)[Math.floor(rnd() * 6)]! }); }
   }
 
   yield; // Station: a glass barrel hall and a clock tower.
@@ -169,7 +169,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, -0.9, 0.25, -0.1, 0, 0, -0.25, 0, 0, 0.3, 0, 0, -0.25, 0.9, 0.25, -0.1], 3)); wing.computeVertexNormals(); const birds = new THREE.InstancedMesh(wing, std({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 }), 14); birds.frustumCulled = false; root.add(birds);
 
   for (const tile of tiles) { yield; mergeStatic(tile.root); }
-  yield; const fields = buildFields(tiles.filter((o) => o.i !== 0 || o.j !== 0).map((o) => [o.i, o.j] as const), 'meadow', leaves); root.add(fields.root);
+  yield; const fields = yield* buildFields(tiles.filter((o) => o.i !== 0 || o.j !== 0).map((o) => [o.i, o.j] as const), 'meadow', leaves); root.add(fields.root);
   const day = new THREE.Color(0xffeccc).lerp(new THREE.Color(0xffbe74), 3 / 7).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(0.9), night = new THREE.Color(0x8fa9d8).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(0.35), spot = new THREE.Vector3(), size = new THREE.Vector3();
   const tick = (time: number, _dt: number, light: number): void => {
     pond.roughness = 0.07 + Math.sin(time * 1.7) * 0.03;

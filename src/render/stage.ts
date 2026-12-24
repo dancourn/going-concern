@@ -31,7 +31,7 @@ import { Crowd, HALF, PITCH, Traffic, atOnce, type CityModel } from './city';
 import { BeachStall } from './beachstalls';
 import { PLACES, blockAt, type Place } from './places';
 import { Sea } from './sea';
-import { Voyage, type Shot, type Style } from './voyage';
+import { Voyage, type Passage, type Shot, type Style } from './voyage';
 import { canvas, glow, texture } from './textures';
 
 /** Where the camera is in a film: what it looks at, from where, through which lens, how much of the world fits across the screen, and what time it is. */
@@ -99,6 +99,10 @@ if(melt>0.){ vec3 w=texture2D(was,(u-.5)*(.95+.05*melt)+.5).rgb; float n=.5+.5*s
 gl_FragColor=vec4(c*(1.-dark),1.); }`,
 };
 
+type Shops = Map<SiteId, { key: string; view: Stall }>; type Rivals = Map<SiteId, Stall>;
+/** A city that stands ready behind the scenes, in the `wings`, with its stalls and the ship that goes there. */
+interface Abroad { model: CityModel; shops: Shops; rivals: Rivals; wings: THREE.Group; trip: Voyage | null }
+
 /** Everything seen through the lens: the city, the sets, the weather and the camera. */
 const BUSIEST = 1.5, DOCKED = 0.55;
 const CRASH_GLOOM = 0.7, DUSK = 19.1;
@@ -115,8 +119,8 @@ export class Stage {
   private readonly market = new MarketWeather();
   private readonly composer: EffectComposer; private readonly airPass: AirPass; private readonly bloom: UnrealBloomPass; private readonly grade: ShaderPass;
   private readonly envDay: THREE.Texture;
-  private readonly shops = new Map<SiteId, { key: string; view: Stall }>();
-  private readonly rivals = new Map<SiteId, Stall>();
+  private readonly shops: Shops = new Map();
+  private readonly rivals: Rivals = new Map();
   private readonly pins: Pin[] = [];
   private readonly tweens: { t: number; dur: number; step: (k: number) => void; done: () => void }[] = [];
   private readonly bits: Bit[] = Array.from({ length: BITS }, () => ({ alive: false, p: V(0, 0, 0), v: V(0, 0, 0), r: new THREE.Euler(), w: V(0, 0, 0), life: 0, kind: 'coins' }));
@@ -197,11 +201,11 @@ export class Stage {
     await this.prepare(this.world);
     this.tick(1 / 60);
   }
-  private pictures(root: THREE.Object3D): Set<THREE.Texture> { const all = new Set<THREE.Texture>(); root.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) for (const x of Object.values(m)) if (x instanceof THREE.Texture) all.add(x); }); return all; }
+  private pictures(root: THREE.Object3D): Set<THREE.Texture> { const all = new Set<THREE.Texture>(); root.traverse((o) => { if ('material' in o) for (const m of [o.material].flat() as THREE.Material[]) for (const x of Object.values(m)) if (x instanceof THREE.Texture) all.add(x); }); return all; }
   /** Builds the graphics programs a scene needs without holding anything up. They depend on what is being drawn into, so that has to be the real thing. */
-  private async prepare(scene: THREE.Scene): Promise<void> {
+  private async prepare(scene: THREE.Object3D): Promise<void> {
     this.renderer.setRenderTarget(this.airPass.shot);
-    const built = this.renderer.compileAsync(scene, this.cam);
+    const built = this.renderer.compileAsync(scene, this.cam, scene instanceof THREE.Scene ? scene : this.world);
     this.renderer.setRenderTarget(null);
     await built;
   }
@@ -225,28 +229,73 @@ export class Stage {
     if (this.city.blimp) this.city.blimp.visible = s === null || isOpen(s, 'rival');
     this.settle(); this.market.set(s?.market.mood ?? 'calm'); this.market.settle(); this.gloom = s?.market.mood === 'crash' ? CRASH_GLOOM : 0;
   }
-  private plan(s: State | null): void {
-    const { start, streets } = this.place; this.built.clear();
-    for (const b of [...start, ...(s ? unlocks(s).flatMap((u) => streets[u] ?? []) : Object.values(streets).flat())]) this.built.add(String(b));
-  }
-  /** Takes the old city away and puts up the one this save is in, a little at a time, so everything else keeps moving. */
+  /** The blocks this save has reached, in the city it is in. Without a save, every block here. */
+  private streets(s: State | null): Set<string> { const { start, streets } = s ? PLACES[s.city] : this.place; return new Set([...start, ...(s ? unlocks(s).flatMap((u) => streets[u] ?? []) : Object.values(streets).flat())].map(String)); }
+  private plan(s: State | null): void { this.built.clear(); for (const b of this.streets(s)) this.built.add(b); }
+  /** Takes the old city away and puts up the one this save is in. */
   private async raise(s: State): Promise<void> {
-    for (const [site, { view }] of this.shops) { this.clear(view); this.shops.delete(site); }
-    for (const [site, view] of this.rivals) { this.clear(view); this.rivals.delete(site); }
-    // The light stays where it was until the new lamps are up. Its programs are built for exactly this many.
-    const old = this.city, lamps = old.lamps; for (const l of lamps) this.world.attach(l);
-    this.world.remove(old.root); old.dispose(); this.crowd.root.visible = this.traffic.root.visible = this.flows.visible = false;
-    this.here = s.city; this.place = PLACES[s.city]; this.busy = -1; this.lit = false; this.queueSync = ''; this.plan(s);
-    const work = this.place.build(); let step = work.next(); while (!step.done) { await this.tween(0, () => {}); step = work.next(); }
-    this.city = step.value; this.city.root.visible = false; this.world.add(this.city.root);
-    for (const x of this.pictures(this.city.root)) { this.renderer.initTexture(x); await this.tween(0, () => {}); }
-    await this.prepare(this.world);
-    this.world.remove(...lamps); this.city.root.visible = this.crowd.root.visible = this.traffic.root.visible = true;
-    await this.lay(s); this.sync(s, false);
+    const next = (await this.pack(s, { wanted: true }, null))!;
+    if (this.crossing) { this.world.remove(this.crossing.root); this.crossing.dispose(); this.crossing = null; }
+    this.moveIn(next, s)(); await this.lay(s); this.sync(s, false);
+  }
+
+  // ---- the other city, behind the scenes ----
+  private next: { job: { wanted: boolean }; ready: Promise<Abroad | null> } | null = null;
+  /** Starts putting up the city of this save where nobody sees it, and the ship that goes there. By the time the player has picked who stays behind, both are waiting. */
+  expect(s: State, known: boolean): void {
+    this.forget(); const job = { wanted: true }, trip: Passage = { from: this.here, to: s.city, outfit: s.outfit, style: FLEET[s.outfit], known, docked: this.crossing !== null };
+    this.next = { job, ready: this.tween(0.8, () => {}).then(() => this.pack(s, job, trip)) }; // the menu it hides behind has to be open first
+  }
+  /** Resolves once the ship can leave. */
+  async packed(): Promise<void> { if (!this.next) throw new Error('No trip was planned'); await this.next.ready; }
+  /** The trip is off. */
+  forget(): void { if (this.next) this.next.job.wanted = false; this.next = null; }
+  /** Builds, furnishes and draws a city a little at a time, so that moving there later takes no time at all. Null when nobody wants it any more. */
+  private async pack(s: State, job: { wanted: boolean }, trip: Passage | null): Promise<Abroad | null> {
+    const work = PLACES[s.city].build(); let step = work.next(); while (!step.done) { await this.breathe(); if (!job.wanted) return null; step = work.next(); }
+    if (trip) await dress(trip.outfit);
+    const next: Abroad = { model: step.value, shops: new Map(), rivals: new Map(), wings: new THREE.Group(), trip: trip && new Voyage(trip, this.sea) }, { model, wings } = next, here = this.streets(s);
+    for (const t of model.tiles) t.root.visible = here.has(`${t.i},${t.j}`); for (const f of model.fields.plots) f.root.visible = !here.has(`${f.i},${f.j}`); if (model.blimp) model.blimp.visible = isOpen(s, 'rival');
+    this.furnishStreets(s, next, wings, false); wings.visible = false; wings.add(model.root); if (next.trip) wings.add(next.trip.root); this.world.add(wings);
+    model.season(this.crowding(s)); model.tick(this.time, 10, 0); // everything that grows, fills up or fades in has done so before anybody looks
+    for (const x of this.pictures(wings)) { this.renderer.initTexture(x); await this.breathe(); }
+    const programs: Promise<void>[] = []; for (const piece of [...model.root.children, ...wings.children.filter((o) => o !== model.root)]) { programs.push(this.prepare(piece)); await this.breathe(); }
+    await Promise.all(programs); await this.practice(next); if (job.wanted) return next;
+    this.world.remove(wings); this.discard(next); next.trip?.dispose(); return null;
+  }
+  /** Draws every piece once, a few at a time, into a corner nobody sees. That puts its shapes on the graphics card. Layer 1 is only for this. */
+  private async practice(next: Abroad): Promise<void> {
+    const { shot } = this.airPass, all: THREE.Object3D[] = [], eye = this.cam.clone(), frame = shot.viewport.clone(); eye.layers.set(1); next.wings.traverse((o) => { if ('material' in o) all.push(o); });
+    for (const l of [this.sky.sun, this.sky.fill, ...next.model.lamps]) l.layers.enable(1);
+    while (all.length) {
+      const some = all.splice(0, 10), culled = some.map((o) => o.frustumCulled);
+      for (const o of some) { o.layers.enable(1); o.frustumCulled = false; if (o instanceof THREE.InstancedMesh) o.computeBoundingSphere(); else if (o instanceof THREE.Mesh) o.geometry.computeBoundingSphere(); }
+      next.wings.visible = true; shot.viewport.set(0, 0, 16, 16); this.renderer.shadowMap.needsUpdate = true; this.renderer.setRenderTarget(shot); this.renderer.render(this.world, eye); this.renderer.setRenderTarget(null); shot.viewport.copy(frame); next.wings.visible = false; this.stir = 0.3;
+      some.forEach((o, i) => { o.layers.disable(1); o.frustumCulled = culled[i]!; }); await this.tween(0, () => {});
+    }
+  }
+  private resumed = 0;
+  /** Lets the picture move on once this frame has done its share of the work. */
+  private async breathe(): Promise<void> { if (performance.now() - this.resumed < 6) return; await this.tween(0, () => {}); this.resumed = performance.now(); }
+  /** Swaps the city that stands here for the one behind the scenes, in one go. What it returns throws the old one away. */
+  private moveIn(next: Abroad, s: State): () => void {
+    const old = { model: this.city, shops: new Map(this.shops), rivals: new Map(this.rivals) }, stalls = (x: { shops: Shops; rivals: Rivals }): Stall[] => [...[...x.shops.values()].map((v) => v.view), ...x.rivals.values()];
+    this.world.remove(next.wings, old.model.root, ...stalls(old).map((v) => v.root)); this.world.add(next.model.root, ...stalls(next).map((v) => v.root));
+    this.shops.clear(); next.shops.forEach((v, k) => this.shops.set(k, v)); this.rivals.clear(); next.rivals.forEach((v, k) => this.rivals.set(k, v));
+    this.here = s.city; this.place = PLACES[s.city]; this.city = next.model; this.lit = false; this.busy = this.crowding(s); this.plan(s); this.settle(); this.sync(s, false);
+    return () => this.discard(old);
+  }
+  private discard(x: Pick<Abroad, 'model' | 'shops' | 'rivals'>): void { x.model.dispose(); for (const { view } of x.shops.values()) view.dispose(); for (const v of x.rivals.values()) v.dispose(); }
+  /** How full the beach is this month. */
+  private crowding(s: State): number { return SITES[sitesIn(s.city)[0]!].season[calendarMonth(s.month)]! / BUSIEST; }
+
+  /** The circle around everything that has been built. */
+  private ground(): { x: number; z: number; radius: number } {
+    const at = [...this.built].map((k) => k.split(',').map(Number) as [number, number]), xs = at.map((a) => a[0]), zs = at.map((a) => a[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    return { x: ((x0 + x1) / 2) * PITCH, z: ((z0 + z1) / 2) * PITCH, radius: (Math.hypot(x1 - x0 + 1, z1 - z0 + 1) / 2) * PITCH + 8 };
   }
   private settle(): void {
-    const at = [...this.built].map((k) => k.split(',').map(Number) as [number, number]), xs = at.map((a) => a[0]), zs = at.map((a) => a[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-    this.sky.frame(((x0 + x1) / 2) * PITCH, ((z0 + z1) / 2) * PITCH, (Math.hypot(x1 - x0 + 1, z1 - z0 + 1) / 2) * PITCH + 8); this.crowd.settle(this.place.homes, this.isBuilt); this.stir = 0.3;
+    const { x, z, radius } = this.ground(); this.sky.frame(x, z, radius); this.crowd.settle(this.place.homes, this.isBuilt); this.stir = 0.3;
   }
   /** New streets go up piece by piece, with a crane on every block, while the days fly by. */
   async grow(what: Unlock, s: State, day: (k: number) => void): Promise<void> {
@@ -264,17 +313,25 @@ export class Stage {
     if (what === 'rival') this.city.blimp!.visible = true;
     this.sync(s, false);
   }
-  /** Crosses to the city the game is now in, from the one it was in, without a cut. Your ship stays at the quay until you leave again. */
-  async voyage(s: State, from: CityId): Promise<void> {
-    this.clearPins(); this.moveId++; this.drifting = false; await dress(s.outfit);
-    if (this.crossing) { this.world.remove(this.crossing.root); this.crossing.dispose(); }
-    const trip = (this.crossing = new Voyage({ from, to: s.city, outfit: s.outfit, style: FLEET[s.outfit] }, this.sea)); this.world.add(trip.root); this.travelling = true; this.rushing = 1; await this.prepare(this.world);
+  /** The crossing that is playing, and whether the clock on the wall is the film's. */
+  private reel: { t: number; dur: number } | null = null; private asea = false;
+  /** Crosses to the city the game is now in, without a cut. Your ship stays at the quay until you leave again. `midway`: the old city is out of sight. */
+  async voyage(s: State, midway: () => void): Promise<void> {
+    const next = (await this.next!.ready)!, trip = next.trip!, old = this.crossing; this.next = null; let tidy = (): void => {};
+    this.clearPins(); this.moveId++; this.drifting = false; this.away = this.travelling = this.asea = true; this.look(3600); const start = this.told(this.hour);
+    this.world.add(trip.root); this.crossing = trip; if (old) { this.world.remove(old.root); old.dispose(); }
     await trip.sail({
-      look: (shot) => { this.shot = { ...shot, at: shot.at.clone() }; this.stir = 0.3; }, now: () => this.shot, rest: () => this.wide(), swap: () => this.raise(s), tween: (seconds, step) => this.tween(seconds, step),
-      hour: (h) => { this.hour = h; }, haze: (k) => { this.haze = k; }, shade: (spot) => { if (spot) this.sky.frame(spot.x, spot.z, spot.radius); else this.settle(); }, cue: (sound) => this.onCue(sound),
+      look: (shot) => { this.shot = { ...shot, at: shot.at.clone() }; this.stir = 0.3; }, now: () => this.shot, rest: () => this.wide(), swap: () => { tidy = this.moveIn(next, s); midway(); },
+      roll: (seconds, step) => { const played = this.tween(seconds, step); this.reel = this.tweens.at(-1)!; return played; }, hours: [start, this.told(AFTERNOON)], hour: (h) => { this.hour = h; }, haze: (k) => { this.haze = k; },
+      shade: (ship, both) => { const land = this.ground(), r = 24, apart = Math.hypot(ship.x - land.x, ship.z - land.z), radius = Math.max(land.radius, (apart + land.radius + r) / 2), far = apart ? (radius - land.radius) / apart : 0; this.sky.frame(land.x + (ship.x - land.x) * far * both, land.z + (ship.z - land.z) * far * both, land.radius + (radius - land.radius) * both); },
+      alone: (ship) => { this.sky.frame(ship.x, ship.z, 24); }, cue: (sound) => this.onCue(sound),
     });
-    this.travelling = false; this.rushing = 0; this.pinSites(s);
+    this.reel = null; this.asea = this.travelling = this.away = false; this.hour = AFTERNOON; this.settle(); tidy(); this.pinSites(s); this.look(3);
   }
+  /** What the clock on the wall says. In a crash it is always nearly dark. */
+  private told(hour: number): number { return Math.max(hour, hour + this.market.crash * (DUSK - hour)); }
+  /** Melts from wherever the ship is to the quay it is going to. */
+  private dock(reel: { t: number; dur: number }): void { if (reel.t < 1 || reel.t > reel.dur - 1) return; this.cut(1, 0.3); reel.t = reel.dur; this.reel = null; }
   /** Where a shop is on the screen, in pixels. */
   spot(site: SiteId): { x: number; y: number } { const p = SPOT[site], v = V(p.x, 3, p.z).project(this.cam); return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight }; }
 
@@ -283,23 +340,27 @@ export class Stage {
     this.estate.sync(s.land); this.estate.root.visible = this.here === 'lowside';
     const month = calendarMonth(s.month), season = ([0, 1, 11].includes(month) ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn') as keyof Place['leaves'];
     this.city.leaves.color.setHex(this.place.leaves[season]); this.city.fields.lawn.color.setHex(this.place.lawn[season]); this.snowing = this.place.snow && season === 'winter' ? 1 : 0;
-    this.fill(SITES[sitesIn(s.city)[0]!].season[month]! / BUSIEST);
+    this.fill(this.crowding(s));
     const pier = s.city === 'costa' && s.shops.some((x) => x.site === 'pier'); if (pier && !this.lit) this.city.wake(!celebrate); this.lit = pier;
     const wetClue = s.phase === 'report' && s.report!.shocks.includes(SHOCKS.find((x) => x.id === 'rain')!.result);
     this.gloomGoal = wetClue ? 1 : s.market.mood === 'crash' ? CRASH_GLOOM : season === 'winter' ? 0.38 : 0; this.market.set(s.market.mood);
-    const paint = s.memories['rebranded'] !== undefined;
-    for (const site of sitesIn(s.city)) {
-      if (!siteOpen(s, site)) { const old = this.shops.get(site); if (old) { this.clear(old.view); this.shops.delete(site); } continue; }
-      const shop = s.shops.find((x) => x.site === site), key = shop ? `${shop.kitchen} ${shop.looks} ${shop.staff} ${shop.supplier} ${shop.shut} ${s.insured} ${paint}` : 'empty', old = this.shops.get(site);
-      if (old?.key !== key) { if (old) this.clear(old.view); const view = shop ? new (s.city === 'costa' ? BeachStall : PlayerStall)(shop, paint, s.insured) : new EmptyLot(site); view.root.userData = { tap: { kind: 'site', site } }; this.world.add(view.root); this.shops.set(site, { key, view }); if (celebrate && old && shop) this.arrive(view.root, old.key === 'empty', site); }
-      const open = s.rival.reach[site] > 0, rival = this.rivals.get(site);
-      if (open && !rival) { const v = new RivalStall(site as RivalSite); v.root.userData = { tap: { kind: 'rival' } }; this.world.add(v.root); this.rivals.set(site, v); if (celebrate) this.arrive(v.root, true, null); }
-      if (!open && rival) { this.rivals.delete(site); void this.tween(1.1, (k) => { rival.root.rotation.z = k * k * 0.5; rival.root.position.y = 0.2 - k * k * 4.6; }).then(() => { this.clear(rival); }); }
-    }
+    this.furnishStreets(s, { shops: this.shops, rivals: this.rivals }, this.world, celebrate);
     const key = JSON.stringify(s.shops.map((x) => [x.site, x.shut, x.last?.sold, x.last?.turnedAway, x.price]));
     if (key !== this.queueSync) { this.queueSync = key; this.crowd.setQueues(s.shops.map((x) => this.queueOf(s, x))); }
     this.crowd.setRushers(s.shops.map((x) => ({ x: SPOT[x.site].x, z: SPOT[x.site].z, n: x.shut !== null ? 0 : Math.min(22, Math.round((x.buzz - 1) * 26) + (s.market.mood === 'boom' ? 8 : 0)) })).filter((x) => x.n > 0));
     this.drawFlows(s); if (!this.away) this.pinSites(s); this.stir = Math.max(this.stir, celebrate ? 1.6 : 0.2);
+  }
+  /** Puts up the stands this save has, yours and theirs, and takes down the ones it hasn't. */
+  private furnishStreets(s: State, { shops, rivals }: { shops: Shops; rivals: Rivals }, to: THREE.Object3D, celebrate: boolean): void {
+    const paint = s.memories['rebranded'] !== undefined;
+    for (const site of sitesIn(s.city)) {
+      if (!siteOpen(s, site)) { const old = shops.get(site); if (old) { this.clear(old.view); shops.delete(site); } continue; }
+      const shop = s.shops.find((x) => x.site === site), key = shop ? `${shop.kitchen} ${shop.looks} ${shop.staff} ${shop.supplier} ${shop.shut} ${s.insured} ${paint}` : 'empty', old = shops.get(site);
+      if (old?.key !== key) { if (old) this.clear(old.view); const view = shop ? new (s.city === 'costa' ? BeachStall : PlayerStall)(shop, paint, s.insured) : new EmptyLot(site); view.root.userData = { tap: { kind: 'site', site } }; to.add(view.root); shops.set(site, { key, view }); if (celebrate && old && shop) this.arrive(view.root, old.key === 'empty', site); }
+      const open = s.rival.reach[site] > 0, rival = rivals.get(site);
+      if (open && !rival) { const v = new RivalStall(site as RivalSite); v.root.userData = { tap: { kind: 'rival' } }; to.add(v.root); rivals.set(site, v); if (celebrate) this.arrive(v.root, true, null); }
+      if (!open && rival) { rivals.delete(site); void this.tween(1.1, (k) => { rival.root.rotation.z = k * k * 0.5; rival.root.position.y = 0.2 - k * k * 4.6; }).then(() => { this.clear(rival); }); }
+    }
   }
   /** The beach fills up or empties out. The cruise ship needs a while to leave, and its shadow with it. */
   private fill(busy: number): void { if (busy === this.busy) return; this.stir = Math.max(this.stir, busy > DOCKED !== this.busy > DOCKED ? 8 : 2.5); this.busy = busy; this.city.season(busy); }
@@ -463,8 +524,8 @@ export class Stage {
   endChase(): void { this.world.remove(this.truck.root); this.traffic.root.visible = true; this.hour = AFTERNOON; }
   morning(): void { this.hour = AFTERNOON; }
   /** Finishes whatever is playing right now. */
-  hurry(): void { if (this.rushing) this.rushing = 5; else for (const t of this.tweens) t.t = t.dur; }
-  /** How fast the crossing plays, and 0 when you aren't on it. Skipping would look like a cut, so a tap makes it hurry instead. */
+  hurry(): void { if (this.rushing) this.rushing = 5; else if (this.asea) { if (this.reel) this.dock(this.reel); } else for (const t of this.tweens) t.t = t.dur; }
+  /** How fast the building site works, and 0 when there is none. */
   private rushing = 0;
   celebrate(site: SiteId, kind: Burst): void { const p = SPOT[site]; this.burst(V(p.x, 3, p.z), kind, { coins: 10, jackpot: 60, dust: 30, sparks: 40 }[kind]); }
   jolt(): void { if (!this.calm) this.shake = 0.6; }
@@ -534,7 +595,7 @@ export class Stage {
   private dark = 0;
   private outdoors(dt: number): void {
     const u = this.grade.uniforms;
-    const s = this.city, mood = this.market, hurry = this.rush * (1 + mood.boom * 0.8 + mood.crash * 0.5), rush = this.calm ? Math.min(1.4, hurry) : hurry, light: Light = this.sky.set(Math.max(this.hour, this.hour + mood.crash * (DUSK - this.hour)) + (this.rush === 1 ? Math.sin(this.time * 0.05) * 0.12 : 0), this.gloom, this.vision, this.shot.dist);
+    const s = this.city, mood = this.market, hurry = this.rush * (1 + mood.boom * 0.8 + mood.crash * 0.5), rush = this.calm ? Math.min(1.4, hurry) : hurry, light: Light = this.sky.set((this.asea ? this.hour : this.told(this.hour)) + (this.rush === 1 ? Math.sin(this.time * 0.05) * 0.12 : 0), this.gloom, this.vision, this.shot.dist);
     const { beam, shade } = this.outside, near = Math.min(1, 40 / this.shot.dist); beam.copy(this.sky.sun.color).multiplyScalar(this.sky.sun.intensity * 0.2); shade.copy(this.sky.fog.color).multiplyScalar(0.42); this.outside.density = (0.006 + near * 0.004 + this.gloom * 0.012) * (1 - this.vision) * this.haze;
     this.estate.tick(this.calm ? dt * 0.4 : dt);
     this.dark = light.lamps; this.stir -= dt; if (this.stir > 0 || this.sunWas.distanceTo(this.sky.sun.position) > 3) { this.sunWas.copy(this.sky.sun.position); this.renderer.shadowMap.needsUpdate = true; }
@@ -542,7 +603,7 @@ export class Stage {
     for (const [i, m] of s.windows.entries()) m.emissiveIntensity = light.lamps * 0.95 * (this.calm ? 1 : mood.power(this.time, i)); for (const [i, m] of s.signs.entries()) m.emissiveIntensity = (0.22 + light.lamps * 0.8) * (this.calm ? 1 : mood.power(this.time, i + 3)) * (m.userData['power'] as number) * (1 - this.vision * 0.85); for (const m of s.halos) m.opacity = light.lamps * 0.55; for (const [i, l] of s.lamps.entries()) { const blue = i % 2 === 1, lean = mood.siren(this.time) * (blue ? 1 : -1); l.color.setHex(0xffb878).lerp(blue ? SIREN_BLUE : SIREN_RED, mood.crash); l.intensity = light.lamps * 60 * (1 - mood.crash) + mood.crash * (20 + Math.max(0, lean) * 260); }
     for (const v of [...[...this.shops.values()].map((x) => x.view), ...this.rivals.values()]) v.setLamps(light.lamps * (1 - this.vision * 0.6));
     for (const [i, m] of s.ground.entries()) { m.roughness = 1 - this.wet * 0.62; m.color.setScalar(1 - this.wet * 0.42).lerp(new THREE.Color(1.9, 1.95, 2.05), i === 0 ? this.snowing * 0.16 : this.snowing * 0.75); }
-    s.tick(this.time, dt, light.lamps); if (this.sea.mesh.visible) this.sea.tick(this.time, this.cam.position); this.crossing?.tick(this.time, dt);
+    s.tick(this.time, dt, light.lamps); this.sea.tick(dt); this.crossing?.tick(this.cam);
     this.truck.tick(this.time); this.traffic.tick(dt, rush, light.lamps, this.drivable); this.crowd.tick(dt, rush); mood.tick(dt, this.time, this.calm); for (const { view } of this.shops.values()) if (view instanceof PlayerStall) view.hum(this.time);
     const wind = (o: THREE.BufferGeometry, step: number, fall: number, high: number) => { const a = o.attributes['position'] as THREE.BufferAttribute; for (let i = 0; i < a.count; i += step) { let y = a.getY(i) - fall * dt; if (y < 0) y += high; a.setY(i, y); if (step === 2) a.setY(i + 1, y + 1.3); else a.setX(i, a.getX(i) + Math.sin(this.time + i) * dt * 0.35); } a.needsUpdate = true; };
     (this.weather.material as THREE.LineBasicMaterial).opacity = this.wet * 0.36; this.weather.visible = this.wet > 0.02; if (this.weather.visible) wind(this.weather.geometry, 2, 46, 40); (this.snow.material as THREE.PointsMaterial).opacity = this.snowing * 0.8 * (1 - this.vision); this.snow.visible = this.snowing > 0; if (this.snow.visible) wind(this.snow.geometry, 1, 3.2, 40);
@@ -552,7 +613,7 @@ export class Stage {
     this.bits.forEach((b, i) => { if (b.alive) { b.life -= dt; b.v.y -= 18 * dt; b.p.addScaledVector(b.v, dt); b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; if (b.p.y < 0.2) { b.p.y = 0.2; b.v.multiplyScalar(0.45); b.v.y = Math.abs(b.v.y); } if (b.life < 0) b.alive = false; } const coin = b.kind === 'coins' || b.kind === 'jackpot'; m4.compose(b.p, q.setFromEuler(b.r), b.alive && coin ? one : zero); this.coins.setMatrixAt(i, m4); m4.compose(b.p, q, b.alive && !coin ? one : zero); this.specks.setMatrixAt(i, m4); }); this.coins.instanceMatrix.needsUpdate = this.specks.instanceMatrix.needsUpdate = true;
     if (this.drifting) this.shot.turn += dt * 0.022;
     const { at, turn, pitch, dist, fov } = this.shot, sway = this.calm ? 0 : 1, yaw = turn + Math.sin(this.time * 0.21) * 0.012 * sway, flat = Math.cos(pitch) * dist;
-    this.cam.fov = fov; this.cam.position.set(at.x + Math.sin(yaw) * flat, at.y + Math.sin(pitch) * dist, at.z + Math.cos(yaw) * flat).add(V(Math.sin(this.time * 61) * this.shake * 0.5, Math.cos(this.time * 73) * this.shake * 0.5, 0)); this.cam.lookAt(at); this.sky.dome.position.copy(this.cam.position);
+    this.cam.fov = fov; this.cam.position.set(at.x + Math.sin(yaw) * flat, at.y + Math.sin(pitch) * dist, at.z + Math.cos(yaw) * flat).add(V(Math.sin(this.time * 61) * this.shake * 0.5, Math.cos(this.time * 73) * this.shake * 0.5, 0)); this.cam.lookAt(at); this.sky.dome.position.copy(this.cam.position); this.sea.follow(this.cam.position);
   }
 
   private placePins(w: number, h: number): void {

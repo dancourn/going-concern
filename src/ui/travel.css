@@ -2,8 +2,11 @@
 
 .rail button { position: relative; } .rail button > i { position: absolute; top: -4px; right: -4px; width: 16px; height: 16px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 3px #fff, 0 0 12px #f0452e; animation: alarm 1s ease-in-out infinite alternate; }
 @keyframes alarm { to { transform: scale(1.2); } }
-/* At sea there is nothing to press. */
-#ui > * { transition: opacity .3s; } .sailing #ui > * { opacity: 0; }
+/* At sea there is nothing to press. Everything comes back softly once the camera is home. */
+#ui > *, #ui::before { transition: opacity .55s; } .sailing #ui > *, .sailing #ui::before { opacity: 0; transition-duration: .3s; }
+#ui::after { content: 'Tap to skip'; position: absolute; left: 50%; bottom: var(--bottom); transform: translateX(-50%); padding: var(--s2) var(--m); border-radius: 99px; font: 700 var(--t2)/1.2 var(--say); color: #fff; background: #0a0f2a73; opacity: 0; pointer-events: none; transition: opacity .3s; } .sailing #ui::after { animation: skippable 5s 1.3s both; } @keyframes skippable { 0%, 100% { opacity: 0; } 9%, 80% { opacity: .92; } }
+/* The ticket is punched. The ship leaves as soon as the luggage is on it, which is usually right away. */
+.boarding .pass .go { position: relative; color: #0000; text-shadow: none; pointer-events: none; } .boarding .pass .go::after { content: 'Loading your luggage'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; animation: loading .8s .15s ease-in-out infinite alternate backwards; } @keyframes loading { from { opacity: .45; } }
 
 /* ---- the departures board: letters clatter round until they spell it ---- */
 .depart { display: block; padding: 0; min-height: 0; border-radius: var(--R) var(--R) 0 0; color: #fff; background: linear-gradient(#2b3252, #1b2140); box-shadow: inset 0 2px 0 #ffffff33, 0 6px 14px #0a0f2a66; }
