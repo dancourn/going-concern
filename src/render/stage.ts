@@ -31,6 +31,16 @@ import { Sea } from './sea';
 import { Voyage, type Helm, type Shot, type Style } from './voyage';
 import { canvas, glow, texture } from './textures';
 
+/** Where the camera is in a film: what it looks at, from where, through which lens, how much of the world fits across the screen, and what time it is. */
+export interface View { at: readonly [x: number, y: number, z: number]; turn: number; pitch: number; fov: number; across: number; hour: number }
+/** A smooth line through a row of numbers, `k` of the way along. It starts and stops gently. */
+function along(p: readonly number[], k: number): number {
+  const e = (k * k * (3 - 2 * k) + k) / 2, n = p.length - 1, i = Math.min(n - 1, Math.floor(e * n)), t = e * n - i, a = p[i]!, b = p[i + 1]!, before = p[i - 1] ?? a, after = p[i + 2] ?? b;
+  return a + 0.5 * t * (b - before + t * (2 * before - 5 * a + 4 * b - after + t * (3 * (a - b) + after - before)));
+}
+/** The block the FRÄNK tower stands on. */
+const TOWER = '-2,-2';
+
 export type Burst = 'coins' | 'jackpot' | 'dust' | 'sparks';
 export type StageTap = { kind: 'site'; site: SiteId } | { kind: 'rival' };
 /** `w` and `h` are measured once, when the pin first shows. */
@@ -326,7 +336,8 @@ export class Stage {
   hidePins(): void { this.clearPins(); }
 
   /** Cut to an interior. Call while the shutters are closed. */
-  async enter(who: CharacterId | Outfit, room: SetId = HOME[who]): Promise<void> { if (who !== 'morty') await dress(who); const next = new StageSet(room, who, this.envDay, this.calm); this.renderer.shadowMap.needsUpdate = true; await this.prepare(next.scene); next.photograph(this.renderer); await this.prepare(next.scene); this.set?.dispose(); this.clearPins(); this.set = next; }
+  async enter(who: CharacterId | Outfit, room: SetId = HOME[who]): Promise<void> { const next = await this.furnish(who, room); this.set?.dispose(); this.clearPins(); this.set = next; }
+  private async furnish(who: CharacterId | Outfit, room: SetId): Promise<StageSet> { if (who !== 'morty') await dress(who); const next = new StageSet(room, who, this.envDay, this.calm); this.renderer.shadowMap.needsUpdate = true; await this.prepare(next.scene); next.photograph(this.renderer); await this.prepare(next.scene); return next; }
   leave(s: State): void { if (!this.set) return; this.set.dispose(); this.set = null; this.stir = 0.3; this.shot = { ...this.wide(), pitch: 0.95, dist: this.wide().dist * 1.35, turn: 0.5 }; void this.back(1.5); this.pinSites(s); }
   get inside(): boolean { return this.set !== null; }
 
@@ -356,6 +367,40 @@ export class Stage {
     await this.tween(this.calm ? 4 : 11.5, (k) => { this.shot.turn = turn - k * 0.16; });
     this.sunrise(); await this.back(1.2);
   }
+  // ---- the opening film ----
+  /** Somebody who is already dressed and lit, so cutting to them takes no time. */
+  private wings: StageSet | null = null;
+  /** Lays out the city as Morty knew it, with every street and no FRÄNK, and gets `who` ready to be cut to. */
+  async past(s: State, who: CharacterId, room: SetId): Promise<void> {
+    this.away = true; await this.lay(s); this.sync(s, false);
+    for (const t of this.city.tiles) if (`${t.i},${t.j}` === TOWER) t.root.visible = false;
+    for (const f of this.city.fields.plots) if (`${f.i},${f.j}` === TOWER) f.root.visible = true;
+    this.city.blimp!.visible = false;
+    await this.prepare(this.world); this.wings = await this.furnish(who, room);
+  }
+  /** Cuts to whoever is waiting, and back to the city. */
+  meet(): void { if (!this.wings) throw new Error('Nobody is waiting'); this.clearPins(); this.set = this.wings; this.wings = null; }
+  part(): void { this.set?.dispose(); this.set = null; this.stir = 0.3; }
+  /** Cuts to the first view and travels through the others. The clock runs along with the camera. */
+  async roll(path: readonly View[], secs: number): Promise<void> {
+    const id = ++this.moveId; this.away = this.travelling = true; this.drifting = false; this.gloom = this.gloomGoal; this.stir = 0.3;
+    const film = (k: number): void => {
+      const at = (what: (v: View) => number): number => along(path.map(what), k), top = this.roof / this.h, low = this.floor / this.h, fov = at((v) => v.fov);
+      const dist = (at((v) => v.across) / (2 * Math.tan((fov * Math.PI) / 360))) * Math.max(this.h / this.w, 1.25 / (low - top)); // it has to fit between the bars, whatever the shape of the screen
+      this.shot = { at: V(at((v) => v.at[0]), at((v) => v.at[1]), at((v) => v.at[2])), turn: at((v) => v.turn), pitch: at((v) => v.pitch), dist, fov, lift: 0.5 - (top + low) / 2 }; this.hour = at((v) => v.hour);
+      this.snow.scale.setScalar(Math.min(1, dist / 60)); // up close, the same snow falls in a smaller space
+    };
+    film(0); await this.tween(secs, (k) => { if (id === this.moveId) film(k); });
+  }
+  /** Turns the power at a stand on or off. */
+  power(site: SiteId, on: boolean): void { this.shops.get(site)!.view.power(on); }
+  /** Hangs a sign over a stand. */
+  tag(site: SiteId, html: string, cls: string): void { const p = SPOT[site]; this.pin('', V(p.x, 6.6, p.z), html, cls); }
+  /** Whether anybody is out. */
+  people(out: boolean): void { this.crowd.root.visible = this.traffic.root.visible = out; }
+  /** The film is over, and everything it borrowed goes back. Its stands go too, because their lights may be off. */
+  wrap(): void { for (const [site, { view }] of this.shops) { this.clear(view); this.shops.delete(site); } this.moveId++; this.travelling = false; this.wings?.dispose(); this.wings = null; this.part(); this.clearPins(); this.people(true); this.snow.scale.setScalar(1); this.hour = AFTERNOON; }
+
   // ---- the repo run ----
   private readonly truck = new TowTruck();
   /** The tow truck waits this many blocks from the cart. The street empties to watch. */
@@ -463,7 +508,8 @@ export class Stage {
     for (const p of this.pins) {
       const v = p.at.clone().project(this.cam), x = ((v.x + 1) / 2) * w - p.w / 2, y = ((1 - v.y) / 2) * h - p.h / 2, spot = nearest(x, y, p, taken, w);
       if (spot) { taken.push({ left: spot.x, right: spot.x + p.w, top: spot.y, bottom: spot.y + p.h }); p.dx = spot.x - x; p.dy = spot.y - y; p.el.style.transform = `translate(${spot.x}px, ${spot.y}px)`; }
-      p.el.style.visibility = v.z > 1 || !spot ? 'hidden' : 'visible';
+      const seen = p.id || (Math.abs(v.x) < 1 && y > this.roof && y + p.h < this.floor); // a sign without a button is only there for what you are looking at
+      p.el.style.visibility = v.z > 1 || !spot || !seen ? 'hidden' : 'visible';
     }
   }
 }
