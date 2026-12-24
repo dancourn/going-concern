@@ -40,7 +40,7 @@ describe('the lease for Shop Six', () => {
     const m = endMonth(s).shops.find((x) => x.site === 'pier')!.result; expect(m.sales).toBeGreaterThan(0); expect(m.rent).toBe(SITES.pier.rent + Math.round(m.sales * 0.1));
     endMonth(fair); expect(pier(fair).last!.rent).toBe(SITES.pier.rent);
     for (let i = 0; i < 12; i++) for (const x of [s, fair]) { x.cash = 500000; nextMonth(x); if (x.phase !== 'plan') { x.phase = 'plan'; x.event = null; x.scene = null; } endMonth(x); }
-    expect(pier(s).rent).toBe(Math.round(SITES.pier.rent * 1.1)); expect(pier(fair).rent).toBe(SITES.pier.rent);
+    expect(pier(s).rent).toBe(Math.round(SITES.pier.rent * 1.16)); expect(pier(fair).rent).toBe(Math.round(SITES.pier.rent * 1.08));
   });
   it('makes him leave if you strike what is fair, and lets you try again next month', () => {
     const s = seaside(); startScene(s, 'contract'); const x = s.scene!; if (x.kind !== 'contract') throw new Error();

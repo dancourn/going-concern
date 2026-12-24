@@ -76,7 +76,7 @@ export function scramble(s: State, id: string): void {
 }
 
 /** Nobody saves you twice in a year. */
-export const GRACE = 12;
+export const GRACE = 24;
 export const lastChance = (s: State): boolean => s.towed !== null && s.month - s.towed < GRACE;
 
 /** Who turns up when the truck gets there depends on who you have been. */

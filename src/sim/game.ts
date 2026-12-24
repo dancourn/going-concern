@@ -216,8 +216,7 @@ export function nextMonth(s: State): Blow | null {
   turnCraze(s);
   turnStocks(s);
   dressUp(s);
-  countWoes(s);
-  const blow = broke ? null : strike(s);
+  const wrong = countWoes(s), blow = broke ? null : strike(s, wrong);
   s.paper = printPaper(s, rivalMove(s));
   s.phase = 'plan';
   if (promoted) return blow; // one new thing at a time

@@ -1,3 +1,5 @@
+import { WARNINGS } from '../content/worries';
+import { lastReceipt } from './danger';
 import { LAST_LEVEL } from '../content/levels';
 import { HOME } from '../render/sets';
 import type { View } from '../render/stage';
@@ -111,6 +113,25 @@ export function shopSix({ city, sound }: Studio, s: State): Reel {
       { say: 'He signed for it in July. He never got to *open* it.', secs: 4.4, year: '1989', begin: () => { on.now(winter); city.power('pier', false); on.people(false); on.roll(5, close('pier', 18.4, 12), close('pier', 18.8, 15, 1.15)); }, cues: [[1.6, () => { on.label('pier', 'Closed', 'shut'); on.hit('slam'); }]] },
       { say: '*You* do.', secs: 2.4, begin: () => { on.now(s); city.power('pier', false); on.people(true); on.roll(3, close('pier', 18.6, 15, 1.15), close('pier', 18.8, 13)); }, cues: [[0.8, () => on.open('pier', NAMES.pier)]] },
     ],
+  };
+}
+
+/** It is over: the lights go out, somebody says why, and the last receipt prints. */
+export function ruin({ city, sound }: Studio, s: State): Reel {
+  const on = new Set(city, sound), over = s.over!, sites = s.shops.map((x) => x.site), first = sites[0]!, worst = over.sank[0];
+  const wet = (): void => { on.now(s); on.people(false); city.downpour(); };
+  return {
+    look: 'light',
+    ready: () => city.rehearse(null),
+    shots: [
+      { say: 'Nobody could stop it this time. The truck got there *first*.', secs: 4.4, begin: () => { wet(); sound.turnPage(0, 1); sound.listen('calm', 'inside'); sound.play('storm'); on.roll(5, close(first, 18.8, 11), close(first, 19.2, 14, 1.1)); } },
+      { say: sites.length > 1 ? 'One by one, the lights went *out*.' : 'Then the light went *out*.', secs: 1.8 + sites.length * 0.7, begin: () => { wet(); on.roll(6, sites.length > 1 ? all(s, 20, 54, 1.25) : close(first, 20, 12), sites.length > 1 ? all(s, 20.4, 46) : close(first, 20.4, 15)); }, cues: sites.map((x, i) => [0.9 + i * 0.7, () => on.dark(x)]) },
+      ...(worst ? [{ say: WARNINGS[worst.id].sank, secs: 5.4, begin: () => { wet(); for (const x of sites) city.power(x, false); sound.play('heart'); on.roll(6, close(first, 20.6, 17, 1.2), close(first, 20.8, 13)); } } satisfies Shot] : []),
+    ],
+    last: {
+      say: 'Morty lost everything once, too. Then he started *again*.', secs: 6, kind: 'over', button: 'Back to the menu', extra: lastReceipt(over),
+      begin: () => { wet(); for (const x of sites) city.power(x, false); on.roll(8, close(first, 21, 18, 1.3), close(first, 21.2, 22, 1.45)); }, cues: [[1.1, () => sound.play('print')]],
+    },
   };
 }
 

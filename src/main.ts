@@ -12,11 +12,14 @@ import './ui/works.css';
 import './ui/glow.css';
 import './ui/shop.css';
 import './ui/clips.css';
+import './ui/chest.css';
+import './ui/rush.css';
+import './ui/danger.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
 import { VOICES } from './audio/voices';
 import { beatsFor, speaker } from './ui/arrivals';
-import type { BuildId, DishId, IdeaId, StockId, CityId, ClauseId, FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait } from './sim/types';
+import type { BuildId, DishId, IdeaId, StockId, CityId, ClauseId, FlowId, ManagerId, Mogul, Scene, SiteId, State, SupplierId, Trait, WorryId } from './sim/types';
 import { achieve, callVisitor, choose, collectFirsts, collectOffline, endMonth, endScene, newGame, nextMonth, startScene } from './sim/game';
 import { taxDue, claim } from './sim/scenes/tax';
 import * as poker from './sim/scenes/poker';
@@ -27,13 +30,15 @@ import * as contract from './sim/scenes/contract';
 import { isFork } from './content/events';
 import { heard, newRanks } from './sim/standing';
 import { finishRush } from './sim/scenes/rush';
+import { shopAt } from './sim/actions';
 import { take } from './sim/scenes/idea';
 import { changes, measure, type Change } from './sim/changes';
 import { askAround, serve } from './sim/menu';
 import { BUILDS } from './content/land';
 import { build, enlarge } from './sim/estate';
 import { buyShares, buyStake, sellShares } from './sim/exchange';
-import { Rush, rushView, type Topping } from './ui/rush';
+import { Rush, handOver, rushView } from './ui/rush';
+import { ON_TOP, type Topping } from './content/tubs';
 import * as empire from './ui/empire';
 import * as act from './sim/actions';
 import { branchIn, sail } from './sim/cities';
@@ -45,14 +50,18 @@ import { lostShop } from './content/quest';
 import * as view from './ui/views';
 import { PAGE, siteSheet, type Tab } from './ui/shop';
 import { roll } from './ui/clips';
+import { chestView, runClock, TAPS, type Opening } from './ui/chest';
+import { chestLeft, chestReady, openChest } from './sim/chest';
 import { Spot } from './ui/spot';
+import { blowCard, countdown, lastRunLine, placeFor, warningNote, type LastRun } from './ui/danger';
+import { heed, type Blow } from './sim/worries';
 import { POINTERS } from './content/pointers';
 import * as scene from './ui/scenes';
 import * as travel from './ui/travel';
 import { ticker } from './ui/wire';
 import { ribbon, signboard } from './ui/works';
 import { show, type Reel, type Studio } from './ui/film';
-import { chapterFilm, flashback, opening, shopSix, type Lost } from './ui/reels';
+import { chapterFilm, flashback, opening, ruin, shopSix, type Lost } from './ui/reels';
 import { contractView } from './ui/contract';
 import { Phone, boxOf, framed, glass, screenH, screenW } from './ui/phone';
 import { morph } from './ui/morph';
@@ -69,9 +78,9 @@ import { openSave } from './sim/save';
 import { calendarMonth } from './sim/market';
 import { payday, type Payday } from './sim/payday';
 
-const SAVE = 'going-concern-save-3';
+const SAVE = 'going-concern-save-3', LAST_RUN = 'going-concern-last-run';
 type Sheet = { kind: 'site'; site: SiteId } | { kind: 'paper' | 'money' | 'office' | 'rival' | 'ship' | 'land' | 'exchange' };
-type Card = { kind: 'outcome'; who: CharacterId; text: string; chips: string[]; done: Change[] } | { kind: 'verdict'; side: number; chips: string[]; text: string; label: string; gains: string[]; loses: string[] } | { kind: 'rank'; trait: Trait; rank: 1 | 2 | 3 } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'won'; site: SiteId } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
+type Card = { kind: 'blow'; blow: Blow } | { kind: 'chest'; at: Opening } | { kind: 'outcome'; who: CharacterId; text: string; chips: string[]; done: Change[] } | { kind: 'verdict'; side: number; chips: string[]; text: string; label: string; gains: string[]; loses: string[] } | { kind: 'rank'; trait: Trait; rank: 1 | 2 | 3 } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'won'; site: SiteId } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
 type Panel = 'settings' | 'info' | 'credits' | 'confirm' | 'extra';
 /** The last version whose special edition was delivered. */
 const EDITION = 'going-concern-edition';
@@ -129,6 +138,8 @@ const LET_GO = ['pointerup', 'pointercancel', 'keyup', 'visibilitychange', 'blur
 class Game {
   private s: State;
   private saved: State | null;
+  /** How the last lost game went. */
+  private lastRun: LastRun | null = null;
   private atTitle = true;
   /** The month is passing, or a ship is crossing. Any tap finishes it early. */
   private playing = false;
@@ -155,6 +166,8 @@ class Game {
 
   constructor(private readonly city: Stage) {
     this.saved = load();
+    const before = store.get(LAST_RUN);
+    if (before) this.lastRun = JSON.parse(before) as LastRun;
     this.s = this.saved ?? this.fresh();
     this.toTitle();
     city.onTap = (t) => this.tapCity(t);
@@ -290,6 +303,11 @@ class Game {
       case 'road': this.draft.side = Number(arg); sound.play('heart'); return this.draw();
       case 'choose': return this.choose(Number(arg));
       case 'continue': return this.dismiss();
+      case 'chest': this.sheet = null; this.cards.push({ kind: 'chest', at: { taps: 0, prize: null } }); sound.play('whoosh'); return this.draw();
+      case 'knock': return this.knock();
+      case 'shoo': this.rush!.shoo(); sound.play('flap'); buzz(30); return this.draw();
+      case 'heed': heed(s, arg as WorryId); this.save(); sound.play('tap'); return this.draw();
+      case 'fix': { const [site, about] = args.slice(1); heed(s, about as WorryId); this.save(); return void this.fix(arg as WorryId, (site || null) as SiteId | null); }
       case 'showme': this.cards.shift(); return void this.showMe(arg as Unlock);
       case 'first': this.cards.push({ kind: 'first', id: arg }); return this.draw();
       case 'photo': this.cards.push({ kind: 'level', level: Number(arg) }); return this.draw();
@@ -383,6 +401,20 @@ class Game {
     this.growing = true;
     this.draw();
     void wait(settings.calm ? 200 : 900).then(() => this.showing).then(() => { this.city.home(this.s); return this.levelUp(); });
+  }
+  /** Hits the chest. The last knock opens it. */
+  private knock(): void {
+    const card = this.cards[0];
+    if (card?.kind !== 'chest') throw new Error('There is no chest to knock on');
+    const box = overlay.querySelector('.chest .box')!, at = card.at;
+    at.taps += 1;
+    if (at.taps < TAPS) { sound.play('rattle'); buzz(20 + at.taps * 20); this.draw(); pops.from(box, 'dust'); return; }
+    at.prize = openChest(this.s, Date.now());
+    this.save();
+    const big = at.prize.grade === 'gold' || at.prize.grade === 'jackpot';
+    sound.play(big ? 'jackpot' : 'ching'); buzz(big ? 120 : 60);
+    this.draw();
+    pops.from(box, 'coins'); pops.rain(big ? 150 : 50); if (at.prize.grade === 'jackpot') pops.fireworks(7, () => sound.play('bang'));
   }
   /** Thumps a rubber stamp onto the screen. */
   private seal(text: string): void {
@@ -492,6 +524,7 @@ class Game {
     if (this.s.cash > cash) { const prize = overlay.querySelector('.num.big, .short, .stats'); if (prize) pops.from(prize, 'coins'); }
   }
   private leaveScene(): void {
+    if (this.s.scene?.kind === 'repo' && this.s.scene.result === 'ruined') return this.closeForGood();
     const x = this.s.scene, repo = x?.kind === 'repo', opened = x?.kind === 'contract' && x.result === 'signed';
     this.reached = achieve(this.s, () => endScene(this.s)) || this.reached;
     this.save();
@@ -499,24 +532,58 @@ class Game {
     void curtain.over(async () => { if (repo) this.city.endChase(); this.playing = opened; this.city.sync(this.s, opened); await this.arrive(); this.draw(); }, 'light').then(async () => { if (opened) { this.playing = false; await this.interlude((at) => shopSix(at, this.s)); this.playing = true; this.draw(); this.cards.push({ kind: 'won', site: 'pier' }); await this.lightsOn(); } this.showMedals(); if (this.reached) this.celebrate(); });
   }
 
+  /** The game is lost. It's gone before the film starts, so closing the page halfway changes nothing. */
+  private closeForGood(): void {
+    endScene(this.s);
+    const { month, best, sank } = this.s.over!;
+    this.lastRun = { months: month, best, sank: sank[0]?.id ?? null };
+    store.set(LAST_RUN, JSON.stringify(this.lastRun)); store.remove(SAVE); this.saved = null;
+    sound.play('tap'); this.city.endChase();
+    void this.film((at) => ruin(at, this.s), async () => { this.s = this.fresh(); this.toTitle(); });
+  }
+
   // ---- lunch rush ----
   private rush: Rush | null = null;
   private ticking = 0;
+  private perched: Rush['bird'] = null;
   private tieApron(): void {
-    this.rush = new Rush(); sound.play('bell');
-    this.ticking = window.setInterval(() => { if (this.rush!.left <= 0) this.closeCounter(); }, 100);
+    const x = this.onStage('rush'), dish = shopAt(this.s, x.site).dish;
+    this.rush = new Rush(ON_TOP[dish], performance.now(), settings.calm ? 1.6 : 1); sound.play('drum');
+    this.ticking = window.setInterval(() => this.noon(), 60);
     this.draw();
+  }
+  /** One beat of the lunch rush. It only draws when something happened. */
+  private noon(): void {
+    const r = this.rush!, line = r.slots.map((g) => `${g?.id}${g?.out ? 'x' : ''}`).join(), said = r.shout.n;
+    for (const beat of r.tick(performance.now())) {
+      switch (beat) {
+        case 'over': return this.closeCounter();
+        case 'go': sound.play('bell'); buzz(60); break;
+        case 'walk': sound.play('aww'); buzz(50); break;
+        case 'bird': sound.play(this.s.city === 'costa' ? 'gull' : 'flap'); break;
+        case 'theft': sound.play('bad'); buzz(90); break;
+        case 'cool': sound.play('whoosh'); break;
+        case 'second': sound.play('tick'); buzz(12); this.draw(); break;
+      }
+    }
+    if (r.slots.map((g) => `${g?.id}${g?.out ? 'x' : ''}`).join() !== line || r.shout.n !== said || r.bird !== this.perched) { this.perched = r.bird; this.draw(); }
   }
   private topping(t: Topping): void {
-    const r = this.rush!, before = r.served;
-    if (!r.add(t)) { sound.play('bad'); buzz(40); } else sound.play(r.served > before ? 'ching' : 'tap');
+    const r = this.rush!, was = r.hot, { hit, to } = r.add(t, performance.now());
+    if (hit === 'blocked') return;
+    sound.play(hit === 'wrong' ? 'bad' : hit === 'on' ? 'tap' : 'ching'); buzz(hit === 'wrong' ? 60 : hit === 'on' ? 8 : 25);
+    if (hit === 'served') {
+      const host = overlay.querySelector('.counter')!, seat = host.querySelectorAll('.seat')[to]!;
+      handOver(host, shopAt(this.s, this.onStage('rush').site).dish, host.querySelector('.plated')!.getBoundingClientRect(), seat.getBoundingClientRect());
+      setTimeout(() => { if (seat.isConnected) pops.from(seat, 'coins'); }, 230);
+    }
     this.draw();
-    if (r.served > before) { const tray = overlay.querySelector('.tally'); if (tray) pops.from(tray, 'coins'); }
+    if (r.hot && !was) { sound.play('fanfare'); buzz(150); pops.rain(60); }
   }
   private closeCounter(): void {
-    const served = this.rush!.served;
+    const { served, points } = this.rush!;
     clearInterval(this.ticking); this.rush = null;
-    this.play(served >= 15 ? 'jackpot' : served >= 8 ? 'level' : 'month', () => finishRush(this.s, served));
+    this.play(served >= 26 ? 'jackpot' : served >= 14 ? 'level' : 'month', () => finishRush(this.s, served, points));
   }
 
   /** Nothing is open and nothing is going on: just you and the city. */
@@ -645,7 +712,8 @@ class Game {
 
   private next(): void {
     const s = this.s, level = s.level, wore = s.outfit;
-    nextMonth(s);
+    const blow = nextMonth(s);
+    if (blow) this.cards.push({ kind: 'blow', blow });
     this.save();
     sound.play('tap');
     if (s.outfit === wore) return this.openMonth(level);
@@ -692,6 +760,14 @@ class Game {
     if (this.cards.length || this.s.phase !== 'plan' || !document.querySelector(x.at)) return; // they were quicker, and are already somewhere else
     this.spot.on(x.at, x.say); sound.play('spot');
   }
+  /** Takes the player to whatever Marge is worried about. */
+  private async fix(id: WorryId, site: SiteId | null): Promise<void> {
+    const x = placeFor(this.s, id, site);
+    if (x.site) { this.openSite(x.site); this.draft.tab = x.tab; this.draw(); } else this.open({ kind: 'money' });
+    await wait(850);
+    if (!this.sheet || !document.querySelector(x.at)) return; // they were quicker, and are already somewhere else
+    this.spot.on(x.at, x.say); sound.play('spot');
+  }
   private goTo(what: Unlock): void {
     const at = (site: SiteId, part: keyof typeof PAGE): void => { this.openSite(site); this.draft.tab = PAGE[part]; this.draw(); };
     switch (what) {
@@ -720,9 +796,11 @@ class Game {
   private overlayHtml(): string {
     const s = this.s, card = this.cards[0];
     if (this.filming) return '';
-    if (this.atTitle) return view.titleScreen(this.saved);
+    if (this.atTitle) return view.titleScreen(this.saved, this.lastRun ? lastRunLine(this.lastRun) : '');
     if (this.playing || this.growing) return '';
     switch (card?.kind) {
+      case 'blow': return blowCard(s, card.blow);
+      case 'chest': return chestView(s, card.at, Date.now());
       case 'outcome': return view.outcomeCard(card.who, card.text, card.chips, card.done);
       case 'verdict': return view.verdictCard(card.side, card.text, card.label, card.gains, card.loses, card.chips);
       case 'rank': return view.rankCard(s, card.trait, card.rank);
@@ -743,7 +821,7 @@ class Game {
       case 'pitch': return scene.pitchView(s, s.scene);
       case 'repo': return scene.repoView(s, s.scene);
       case 'contract': return contractView(s, s.scene);
-      case 'rush': return rushView(s, s.scene, this.rush);
+      case 'rush': return rushView(s, s.scene, this.rush, performance.now());
       case 'idea': return empire.ideaView(s, s.scene);
     }
     switch (this.sheet?.kind) {
@@ -786,7 +864,7 @@ class Game {
     document.body.classList.toggle('sailing', this.sailing);
     document.body.classList.toggle('away', over !== '' || this.panel !== null);
     document.body.classList.toggle('calm', settings.calm);
-    morph(ui, this.atTitle || this.filming ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash)}${this.playing || this.city.inside ? '' : ticker(s)}${view.goal(s, this.draft.hint)}${view.rail(s, this.city.visionOn)}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '')}`);
+    morph(ui, this.atTitle || this.filming ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash, countdown(s))}${this.playing || this.city.inside ? '' : ticker(s)}${view.goal(s, this.draft.hint)}${view.rail(s, this.city.visionOn, s.level > 1 && chestReady(s, Date.now()))}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '', this.idle && !this.city.visionOn && !this.guide.touring ? warningNote(s) : '')}`);
     morph(overlay, over);
     morph(panels, this.panelHtml());
     const bubble = overlay.querySelector<HTMLElement>('.bubble:not([data-leaving])');
@@ -794,6 +872,8 @@ class Game {
     if (bubble) this.city.room = bubble.offsetTop / screenH();
     if (!this.playing && !this.atTitle && !this.filming) this.rollCash();
     this.countUp();
+    const clock = overlay.querySelector<HTMLElement>('.chest .clock');
+    if (clock) runClock(clock, () => chestLeft(this.s, Date.now()), () => this.draw());
     const film = overlay.querySelector<HTMLElement>('.clip');
     if (film) void curtain.lifted.then(() => roll(film, () => sound.play('step')));
     for (const host of [overlay, panels]) for (const el of host.children) this.greet(el);

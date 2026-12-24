@@ -26,6 +26,7 @@ import { COIN } from './curtain';
 import { framed } from './phone';
 import { pic } from './pictures';
 import { clip } from './clips';
+import { art as chestArt } from './chest';
 import { yearAhead } from './year';
 import { canMeet } from '../sim/scenes/contract';
 import { movesOf } from '../sim/actions';
@@ -67,10 +68,10 @@ export const row = (o: Choice): string => `<button class="opt ${o.on ? 'on' : ''
 export const card = (o: Choice): string => `<button class="card ${o.on ? 'on' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}><span class="art">${o.pic ?? ''}</span><strong>${o.title}</strong><small>${rich(o.note)}</small>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
 export const quote = (who: CharacterId, line: string, note: string): string => `<div class="quote">${face(who)}<p><strong>${line}</strong><small>${note}</small></p></div>`;
 
-export function hud(s: State, cash: number): string {
+export function hud(s: State, cash: number, left: string): string {
   const bank = isOpen(s, 'bank');
   return `<div class="hud"><div class="date"><small>Year ${yearOf(s.month)}</small><span class="num">${monthName(s.month)}</span></div>
-<div class="cash"><span><small>Cash</small><span class="num" id="cash">${brief(cash)}</span></span></div>
+<div class="cash ${left ? 'low' : ''}"><span><small>Cash</small><span class="num" id="cash">${brief(cash)}</span></span>${left}</div>
 ${bank ? `<div class="worth" data-key="worth"><span><small>Net worth</small><span class="num ${tone(netWorth(s))}">${brief(netWorth(s))}</span></span></div>` : ''}<button class="gear" data-key="gear" data-do="settings" aria-label="Settings">${ICON.gear}</button></div>`;
 }
 
@@ -84,8 +85,8 @@ export function goal(s: State, hint: Draft['hint']): string {
   return `<button class="goal ${done ? 'done' : ''} ${hint ? 'open' : ''}" data-key="goal" data-do="hint" aria-expanded="${hint !== false}" aria-label="Level ${s.level}. ${g.text}"><span class="lvl">${s.level}</span><span class="aim"><b>${g.text}</b><span><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? (s.phase === 'plan' ? 'Done! End the month' : 'Goal met') : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span></span>${next ? `<span class="prize">${isPhoto(next) ? `<i class="snap">${pic(next.photo)}</i>` : pic(next.pic)}</span>` : ''}<span class="fold" ${hint ? '' : 'aria-hidden="true"'}><span class="hint"><span><b>Why</b>${rich(g.why)}</span><span><b>How</b>${rich(`${g.hint}${next ? ` It gives you **${next.name}**.` : ''}`)}</span>${board(s)}${hint === 'shown' ? '<i class="fuse"></i>' : ''}</span></span></button>`;
 }
 
-export function rail(s: State, vision: boolean): string {
-  return `<div class="rail" data-key="rail">${isOpen(s, 'vision') ? `<button class="eye ${vision ? 'on' : ''}" data-key="eye" data-do="vision" aria-label="Money Vision" aria-pressed="${vision}">${pic('eye')}</button>` : ''}${isOpen(s, 'land') ? `<button data-key="land" data-do="open:land" aria-label="The open land">${pic('sheep')}</button>` : ''}${isOpen(s, 'costa') ? `<button data-key="ship" data-do="open:ship" aria-label="Travel">${pic('ship')}${s.branches.some((b) => b.trouble) ? '<i></i>' : ''}</button>` : ''}</div>`;
+export function rail(s: State, vision: boolean, chest: boolean): string {
+  return `<div class="rail" data-key="rail">${chest ? `<button class="gift-chest" data-key="chest" data-do="chest" aria-label="Today's chest">${chestArt}</button>` : ''}${isOpen(s, 'vision') ? `<button class="eye ${vision ? 'on' : ''}" data-key="eye" data-do="vision" aria-label="Money Vision" aria-pressed="${vision}">${pic('eye')}</button>` : ''}${isOpen(s, 'land') ? `<button data-key="land" data-do="open:land" aria-label="The open land">${pic('sheep')}</button>` : ''}${isOpen(s, 'costa') ? `<button data-key="ship" data-do="open:ship" aria-label="Travel">${pic('ship')}${s.branches.some((b) => b.trouble) ? '<i></i>' : ''}</button>` : ''}</div>`;
 }
 /** What the money map is showing, or the one payment the player tapped. */
 export function mapNote(s: State, id: FlowId | null): string {
@@ -94,9 +95,9 @@ export function mapNote(s: State, id: FlowId | null): string {
   return `<div class="tip map" data-key="map-${id}">${pic(x.pic(s), 'face')}<p><strong>${x.who(s)}</strong><span class="num ${id === 'customers' || ((id === 'kept' || id === 'home') && sums[id] > 0) ? 'up' : 'down'}">${money(sums[id])} a month.</span> ${rich(x.why)}</p></div>`;
 }
 
-export function deck(s: State, tip: Tip | null, paperRead: boolean, map: string): string {
+export function deck(s: State, tip: Tip | null, paperRead: boolean, map: string, warning: string): string {
   const nav = (what: string, art: string, name: string, dot = false): string => `<button class="nav" data-key="${what}" data-do="open:${what}">${pic(art)}${name}${dot ? '<i></i>' : ''}</button>`;
-  return `<div class="deck col">${map}${tip ? `<div class="tip" data-key="${tip.id}" data-leave="file">${face('marge')}<p><strong>${tip.title}</strong>${rich(tip.text)}</p><button class="round" data-do="heard:${tip.id}" aria-label="Got it">${ICON.close}</button></div>` : ''}
+  return `<div class="deck col">${map}${warning || (tip ? `<div class="tip" data-key="${tip.id}" data-leave="file">${face('marge')}<p><strong>${tip.title}</strong>${rich(tip.text)}</p><button class="round" data-do="heard:${tip.id}" aria-label="Got it">${ICON.close}</button></div>` : '')}
 <nav class="bar">${isOpen(s, 'paper') ? nav('paper', 'paper', 'Paper', !paperRead) : ''}${isOpen(s, 'bank') ? nav('money', 'cash', 'Money') : ''}${isOpen(s, 'visitors') ? nav('office', s.outfit, 'Office') : ''}
 <button class="go" data-key="end" data-do="end" ${s.phase === 'plan' ? '' : 'disabled'}><span>End ${fullMonth(s.month)}</span>${isOpen(s, 'crew') ? pips(s) : ''}</button></nav></div>`;
 }
@@ -196,6 +197,7 @@ export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
   const wear = OUTFITS.findIndex((o) => o.id === s.outfit), better = OUTFITS[wear + 1];
   return object('desk', `<div class="wallpaper lid">${pic(s.outfit)}<h2>The office</h2>${tools()}</div>`, `${help('office', d)}
 ${part('The story so far', `${board(s)}<p class="note">${CHAPTERS[chapterAt(s.level)]!.opening} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p>${films(s)}`, `Chapter ${chapterAt(s.level) + 1}`)}
+${s.level > 1 ? part('Today', `<div class="opts">${row({ act: 'chest', pic: pic('gold'), title: 'The daily chest', note: 'One a day, and a little more for every day in a row.' })}</div>`) : ''}
 ${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.city !== 'lowside' ? 'The table is in Lowside. The cards don\'t travel well.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
 ${ideasPart(s)}${s.spells.length ? part('Going on right now', spellStrip(s, null)) : ''}${part('Wall of Firsts', `<div class="shelf">${FIRSTS.map((f) => (s.firsts[f.id] !== undefined ? `<button class="medal" data-do="first:${f.id}" aria-label="${f.title}">${glyph(f.glyph)}</button>` : '<div class="medal none">?</div>')).join('')}</div>`, `${have.length} of ${FIRSTS.length}`)}
@@ -307,8 +309,8 @@ export function wonCard(s: State, site: SiteId): string {
 }
 export const medal = (id: string): string => { const f = FIRSTS.find((x) => x.id === id); if (!f) throw new Error(`No memento "${id}"`); return `<div class="toast won col" data-leave="up"><div class="medal">${glyph(f.glyph)}</div><p><b>${f.title}</b><small>New medal: ${f.concept.toLowerCase()}</small></p></div>`; };
 
-export function titleScreen(saved: State | null): string {
-  return `<div class="title col" data-leave="fade"><div class="logo"><h1><span>Going</span><span>Concern</span></h1><p class="sub">Your uncle lost four of his five hot dog shops. Win them back.</p></div><div class="acts">${saved ? `<button class="go" data-do="resume">Continue<small>Chapter ${chapterAt(saved.level) + 1}, ${CHAPTERS[chapterAt(saved.level)]!.title}. ${fullMonth(saved.month)}, year ${yearOf(saved.month)}.</small></button><button class="go alt" data-do="new">New game</button>` : '<button class="go" data-do="new">Play</button>'}<div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="settings">${ICON.gear}Settings</button></div></div></div>`;
+export function titleScreen(saved: State | null, before: string): string {
+  return `<div class="title col" data-leave="fade"><div class="logo"><h1><span>Going</span><span>Concern</span></h1><p class="sub">Your uncle lost four of his five hot dog shops. Win them back.</p></div><div class="acts">${saved ? `<button class="go" data-do="resume">Continue<small>Chapter ${chapterAt(saved.level) + 1}, ${CHAPTERS[chapterAt(saved.level)]!.title}. ${fullMonth(saved.month)}, year ${yearOf(saved.month)}.</small></button><button class="go alt" data-do="new">New game</button>` : `<button class="go" data-do="new">Play</button>${before ? `<p class="before">${before}</p>` : ''}`}<div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="settings">${ICON.gear}Settings</button></div></div></div>`;
 }
 
 const panel = (id: string, title: string, inner: string, leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="shut"></div><div class="object panel ${id} col" data-key="${id}" data-leave="${leave}"><div class="lid"><h2>${title}</h2><button class="round x" data-do="shut" aria-label="Close">${ICON.close}</button></div><div class="sheet">${inner}</div></div>`;

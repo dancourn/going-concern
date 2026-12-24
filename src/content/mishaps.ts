@@ -3,7 +3,7 @@ import type { CityId } from '../sim/types';
 /** Things that break. Nobody plans for them, which is the point. `size` is the bill, as a part of what your shops sell in a month. */
 export interface Mishap { id: string; pic: string; title: string; what: string; size: number; city?: CityId }
 export const MISHAPS: Mishap[] = [
-  { id: 'grill', pic: 'grill', title: 'The grill gives up', what: 'It made a noise like a trombone and then no noise at all.', size: 0.34 },
+  { id: 'grill', pic: 'grill', title: 'The kitchen gives up', what: 'It made a noise like a trombone and then no noise at all.', size: 0.34 },
   { id: 'pipe', pic: 'shutter', title: 'A pipe bursts', what: 'The good news is that the floor has never been this clean.', size: 0.42 },
   { id: 'fridge', pic: 'lemonade', title: 'The fridge quits overnight', what: 'You find out by smell. So does everybody else on the street.', size: 0.38 },
   { id: 'van', pic: 'truck', title: 'Somebody parks through your window', what: 'He leaves a note. The note says "sorry" and a smiley face, and no phone number.', size: 0.5 },

@@ -23,7 +23,7 @@ function shopWorries(s: State, shop: Shop): Worry[] {
   const now = trade(s, shop, []), found: Worry[] = [];
   const say = (id: WorryId, better: ShopMonth, least = Math.max(SMALL, now.sales * WORTH_SAYING)): void => { const cost = Math.round(better.profit - now.profit); if (cost > least) found.push({ id, site: shop.site, cost }); };
   if (!shop.manager) {
-    const prices = Array.from({ length: 63 }, (_, i) => trade(s, shop, [], 2.5 + i * 0.25)), best = prices.reduce((a, b) => (b.profit > a.profit ? b : a));
+    const prices = Array.from({ length: 32 }, (_, i) => trade(s, shop, [], 2.5 + i * 0.5)), best = prices.reduce((a, b) => (b.profit > a.profit ? b : a));
     say(best.price > shop.price ? 'cheap' : 'dear', best);
     if (isOpen(s, 'crew')) {
       const fewer = Array.from({ length: shop.staff }, (_, n) => trade(s, shop, [], shop.price, n)).reduce((a, b) => (b.profit > a.profit ? b : a), now);
@@ -64,13 +64,14 @@ export function worries(s: State): Worry[] {
 }
 
 /** Keeps count of what stayed wrong this month, how long that has been going on, and what it has cost so far. */
-export function countWoes(s: State): void {
+export function countWoes(s: State): Worry[] {
   const now = worries(s);
   for (const id of Object.keys(s.woes) as WorryId[]) if (!now.some((w) => w.id === id)) s.woes[id]!.row = 0;
   for (const id of new Set(now.map((w) => w.id))) {
     const x = (s.woes[id] ??= { row: 0, months: 0, cost: 0 });
     x.row += 1; x.months += 1; x.cost += now.filter((w) => w.id === id).reduce((a, w) => a + w.cost, 0);
   }
+  return now;
 }
 
 /** What happens to people who let one thing go wrong for too long. */
@@ -88,9 +89,9 @@ const LAND: Record<Neglect, (s: State, shop: Shop) => number> = {
 /** The bank only squeezes people it has stopped trusting, and only somebody who works for you can walk out. */
 const HITS: Record<Neglect, (s: State, shop: Shop | null) => boolean> = { name: () => true, queue: (_, x) => x!.staff > 0, debt: (s) => s.credit < 45, alone: (_, x) => x!.last !== null };
 /** The first thing that has been wrong for too long lands now, and starts counting again. */
-export function strike(s: State): Blow | null {
+export function strike(s: State, now: readonly Worry[]): Blow | null {
   for (const id of Object.keys(FUSE) as Neglect[]) {
-    const w = worries(s).find((x) => x.id === id), shop = w?.site ? s.shops.find((x) => x.site === w.site)! : null;
+    const w = now.find((x) => x.id === id), shop = w?.site ? s.shops.find((x) => x.site === w.site)! : null;
     if (!w || (s.woes[id]?.row ?? 0) < FUSE[id] || !HITS[id](s, shop)) continue;
     s.woes[id]!.row = 0;
     const cost = LAND[id](s, shop ?? s.shops[0]!);
@@ -101,16 +102,16 @@ export function strike(s: State): Blow | null {
 }
 
 /** Things start breaking once there is something to break. */
-const FROM = 6, ODDS = 0.08;
+const FROM = 5, ODDS = 0.18;
 /** What one ordinary month sells, everywhere you are. */
 const turnover = (s: State): number => s.shops.reduce((a, x) => a + (x.last?.sales ?? 0), 0);
 /** Insurance costs a little more than it pays, on average. That is how they afford the building. */
-export const premium = (s: State): number => Math.max(110, Math.round((turnover(s) * 0.035) / 10) * 10);
+export const premium = (s: State): number => Math.max(110, Math.round((turnover(s) * 0.05) / 10) * 10);
 /** Something breaks, big or small, and somebody has to pay today. */
 function mishap(s: State): Blow | null {
   const open = s.shops.filter((x) => x.shut === null && x.last !== null);
   if (s.month < FROM || open.length === 0 || !chance(s, ODDS)) return null;
-  const x = pick(s, MISHAPS.filter((m) => !m.city || m.city === s.city)), site = pick(s, open).site, cost = Math.round((turnover(s) * x.size) / 50) * 50;
+  const x = pick(s, MISHAPS.filter((m) => !m.city || m.city === s.city)), site = pick(s, open).site, cost = Math.round((turnover(s) * x.size * 1.4) / 50) * 50;
   if (cost === 0) return null;
   if (!s.insured) repair(s, x.title, cost);
   remember(s, s.insured ? 'mishap-paid' : 'mishap', SITES[site].name);
@@ -122,6 +123,18 @@ function repair(s: State, title: string, cost: number): void {
   if (later > 0) addLoan(s, { id: `repair-${s.month}`, label: 'The repair bill', balance: later, rate: 0.24, payment: paymentFor(later, 0.24, 18) }, 'You had to pay today and had nothing today. That is the most expensive kind of money there is.');
   post(s, { label: title, cash: -cost, profit: -cost, group: 'costs', why: 'Something always breaks. You never know what or when, only that it will. That is what the money you *don\'t* spend is for.' });
 }
+
+/** What Marge should bring up now. She says a thing once, says it again if it's still wrong three months later, and always speaks up the month before it blows up. */
+export function warning(s: State): { worry: Worry; threat: Neglect | null } | null {
+  if (s.phase !== 'plan' || s.month < 3) return null;
+  for (const worry of worries(s)) {
+    const row = s.woes[worry.id]?.row ?? 0, said = s.memories[`warned-${worry.id}`], fuse = (Object.keys(FUSE) as Neglect[]).find((x) => x === worry.id) ?? null, due = fuse !== null && row === FUSE[fuse] - 1;
+    if (said === s.month || row === 0 || (worry.id === 'thin' && row < 2)) continue;
+    if (due || worry.id === 'burn' || said === undefined || s.month - said > 2) return { worry, threat: due ? fuse : null };
+  }
+  return null;
+}
+export const heed = (s: State, id: WorryId): void => { s.memories[`warned-${id}`] = s.month; };
 
 /** The three things that cost you most over the whole game, for when it is over. */
 export const sinkers = (s: State): { id: WorryId; months: number; cost: number }[] =>

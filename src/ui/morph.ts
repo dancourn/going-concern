@@ -23,6 +23,10 @@ const LEAVE: Record<string, Keyframe[]> = {
   /** The fence drives off in both directions (travel.css), and takes the notice with it. */
   part: [{ opacity: 1, offset: 0.9 }, { opacity: 0 }],
   up: [{ transform: 'translateY(-140%)' }],
+  /** Off they go, down the street. */
+  off: [{ transform: 'translate(130%, 10%) rotate(7deg)', opacity: 0 }],
+  /** The bird leaves the way it came. */
+  flap: [{ transform: 'translate(-60%, -46%) rotate(-16deg) scale(.9)', offset: 0.35 }, { transform: 'translate(-240%, -260%) rotate(-28deg) scale(.6)' }],
   /** The light closes in on the goal at the top, or on the shelf in the office. */
   iris: [{ clipPath: 'circle(90% at 50% 40%)' }, { clipPath: 'circle(0% at 50% 14%)' }],
   shelve: [{ clipPath: 'circle(90% at 50% 40%)' }, { clipPath: 'circle(0% at 50% 94%)' }],

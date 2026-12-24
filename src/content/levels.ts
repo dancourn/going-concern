@@ -76,7 +76,7 @@ export const LEVELS: Level[] = [
   { text: 'Reach a reputation of 60', hint: 'Better ingredients and shorter queues both help.', need: 60, now: (s) => Math.round(s.shops[0]!.reputation), show: 'count',
     why: "Two shops, one name. Morty used to say a bad hot dog travels faster than a good one.",
     opens: { id: 'rush', name: 'Lunch rush', pic: 'rush', what: "Twelve o'clock. Everyone at once. You put on the apron and do it yourself.", how: '**Once a month**, tap Work the lunch rush at your own stand. The more you serve, the more tips, and the more people hear about it.' } },
-  { text: 'Serve 8 people in one lunch rush', hint: 'Tap what they ask for. Quick is good. Right is better.', need: 8, now: (s) => s.rushBest, show: 'count',
+  { text: 'Serve 14 people in one lunch rush', hint: 'Eight in a row without a mistake starts a fever. Then you can tap anything.', need: 14, now: (s) => s.rushBest, show: 'count',
     why: "Everybody who ever ran this place stood at that grill first. The crew is watching.",
     opens: { id: 'vision', name: 'Money Vision', pic: 'eye', what: 'See every dollar move through the city. Green comes in, red goes out.', how: 'Tap the **eye** on the right.' } },
   { text: 'Make $5,000 profit in a month', hint: 'Tap the eye and find the thickest red stream. That is your biggest cost.', need: 5000, now: profit, show: 'money',

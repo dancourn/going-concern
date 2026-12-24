@@ -342,6 +342,8 @@ export class Stage {
   setVision(on: boolean, s: State): void { this.visionGoal = on ? 1 : 0; this.followed = null; this.flash = on ? 0.35 : 0; void (on ? this.move({ ...this.wide(), at: V(3, 5, 2), pitch: 0.5, dist: this.wide().dist * 1.1, turn: Math.PI / 4 - 0.12 }, 1.1) : this.back(1.1)); this.drawFlows(s); if (!on) this.pinSites(s); }
   get visionOn(): boolean { return this.visionGoal === 1; }
   hidePins(): void { this.clearPins(); }
+  /** It rains until the city is next brought up to date. */
+  downpour(): void { this.gloomGoal = 1; }
 
   private was = new THREE.FramebufferTexture(1, 1); private cuts = 0;
   /** Call this just before the picture changes all at once. What you see now stays, and burns away into whatever comes next. `heat` is how much light leaks in. */

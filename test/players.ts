@@ -37,7 +37,7 @@ export function playScene(s: State): void {
     if (x.kind === 'contract') { const unread = x.clauses.filter((c) => !c.read), known = x.clauses.filter((c) => c.read && !c.struck), r = random(s); if (x.result) endScene(s); else if (r < 0.45 && x.minutes > 0 && unread.length) read(s, any(unread).id); else if (r < 0.7 && known.length) strike(s, any(known).id); else if (r < 0.85 && x.orders < 6 && canOrder(s, x)) order(s); else if (r < 0.98) sign(s); else standUp(s); }
     else if (x.kind === 'tax') { if (x.result) endScene(s); else claim(s, any([0, 0.5, 1] as const)); }
     else if (x.kind === 'idea') { take(s, any(x.offers)); endScene(s); }
-    else if (x.kind === 'rush') { if (x.result) endScene(s); else finishRush(s, 4 + Math.floor(random(s) * 14)); }
+    else if (x.kind === 'rush') { if (x.result) endScene(s); else { const n = 6 + Math.floor(random(s) * 24); finishRush(s, n, Math.round(n * 1.4)); }; }
     else if (x.kind === 'repo') { if (x.result) endScene(s); else scramble(s, any(x.offered)); }
     else if (x.kind === 'poker') { if (x.step === 'stake') sitDown(s, any(stakes(s)).chip); else if (x.step === 'over') endScene(s); else if (x.step === 'shown') deal(s); else any([fold, see, x.you > x.call && x.them > 0 ? raise : see])(s); }
     else if (x.at === -1) { setAsk(s, x.worth * random(s), 5 + 5 * Math.floor(random(s) * 9)); makeAsk(s); }
@@ -52,12 +52,15 @@ function lease(s: State, site: SiteId): void {
   if (canMeet(s)) { startScene(s, 'contract'); playScene(s); }
 }
 
+const isOver = (s: State): boolean => s.phase === 'over';
 /** Runs one month while checking that every change in value was recorded. */
 export function audited(s: State, plan: (s: State) => void): void {
-  const before = equity(s);
-  const cash = s.cash;
+  if (isOver(s)) return;
+  // A bill can land while the month turns, and it belongs to the month that follows.
+  const before = equity(s) - s.ledger.reduce((a, e) => a + e.profit + e.capital, 0), cash = s.cash - s.ledger.reduce((a, e) => a + e.cash, 0);
   if (s.phase === 'event') { const o = affordable(s); achieve(s, () => { choose(s, o[Math.floor(random(s) * o.length)]!); }); }
   if (s.phase === 'scene') playScene(s);
+  if (isOver(s)) return; // the truck came twice
   if (s.ideasDue > 0) { startScene(s, 'idea'); playScene(s); }
   expect(s.cash).toBeGreaterThanOrEqual(0);
   achieve(s, () => plan(s));
@@ -154,7 +157,7 @@ function owner(s: State): void {
   }
   if (aim === 'Sell something new' && can(500)) serve(s, 'corner', 'pretzel');
   const owed = s.loans.find((l) => l.id === 'morty'); if (owed && aim.startsWith('Pay off') && can(owed.balance + 1500)) repay(s, 'morty', owed.balance);
-  if (isOpen(s, 'rush') && s.rushBest < 8 && canRush(s)) { startScene(s, 'rush'); playScene(s); }
+  if (isOpen(s, 'rush') && s.rushBest < 14 && canRush(s)) { startScene(s, 'rush'); playScene(s); }
   const cost = nextPlot(s);
   if (isOpen(s, 'land') && cost !== null && can(cost + bills * (aim.startsWith('Build') ? 0 : 2))) build(s, BUILD_IDS[(s.land.length * 3 + Math.abs(s.tastes)) % 8]!);
   const at = s.land.findIndex((x) => x.size < biggest(s) && growCost(x) + bills * 3 < s.cash); if (at >= 0 && can()) enlarge(s, at);
