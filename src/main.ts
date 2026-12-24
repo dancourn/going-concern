@@ -12,6 +12,7 @@ import './ui/works.css';
 import './ui/glow.css';
 import './ui/shop.css';
 import './ui/clips.css';
+import './ui/almanac.css';
 import './ui/chest.css';
 import './ui/rush.css';
 import './ui/danger.css';
@@ -47,6 +48,7 @@ import { CAST, type CharacterId } from './content/cast';
 import { LAST_LEVEL, WINTER, isOpen, isPhoto, prizeAt, type Unlock, goalMet } from './content/levels';
 import { chapterAt } from './content/chapters';
 import { lostShop } from './content/quest';
+import { almanac } from './ui/almanac';
 import * as view from './ui/views';
 import { PAGE, siteSheet, type Tab } from './ui/shop';
 import { roll } from './ui/clips';
@@ -81,7 +83,7 @@ import { payday, type Payday } from './sim/payday';
 const SAVE = 'going-concern-save-3', LAST_RUN = 'going-concern-last-run';
 type Sheet = { kind: 'site'; site: SiteId } | { kind: 'paper' | 'money' | 'office' | 'rival' | 'ship' | 'land' | 'exchange' };
 type Card = { kind: 'blow'; blow: Blow } | { kind: 'chest'; at: Opening } | { kind: 'outcome'; who: CharacterId; text: string; chips: string[]; done: Change[] } | { kind: 'verdict'; side: number; chips: string[]; text: string; label: string; gains: string[]; loses: string[] } | { kind: 'rank'; trait: Trait; rank: 1 | 2 | 3 } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'won'; site: SiteId } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
-type Panel = 'settings' | 'info' | 'credits' | 'confirm' | 'extra';
+type Panel = 'settings' | 'calendar' | 'info' | 'credits' | 'confirm' | 'extra';
 /** The last version whose special edition was delivered. */
 const EDITION = 'going-concern-edition';
 
@@ -134,6 +136,8 @@ function load(): State | null {
 /** How the screen opens on each scene. */
 const WAY_IN: Record<Scene['kind'], Look> = { tax: 'drop', poker: 'blinds', pitch: 'clapper', repo: 'dog', contract: 'doors', rush: 'dog', idea: 'coin' };
 /** Every way a finger leaves a button. */
+/** How long the goal stays open before it folds itself away. */
+const READ = 6500;
 const LET_GO = ['pointerup', 'pointercancel', 'keyup', 'visibilitychange', 'blur'];
 class Game {
   private s: State;
@@ -162,7 +166,7 @@ class Game {
   private readonly counted = new WeakSet<Element>();
   private readonly guide = new Guide($('guide'));
   private readonly spot = new Spot($('spot'));
-  private draft: view.Draft = { side: null, borrow: 500, helping: false, hint: false, pick: null, flow: null, tab: 'counter' };
+  private draft: view.Draft = { side: null, borrow: 500, helping: false, hint: false, fresh: false, day: null, pick: null, flow: null, tab: 'counter' };
 
   constructor(private readonly city: Stage) {
     this.saved = load();
@@ -217,7 +221,14 @@ class Game {
     this.handle(verb!, args);
   }
   /** Folds the goal back up. Whatever you do next, it is out of the way. */
-  private fold(): void { if (!this.draft.hint) return; this.draft.hint = false; this.draw(); }
+  /** The goal tucks itself away: a small dip, a stretch, and back in place. */
+  private fold(): void {
+    clearTimeout(this.folding);
+    if (!this.draft.hint) return;
+    this.draft.hint = false; sound.play('slide'); this.draw();
+    ui.querySelector('.goal')!.animate([{ transform: 'none' }, { transform: 'translateY(5px) scale(1.012, 1.02)', offset: 0.22 }, { transform: 'translateY(-5px) scale(.985, .97)', offset: 0.62 }, { transform: 'translateY(1px) scale(1.004)', offset: 0.84 }, { transform: 'none' }], { duration: settings.calm ? 1 : 520, easing: 'ease-in-out' });
+  }
+  private folding = 0;
   /** Holding down plus or minus keeps it going. Letting go doesn't count as one more. */
   private holding = 0; private repeated = false;
   private hold(target: Element): void {
@@ -243,7 +254,7 @@ class Game {
     sound.level();
   }
   private tapCity(t: StageTap): void {
-    if (this.atTitle || this.filming || this.playing || this.growing || curtain.busy || this.s.phase !== 'plan' || this.cards.length || !this.guide.allows(document.querySelector(t.kind === 'site' ? `[data-do="site:${t.site}"]` : '#city'))) return;
+    if (this.atTitle || this.filming || this.playing || this.growing || curtain.busy || this.s.phase !== 'plan' || this.city.visionOn || this.cards.length || !this.guide.allows(document.querySelector(t.kind === 'site' ? `[data-do="site:${t.site}"]` : '#city'))) return;
     sound.play('tap');
     if (t.kind === 'site') return this.openSite(t.site);
     this.city.focus('corner');
@@ -280,6 +291,8 @@ class Game {
       case 'reallynew': return this.begin(this.fresh(), true);
       case 'resume': { const back = collectOffline(s, Date.now()); if (back >= 20) this.cards.push({ kind: 'away', amount: back }); return this.begin(s); }
       case 'settings': case 'info': case 'credits': case 'extra': return this.show(verb);
+      case 'calendar': this.draft.day = null; return this.show('calendar');
+      case 'day': this.draft.day = Number(arg); sound.play('tick'); return this.draw();
       case 'shut': return this.show(null);
       case 'toggle': return this.toggle(arg as 'calm' | 'saver' | 'buzz');
       case 'totitle': this.save(); this.panel = null; void curtain.over(() => { this.saved = this.s; this.toTitle(); }); return;
@@ -289,12 +302,15 @@ class Game {
       case 'close': this.sheet = null; this.city.home(s); sound.play('tap'); return this.draw();
       case 'film': return this.watchAgain(arg);
       case 'vision': this.draft.flow = null; this.city.setVision(!this.city.visionOn, s); sound.play('vision'); return this.draw();
-      case 'flow': this.draft.flow = this.draft.flow === arg ? null : arg as FlowId; this.city.follow(this.draft.flow, s); sound.play('tap'); return this.draw();
+      case 'flow': this.draft.flow = this.draft.flow === arg ? null : arg as FlowId; this.city.follow(this.draft.flow); sound.play('tap'); return this.draw();
       case 'pick': { const want = args.join(':'); this.draft.pick = this.draft.pick === want ? null : want; sound.play('tap'); this.draw(); overlay.querySelector('.sheet .on[data-do^=pick]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
       case 'tab': this.draft.tab = arg as Tab; this.draft.pick = null; sound.play('slide'); this.draw(); overlay.querySelector('.sheet')!.scrollTop = 0; return;
       case 'unpick': this.draft.pick = null; sound.play('tap'); return this.draw();
       case 'lock': { const [what, ...rest] = this.draft.pick!.split(':'); this.pressed = `pick:${this.draft.pick}`; this.draft.pick = null; return this.handle(what!, rest); }
-      case 'hint': this.draft.hint = this.draft.hint ? false : 'asked'; sound.play('voice'); return this.draw();
+      case 'hint':
+        if (this.draft.hint) return this.fold();
+        this.draft.hint = true; this.draft.fresh = false; sound.play('voice'); clearTimeout(this.folding); this.folding = window.setTimeout(() => this.fold(), READ);
+        return this.draw();
       case 'heard': this.guide.heard(arg); sound.play('tap'); return this.draw();
       case 'help': this.draft.helping = !this.draft.helping; sound.play('voice'); this.draw(); overlay.querySelector('.sheet')!.scrollTo({ top: 0, behavior: 'smooth' }); return;
       case 'tournext': this.guide.next(); return sound.play('voice');
@@ -840,6 +856,7 @@ class Game {
     switch (this.panel) {
       case null: return '';
       case 'settings': return view.settingsPanel(!this.atTitle, this.city);
+      case 'calendar': return almanac(this.s, this.draft.day);
       case 'info': return view.infoPanel();
       case 'credits': return view.creditsPanel();
       case 'extra': return view.extraPanel();
@@ -856,7 +873,7 @@ class Game {
   private told = 0;
   private draw(): void {
     this.think();
-    if (this.idle && !this.guide.touring && this.told !== this.s.level && !goalMet(this.s)) { this.told = this.s.level; this.draft.hint = 'shown'; setTimeout(() => { if (this.draft.hint === 'shown') this.fold(); }, 8000); }
+    if (this.idle && !this.guide.touring && this.told !== this.s.level && !goalMet(this.s)) { const level = this.told = this.s.level; this.draft.fresh = true; sound.play('sparkle'); setTimeout(() => { if (this.told === level) { this.draft.fresh = false; this.draw(); } }, 6200); }
     if (this.idle && this.city.away && !this.city.visionOn) this.city.home(this.s); // whatever took the camera away is over
     const s = this.s, over = this.overlayHtml(), tip = this.playing || this.growing || this.city.visionOn ? null : this.guide.tip(s);
     document.body.classList.toggle('playing', this.playing || this.growing);
@@ -864,7 +881,7 @@ class Game {
     document.body.classList.toggle('sailing', this.sailing);
     document.body.classList.toggle('away', over !== '' || this.panel !== null);
     document.body.classList.toggle('calm', settings.calm);
-    morph(ui, this.atTitle || this.filming ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash, countdown(s))}${this.playing || this.city.inside ? '' : ticker(s)}${view.goal(s, this.draft.hint)}${view.rail(s, this.city.visionOn, s.level > 1 && chestReady(s, Date.now()))}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '', this.idle && !this.city.visionOn && !this.guide.touring ? warningNote(s) : '')}`);
+    morph(ui, this.atTitle || this.filming ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash, countdown(s))}${this.playing || this.city.inside ? '' : ticker(s)}${view.goal(s, this.draft.hint, this.draft.fresh)}${view.rail(s, this.city.visionOn, s.level > 1 && chestReady(s, Date.now()))}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '', this.idle && !this.city.visionOn && !this.guide.touring ? warningNote(s) : '')}`);
     morph(overlay, over);
     morph(panels, this.panelHtml());
     const bubble = overlay.querySelector<HTMLElement>('.bubble:not([data-leaving])');
@@ -985,4 +1002,4 @@ if (!settings.calm) {
 await wait(settings.calm ? 50 : 1700);
 boot.remove();
 game.deliver();
-if (import.meta.env.DEV) Object.assign(window, { game, city, sound, curtain, pops, Sound, reels: await import('./ui/reels'), clips: await import('./ui/clips') });
+if (import.meta.env.DEV) Object.assign(window, { game, city, sound, curtain, pops, Sound, reels: await import('./ui/reels'), clips: await import('./ui/clips'), pic: (await import('./ui/pictures')).pic });

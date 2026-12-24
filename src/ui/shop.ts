@@ -1,3 +1,4 @@
+import { GEAR } from '../content/gear';
 import { CITIES } from '../content/cities';
 import { TASTES, DISHES } from '../content/dishes';
 import { isOpen, type Unlock } from '../content/levels';
@@ -85,8 +86,8 @@ function crew(s: State, shop: Shop, offers: Offers): string {
 
 /** What you pay for once and keep, and what you pay for and watch fade. */
 function grow(s: State, shop: Shop, offers: Offers): string {
-  const buy = (act: string, art: string, title: string, note: string, price: number): string => card(offers.add({ act, pic: pic(art), title, note, price: money(price), off: s.cash < price })), extra = Math.round((shop.buzz - 1) * 100);
-  const lasts = isOpen(s, 'upgrades') ? part('Upgrades', `<div class="cards">${buy('upgrade:kitchen', 'grill', `Grill, level ${shop.kitchen + 1}`, 'Everyone serves more', kitchenCost(shop))}${buy('upgrade:looks', 'sign', `Sign, level ${shop.looks + 1}`, `${Math.round(10 / (1 + 0.1 * shop.looks))}% more passers-by`, looksCost(shop))}</div>`, 'Yours for good', 'upgrades') : '';
+  const buy = (act: string, art: string, title: string, note: string, price: number): string => card(offers.add({ act, pic: pic(art), title, note, price: money(price), off: s.cash < price })), extra = Math.round((shop.buzz - 1) * 100), gear = GEAR[shop.dish];
+  const lasts = isOpen(s, 'upgrades') ? part('Upgrades', `<div class="cards">${buy('upgrade:kitchen', gear.pic, `${gear.name}, level ${shop.kitchen + 1}`, gear.faster, kitchenCost(shop))}${buy('upgrade:looks', 'sign', `Sign, level ${shop.looks + 1}`, `${Math.round(10 / (1 + 0.1 * shop.looks))}% more passers-by`, looksCost(shop))}</div>`, 'Yours for good', 'upgrades') : '';
   const fades = isOpen(s, 'ads') ? part('Advertising', `<div class="cards">${buy('advert:flyers', 'flyers', ADVERTS.flyers.name, 'A small crowd', ADVERTS.flyers.cost)}${buy('advert:billboard', 'billboard', ADVERTS.billboard.name, 'A big crowd', ADVERTS.billboard.cost)}</div><p class="note">${rich('Loses almost **half its pull** every month.')}</p>`, extra > 0 ? `+${extra}% crowd right now` : 'Fades', 'ads') : '';
   return lasts + fades;
 }

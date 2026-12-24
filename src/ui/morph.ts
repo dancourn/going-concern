@@ -2,8 +2,11 @@ import { settings } from '../settings';
 
 /** How a piece of the screen goes away, set with `data-leave`. No starting point is given, so each leaves from wherever it is, even halfway through arriving. How things arrive is in entrances.css. */
 const LEAVE: Record<string, Keyframe[]> = {
-  drop: [{ transform: 'translateY(105%)' }],
+  /** A small hop first, the way you push off before a jump. */
+  drop: [{ transform: 'translateY(-1.6%)', offset: 0.26 }, { transform: 'translateY(105%)' }],
   fade: [{ opacity: 0 }],
+  /** One note makes room for the next. */
+  aside: [{ transform: 'translateX(-26px)', opacity: 0, offset: 0.6 }, { transform: 'translateX(-26px)', opacity: 0 }],
   tuck: [{ transform: 'translateY(24px) scale(.9)', opacity: 0 }],
   /** An answered visitor's card is dealt with, and off it goes. */
   flick: [{ transform: 'translate(-118%, 6%) rotate(-14deg)' }],
@@ -71,6 +74,6 @@ export async function retire(n: ChildNode): Promise<void> {
   const way = LEAVE[n.dataset['leave']];
   if (!way) throw new Error(`No way to leave called "${n.dataset['leave']}"`);
   n.dataset['leaving'] = '';
-  await n.animate(settings.calm ? LEAVE['fade']! : way, { duration: settings.calm ? 100 : 260, easing: 'cubic-bezier(.45,0,.75,.3)', fill: 'forwards' }).finished;
+  await n.animate(settings.calm ? LEAVE['fade']! : way, { duration: settings.calm ? 100 : 300, easing: 'cubic-bezier(.45,0,.75,.3)', fill: 'forwards' }).finished;
   n.remove();
 }

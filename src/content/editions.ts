@@ -15,6 +15,17 @@ export const EDITIONS: [Edition, ...Edition[]] = [
     ad: 'LOU\'S TOWING. We hope we never meet. We usually do.',
   },
   {
+    version: '0.11.1', lead: 'Calendar found to open. Nobody had tried', pic: 'calendar',
+    body: '**Tap the date.** Your whole history is in there.',
+    fresh: [
+      ['calendar', 'Your business calendar', 'Every month you ever ran. Tap one to look back.'],
+      ['gear-freezer', 'A machine for every dish', 'Sell ice cream, upgrade the freezer.'],
+      ['eye', 'Smoother Money Vision', 'Tap from face to face and follow the money.'],
+    ],
+    fixed: ['The goal bar folds itself away.', 'Bouncier menus, clearer words, and a lot of small polish.'],
+    ad: 'CALENDARS. Now with every month. Ask for February, it is shorter.',
+  },
+  {
     version: '0.11.0', lead: 'City installs red lights, admits it was sloppy', pic: 'eye',
     body: 'This one is about **the little things**. The news glows, buildings get built, scenes melt into each other, and Marge has found a film projector. She will not say where.',
     fresh: [
