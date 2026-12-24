@@ -1,0 +1,32 @@
+/* The newspaper. The top third is last month and today's front page, and the rest is what you can do about it. */
+.object.news:not(.extra) .sheet { gap: var(--s4); padding-top: var(--s3); } .news:not(.extra) .mast h2 { font-size: 23px; white-space: nowrap; } .news:not(.extra) .mast p { padding-block: 4px; } .news.costa .mast { background: #14639c; } .news.costa :is(.tolds, .inside) h4 { background: #14639c; }
+.mug { display: block; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: #ffd21f; box-shadow: 0 0 0 2px #14110f; } .mug img { width: 100%; height: 100%; } .news.costa .mug { background: #8fd8ff; }
+
+/* The front page has four layouts, so no two months in a row look alike */
+.cover { display: grid; gap: var(--s1) var(--s3); align-items: center; padding-bottom: var(--s3); border-bottom: 5px double #14110f; } .news .cover .lead { grid-area: lead; font-size: 18px; line-height: 1.05; align-self: end; } .cover > p { grid-area: body; align-self: start; font: 700 var(--t1)/1.35 var(--say); } .cover .photo { grid-area: photo; width: 100%; aspect-ratio: 1; }
+.cover.f0 { grid-template: 'photo lead' auto 'photo body' 1fr / 84px 1fr; } .cover.f1 { grid-template: 'lead photo' auto 'body photo' 1fr / 1fr 84px; }
+.cover.f2 { grid-template: 'lead lead' auto 'photo body' auto / 104px 1fr; } .cover.f2 .lead { text-align: center; } .cover.f2 .photo { aspect-ratio: 1.7; } .cover.f2 > p { align-self: center; }
+.cover.f3 { grid-template: 'lead photo' auto 'body photo' 1fr / 1fr 84px; margin: calc(var(--s3) * -1) calc(var(--m) * -1) 0; padding: var(--s3) var(--m); border: 0; background: #14110f; color: #f7f2e6; } .cover.f3 .photo, .cover.f3 .photo::after { border-radius: 50%; } .cover.f3 .photo { border-color: #f7f2e6; } .cover.f3 .lead { color: #ffd21f; }
+
+/* What came of last month: three faces, three stamps */
+.tolds { display: grid; gap: var(--s2); } .tolds .row { display: grid; grid-template-columns: 60px; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .tolds h4 { align-self: center; text-align: center; transform: rotate(-3deg); font: 400 var(--t1)/1.1 var(--slab); text-transform: uppercase; color: #fff; background: #e0210f; padding: 7px 0; }
+.told { position: relative; display: grid; justify-items: center; align-content: start; padding-bottom: 2px; } .told small { margin-top: 13px; font-size: var(--t1); line-height: 1.2; color: #5b534a; text-align: center; white-space: nowrap; } .told small b { font-weight: 850; }
+.verdict { position: absolute; top: 28px; padding: 3px 4px 4px; font: 400 var(--t1)/1 var(--slab); text-transform: uppercase; white-space: nowrap; border: 3px solid; border-radius: 5px; background: #f7f2e6; transform: rotate(-7deg); animation: inked .26s cubic-bezier(.3, 0, .6, 1) backwards; } .told:nth-child(2) .verdict { transform: rotate(4deg); } .verdict.true { color: #0a7a54; } .verdict.false { color: #c81e0c; }
+.told:nth-child(1) .verdict { animation-delay: .62s; } .told:nth-child(2) .verdict { animation-delay: .8s; } .told:nth-child(n + 3) .verdict { animation-delay: .98s; } @keyframes inked { from { opacity: 0; transform: rotate(-24deg) scale(3.2); } 70% { opacity: 1; transform: rotate(-4deg) scale(.88); } }
+.said { font-size: var(--t1); line-height: 1.3; text-align: center; font-weight: 700; } .yours::before { content: ''; position: absolute; inset: -5px 0 -3px; border-radius: 10px; background: #ffd21f66; } .yours > .mug, .yours > small { position: relative; }
+
+/* Three stories. The name and the record come first, because that is what decides it. */
+.news:not(.extra) .inside .rule { font-size: var(--t2); line-height: 1.35; padding: 6px 0; } .rule b { white-space: normal; }
+.item { display: grid; grid-template: 'face by by' auto 'face text text' auto 'then then bet' auto / 44px 1fr 104px; gap: 1px var(--s3); align-items: center; padding: 7px 0; border-top: 2px solid #14110f; transition: background .2s, box-shadow .2s; }
+.item > .mug { grid-area: face; align-self: start; } .item > strong { grid-area: text; font-size: var(--t2); line-height: 1.25; font-weight: 900; } .by { grid-area: by; display: flex; justify-content: space-between; align-items: center; gap: var(--s2); font-size: var(--t1); line-height: 1.2; color: #5b534a; font-weight: 700; }
+.record { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; flex: none; font-size: var(--t1); line-height: 1.1; color: #14110f; } .record b { white-space: nowrap; } .record > i { display: block; height: 7px; border-radius: 4px; overflow: hidden; background: #d9402c; transition: width .4s var(--ease); } .record > i > i { display: block; height: 100%; background: #0f8a5f; box-shadow: 2px 0 0 #f7f2e6; }
+.then { grid-area: then; margin-top: 3px; font-size: var(--t1); line-height: 1.35; font-weight: 700; } .then.good > span > b { color: #0a7a54; } .then.poor > span > b { color: #c81e0c; }
+.bet { grid-area: bet; margin-top: 3px; min-height: 44px; padding: 3px 6px 6px; border-radius: 8px; display: grid; place-content: center; text-align: center; font: 400 var(--t2)/1.1 var(--show); color: #fff; background: #14110f; box-shadow: inset 0 -4px 0 #000, inset 0 2px 0 #ffffff30; transition: transform .4s var(--bounce); } .bet:active { transform: scale(.93); transition-duration: .05s; } .bet small { font: 700 var(--t1)/1.1 var(--say); }
+.item.on { background: #ffd21f; box-shadow: 0 0 0 100vmax #ffd21f; clip-path: inset(0 -100vmax); } .item.on .bet { color: #0a7a54; background: #fff; box-shadow: inset 0 0 0 3px #0a7a54; animation: ready .3s backwards; } @keyframes ready { from { transform: scale(1.7) rotate(-8deg); opacity: 0; } 70% { transform: scale(.93); opacity: 1; } }
+.item:has(+ .item.on), .item.on { border-color: #14110f; }
+
+/* The six people behind it */
+.desks h4 { margin-bottom: var(--s2); } .writer { display: grid; grid-template-columns: 44px 1fr auto; gap: 2px var(--s3); align-items: center; padding: var(--s2) 0; border-top: 2px dotted #14110f55; } .writer p { display: grid; } .writer strong { font-size: var(--t2); line-height: 1.2; } .writer small { font-size: var(--t1); color: #5b534a; } .writer q { grid-column: 2 / -1; font-size: var(--t1); line-height: 1.35; quotes: '"' '"'; color: #5b534a; }
+
+/* On a short screen, what you can act on comes before what you can only read */
+@media (max-height: 740px) { .news:not(.extra) .sheet > * { order: 3; } .news:not(.extra) :is(.help, .tolds) { order: 1; } .news:not(.extra) .bets { order: 2; } .cover.f3 { margin-top: 0; } }

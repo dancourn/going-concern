@@ -75,8 +75,9 @@ export const CLIPS: Record<Unlock, Clip> = {
     p('bank', 58, ...still(16, 72)), p('hotdog', 54, ...still(80, 76)), p('cash', 40, [0, 24, 60, 0.4, 0], [0.06, 24, 60, 1], [0.24, 66, 40], [0.3, 78, 70, 0.4, 0], [1, 78, 70, 0.4, 0]), ...[0.36, 0.44, 0.52, 0.6].map((t) => earns('+$', t, 82, 62)),
     ...[0.68, 0.75, 0.82].map((t) => p('coins', 30, [0, 72, 70, 0.4, 0], [t, 72, 70, 0.4, 0], [t + 0.02, 70, 60, 1, 1], [t + 0.1, 30, 48], [t + 0.13, 18, 70, 0.4, 0])), tag('+9%', 'bad', ...pops(0.84, 18, 24)),
   ] },
-  paper: { secs: 6.5, says: [[0, 'Five stories'], [0.3, 'Spend a move to check one'], [0.62, 'If it is true, get ready']], cast: [
-    p('paper', 84, [0, 50, -50, 0.4, 1, 260], [0.12, 30, 66, 1.1], [0.16, 30, 66], [1, 30, 66]), block('glass', 40, [0, 90, 20, 1, 0], [0.3, 90, 20, 1, 0], [0.4, 28, 60, 1, 1], [0.48, 36, 74, 1, 1], [0.54, 90, 20, 1, 0]), tag('Solid', 'stampy', ...pops(0.56, 32, 64)), ...['kiki', 'dale', 'toni'].map((id, i) => p(id, 40, ...walks(0.62 + i * 0.05, 0.96, 112, 66 + i * 11, 88))),
+  paper: { secs: 7.5, says: [[0, 'She says it will be busy'], [0.24, 'She is usually right'], [0.44, 'So you get ready'], [0.7, 'It comes true, and it pays']], cast: [
+    p('paper', 74, [0, 50, -50, 0.4, 1, 260], [0.08, 26, 70, 1.1], [0.11, 26, 70], [1, 26, 70]), p('press-dot', 50, ...pops(0.13, 26, 52, 0.66)), tag('Right 9 of 10', 'plus', ...pops(0.25, 30, 16, 0.66)), p('hotdog', 50, ...still(76, 84)),
+    ...[0, 1, 2].map((i): Actor => p('dogs', 32, ...pops(0.45 + i * 0.05, 62 + i * 14, 46))), ...['kiki', 'dale', 'toni', 'gus'].map((id, i) => p(id, 38, ...walks(0.68 + i * 0.03, 0.9 + i * 0.02, 112, 58 + i * 11, 98))), tag('Came true', 'stampy', ...pops(0.72, 26, 66)), earns('+$$', 0.78, 66, 52), earns('+$$', 0.86, 82, 52),
   ] },
   tax: { secs: 7, says: [[0, 'Your profit, over a year'], [0.34, 'What you spent on the shop comes off'], [0.68, 'Walter takes a fifth of the rest']], cast: [
     ...[0, 1, 2, 3, 4].map((i): Actor => p('coins', 40, [0, 16 + i * 13, -30, 1, 0], [0.04 + i * 0.05, 16 + i * 13, -30, 1, 1], [0.1 + i * 0.05, 16 + i * 13, 86, 1, 1], [0.13 + i * 0.05, 16 + i * 13, 78], [0.16 + i * 0.05, 16 + i * 13, 86], ...(i === 4 ? [[0.7, 68, 86], [0.8, 88, 70, 0.8, 1], [0.84, 88, 70, 0.2, 0], [1, 88, 70, 0.2, 0]] as Key[] : [[1, 16 + i * 13, 86]] as Key[]))),

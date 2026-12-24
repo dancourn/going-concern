@@ -12,6 +12,7 @@ import './ui/works.css';
 import './ui/glow.css';
 import './ui/shop.css';
 import './ui/clips.css';
+import './ui/paper.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
 import { VOICES } from './audio/voices';
@@ -62,6 +63,8 @@ import { Guide } from './ui/guide';
 import { Bursts, type Pop } from './ui/burst';
 import { unpackPeople } from './render/figures';
 import type { Menu } from './content/guide';
+import { paperSheet } from './ui/paper';
+import { bet, isBet } from './sim/press';
 import { buzz, saveSettings, settings } from './settings';
 import { store } from './store';
 import { brief, signed } from './ui/format';
@@ -345,7 +348,7 @@ class Game {
       case 'borrow': this.did('coin', () => act.takeLoan(s, this.draft.borrow)); return this.seal('Approved');
       case 'repay': return this.did('stamp', () => act.repay(s, arg, Number(args[1])));
       case 'buyback': return this.did('stamp', () => act.buyBack(s, arg as CharacterId), 'sparks', 'confetti');
-      case 'investigate': return this.did('stamp', () => act.investigate(s, Number(arg)));
+      case 'bet': return this.did(isBet(s.paper, s.paper.headlines[Number(arg)]!) ? 'paper' : 'stamp', () => bet(s, Number(arg)), undefined, 'dust');
       default: throw new Error(`Unknown command "${verb}"`);
     }
   }
@@ -749,7 +752,7 @@ class Game {
     switch (this.sheet?.kind) {
       case undefined: return '';
       case 'site': return siteSheet(s, this.sheet.site, this.draft);
-      case 'paper': return view.paperSheet(s, this.draft);
+      case 'paper': return paperSheet(s, this.draft);
       case 'money': return view.moneySheet(s, this.draft);
       case 'office': return view.officeSheet(s, this.draft, this.guide.notebook);
       case 'rival': return view.rivalSheet(s, this.draft);

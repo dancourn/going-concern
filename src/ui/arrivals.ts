@@ -36,6 +36,7 @@ const KNOCK: Record<CharacterId, Beat[]> = {
 /** What you hear and feel when a part of the screen arrives. The first that fits is the one. */
 const ARRIVALS: [selector: string, beats: Beat[]][] = [
   ['.extra', [{ at: 0, cue: 'whoosh' }, { at: 410, cue: 'slap', shake: true, pop: 'dust' }, { at: 520, cue: 'paper' }]],
+  ['.news:has(.verdict)', [{ at: 0, cue: 'whoosh' }, { at: 310, cue: 'slap', shake: true, pop: 'dust' }, { at: 790, cue: 'stamp' }, { at: 970, cue: 'stamp' }, { at: 1150, cue: 'stamp' }]],
   ['.news', [{ at: 0, cue: 'whoosh' }, { at: 310, cue: 'slap', shake: true, pop: 'dust' }]],
   ['.safe', [{ at: 0, cue: 'whoosh' }, { at: 210, cue: 'slam', shake: true, pop: 'dust' }, { at: 260, cue: 'ratchet' }, { at: 640, cue: 'creak' }]],
   ['.desk', [{ at: 60, cue: 'step' }, { at: 130, cue: 'step' }, { at: 200, cue: 'slap' }]],

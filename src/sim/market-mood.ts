@@ -6,8 +6,8 @@ import { remember } from './wire';
 
 /** What a boom or a crash does to a month of trading. The street shows it before you set your prices. */
 export const MOODS: Record<Exclude<Mood, 'calm'>, Shock & { worth: number; rate: number }> = {
-  boom: { id: 'boom', clues: [], result: 'The market boomed, and everyone felt rich.', traffic: 1.28, wages: 1.05, worth: 1.35, rate: -0.01 },
-  crash: { id: 'crash', clues: [], result: 'The market crashed, and people packed their own lunch.', traffic: 0.74, ingredients: 0.92, worth: 0.65, rate: 0.03 },
+  boom: { id: 'boom', result: 'The market boomed, and everyone felt rich.', traffic: 1.28, wages: 1.05, worth: 1.35, rate: -0.01 },
+  crash: { id: 'crash', result: 'The market crashed, and people packed their own lunch.', traffic: 0.74, ingredients: 0.92, worth: 0.65, rate: 0.03 },
 };
 const SOMETHING_HAPPENS = 0.14;
 

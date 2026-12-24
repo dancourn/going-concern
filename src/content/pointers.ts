@@ -17,7 +17,7 @@ export const POINTERS: Record<Unlock, { at: string; say: string } | null> = {
   vision: { at: '.eye', say: 'That is all of it. Tap any **picture** on the map to see who gets the money, and why.' },
   crown: { at: '.eye', say: 'There. That line is **the company**, paying you.' },
   bank: { at: '.safe .sheet', say: 'What you own, what you owe, and what they would **lend** you.' },
-  paper: { at: '.news .inside', say: 'Two of these at most are **true**. Checking one takes a move.' },
+  paper: { at: '.news .inside', say: 'Look at **how often each reporter was right**. Then pick one story, or none.' },
   rival: { at: '.rival .sheet', say: 'That is him, and that is you. Beat him on **price or quality**, and he copies you.' },
   ideas: null, visitors: null, tax: null, pitch: null, poker: null,
   land: { at: '[data-part=build]', say: 'Six plots, and each one costs more than the last. Pick what you **need most**.' }, bigger: { at: '.land .sheet', say: 'Tap something you built, and make it **bigger**.' }, estates: { at: '.land .sheet', say: 'Everything here can grow **one more time**.' },
