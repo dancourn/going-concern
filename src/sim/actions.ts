@@ -222,13 +222,3 @@ export function repay(s: State, loanId: string, amount: number): void {
   post(s, { label: `Extra payment: ${loan.label}`, cash: -amount, group: 'finance', why: `Paying down debt is a guaranteed ${(loan.rate * 100).toFixed(1)}% return: that's the interest you'll never pay.` });
   s.loans = s.loans.filter((l) => l.balance > 0);
 }
-
-export function investigate(s: State, index: number): void {
-  requireOpen(s, 'paper');
-  const headline = s.paper.headlines[index];
-  if (!headline) throw new Error(`No headline ${index}`);
-  if (headline.checked) throw new Error('Already checked');
-  useMove(s);
-  headline.checked = true;
-  if (headline.shock) remember(s, 'good-tip');
-}

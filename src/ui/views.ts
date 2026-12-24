@@ -8,7 +8,6 @@ import { say } from '../content/said';
 import { settings } from '../settings';
 import { BRIEF, HELP, type Menu, type Tip } from '../content/guide';
 import { EDITIONS, type Edition } from '../content/editions';
-import { PICTURED } from '../content/news';
 import { MANAGERS, SITES } from '../content/sites';
 import type { Entry, FlowId, SiteId, State, Trait } from '../sim/types';
 import { bankOffer, canShut, reopens, shopAt } from '../sim/actions';
@@ -139,14 +138,6 @@ export function rivalSheet(s: State, d: Draft): string {
   const r = s.rival, c = shopAt(s, 'corner'), learned = r.lessons.at(-1);
   return object('shop rival', awning('FRÄNK', 'frank'), `${help('rival', d)}${quote('chip', r.grudge >= 2 ? '"I think about you constantly. As a business."' : r.grudge === 1 ? '"I\'ve made a list. You\'re on it."' : '"Oh, the cart. How sweet."', learned ? `He last copied your ${learned === 'price' ? 'low prices' : learned === 'quality' ? 'quality' : 'marketing'}. It cost him something elsewhere.` : 'He watches what you do best, then copies it.')}
 ${part('Him', `<div class="stats">${stat('Price', `$${r.price.toFixed(2)}`)}${stat('Quality', String(Math.round(r.quality)))}${stat('Took from you', (c.last?.rivalTook ?? 0).toLocaleString())}</div>`)}${part('You', `<div class="stats">${stat('Price', `$${c.price.toFixed(2)}`)}${stat('Reputation', String(Math.round(c.reputation)))}${stat('Times you won', String(r.defeats))}</div>`)}`, '', 'cut');
-}
-
-export function paperSheet(s: State, d: Draft): string {
-  const p = s.paper, picture = PICTURED.find(([match]) => match.test(p.lead) || match.test(p.leadBody));
-  if (!picture) throw new Error(`No picture for "${p.lead}"`);
-  return object(`news v${s.month % 2}`, `<div class="mast"><div class="lid"><h2>${CITIES[s.city].paper}</h2>${tools()}</div><p><span>${fullMonth(s.month)}, year ${yearOf(s.month)}</span><span>Some of it is true</span></p></div>`, `${help('paper', d)}<h3 class="lead">${p.lead}</h3><div class="front"><div class="photo">${pic(picture[1])}</div><p><span>${rich(p.leadBody)}</span></p></div>
-<div class="inside"><h4>Also today</h4>${p.headlines.map((h, i) => `<div class="item"><p><strong>${h.text}</strong><small>By ${h.byline}</small></p>${h.checked ? `<b class="verdict ${h.shock !== null}">${h.shock ? 'Solid' : 'Hogwash'}</b>` : `<button class="check" data-do="investigate:${i}" ${s.moves < 1 ? 'disabled' : ''}>Check it<small>1 move</small></button>`}</div>`).join('')}</div>
-<p class="ad">${p.ad}</p>`, '', 'toss');
 }
 
 /** The door turns its wheel, swings open, and shows roughly how much is really in there. */

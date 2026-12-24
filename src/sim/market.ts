@@ -4,7 +4,7 @@ import { DISHES, climateIn } from '../content/dishes';
 import { modsOf } from './mods';
 import { pull } from './menu';
 import { TOLL, bound } from './lease';
-import { SHOCKS, type Shock } from '../content/news';
+import { STORIES, type Shock } from '../content/news';
 import { moodShock } from './market-mood';
 import { hasPartner } from './partners';
 import type { ManagerId, Rival, Shop, ShopMonth, SiteId, State } from './types';
@@ -21,12 +21,7 @@ const appeal = (worth: number, price: number): number => Math.exp((worth - price
 
 export const activeShocks = (s: State): Shock[] => [
   ...moodShock(s),
-  ...s.paper.headlines.flatMap((h) => {
-    if (h.shock === null) return [];
-    const shock = SHOCKS.find((x) => x.id === h.shock);
-    if (!shock) throw new Error(`Unknown shock ${h.shock}`);
-    return [shock];
-  }),
+  ...s.paper.headlines.filter((h) => h.holds).map((h) => STORIES.find((x) => x.id === h.shock)!),
 ];
 
 export function unitCost(s: State, shop: Shop): number {

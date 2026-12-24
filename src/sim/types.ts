@@ -1,4 +1,5 @@
 import type { CharacterId } from '../content/cast';
+import type { ReporterId } from '../content/reporters';
 
 export type CityId = 'lowside' | 'costa';
 export type Trait = 'shark' | 'builder' | 'gambler' | 'champion';
@@ -105,13 +106,24 @@ export interface Rival {
   defeats: number;
 }
 
-export interface Headline {
-  text: string;
-  byline: string;
-  shock: string | null;
-  checked: boolean;
+/** A story, who wrote it, what it says will happen, and whether it does. Nobody knows that last part until the month is over. */
+export interface Headline { text: string; by: ReporterId; shock: string; holds: boolean }
+/** What came of a story, and what it made or cost you if you had got ready for it. */
+export interface Outcome extends Headline { made: number }
+export interface Paper {
+  lead: string; leadBody: string;
+  /** Who or what is in the photo. */
+  pic: string;
+  headlines: Headline[]; ad: string;
+  /** What it costs you if you get ready for something that never happens. */
+  stake: number;
+  /** The one story you are getting ready for. */
+  bet: Headline | null;
+  /** Last month's stories, now that everybody knows. */
+  last: Outcome[];
+  /** The month everything was last printed, so you don't read it twice in a year. */
+  printed: Record<string, number>;
 }
-export interface Paper { lead: string; leadBody: string; headlines: Headline[]; ad: string }
 
 export interface Report {
   month: number;
@@ -245,7 +257,7 @@ export interface State {
   /** The daily chest: when you last opened it, in real time, and how many days in a row. */
   chest: { opened: number; streak: number };
   /** Every reporter's track record, as far as you have seen it. */
-  desk: Record<string, { right: number; wrong: number }>;
+  desk: Partial<Record<ReporterId, { right: number; wrong: number }>>;
   firsts: Record<string, number>;
   newFirsts: string[];
   lastSeen: number;

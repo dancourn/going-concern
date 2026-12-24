@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CityId, State } from '../src/sim/types';
 import { choose, collectFirsts, endMonth, newGame, nextMonth } from '../src/sim/game';
 import { CALLS, EVENTS, isCall } from '../src/content/visitors';
-import { COSTA_ADS, COSTA_DECOYS, COSTA_LEADS, COSTA_PICTURED, COSTA_SHOCKS } from '../src/content/costa/news';
-import { LEADS, PICTURED } from '../src/content/news';
+import { COSTA_ADS, COSTA_LEADS, COSTA_STORIES } from '../src/content/costa/news';
 import { version } from '../package.json';
 import { EDITIONS } from '../src/content/editions';
 import { canSay, costOf } from '../src/content/events';
@@ -59,11 +58,6 @@ describe('the special edition', () => {
 });
 
 describe('the news from the coast', () => {
-  it('has something to say all year', () => {
-    expect(COSTA_SHOCKS.length).toBeGreaterThanOrEqual(10); expect(COSTA_DECOYS.length).toBeGreaterThanOrEqual(20); expect(COSTA_LEADS.length).toBeGreaterThanOrEqual(10); expect(COSTA_ADS.length).toBeGreaterThanOrEqual(8);
-    for (const [lead, body] of Object.values(LEADS).flat()) expect(PICTURED.some(([match]) => match.test(lead) || match.test(body)), lead).toBe(true);
-    for (const x of COSTA_SHOCKS) expect(x.clues.length, x.id).toBeGreaterThan(1); for (const [, who] of COSTA_PICTURED) expect(CAST[who as keyof typeof CAST]).toBeDefined();
-  });
   it('has a ticker line for everything you do there', () => { const s = settled('costa', 1, 5, 1000); for (const key of ['sailed', 'shut-for-winter', 'read-it-all', 'like-morty', 'sterling-left', 'pier-fund']) for (const line of WIRE[key]!) expect(line(key === 'sailed' ? 'COSTA PLENTY' : 'sands', s)).toMatch(/^[^a-z]+$/); });
   it('says something sensible in every version of the story', () => {
     for (const city of ['lowside', 'costa'] as const) for (const month of [3, 40, 90]) for (const trait of TRAIT_IDS) for (const key of [undefined, ...Object.keys(BONDS)]) {
@@ -73,7 +67,7 @@ describe('the news from the coast', () => {
     }
   });
   it('never shouts in the wrong language', () => {
-    const text = JSON.stringify([every.map((e) => [e.title, e.text, e.choices.map((c) => [c.label, c.hint, c.run.toString()])]), COSTA_SHOCKS, COSTA_DECOYS, COSTA_LEADS, COSTA_ADS, FIRSTS.map((f) => [f.title, f.story, f.lesson])]);
+    const text = JSON.stringify([every.map((e) => [e.title, e.text, e.choices.map((c) => [c.label, c.hint, c.run.toString()])]), COSTA_STORIES, COSTA_LEADS, COSTA_ADS, FIRSTS.map((f) => [f.title, f.story, f.lesson])]);
     expect(text).not.toMatch(/\u2014/); expect(text).not.toMatch(/\b(colour|neighbour|harbour|favourite|realise|grey hair)\b/);
   });
 });

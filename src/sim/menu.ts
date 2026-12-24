@@ -6,7 +6,7 @@ import { post } from './books';
 import { chance, pick, random, sample } from './rng';
 import { remember } from './wire';
 
-const hash = (text: string): number => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ (h >>> 15)) >>> 0; };
+export const hash = (text: string): number => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ (h >>> 15)) >>> 0; };
 /** What this neighborhood thinks of a dish. It is dealt out once per game, so advice from a friend is worth nothing. In every group of dishes there is one they love. */
 export function tasteOf(s: State, site: SiteId, dish: DishId): Taste {
   if (dish === 'dogs') return 'like';

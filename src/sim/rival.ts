@@ -1,24 +1,24 @@
 import { remember } from './wire';
+import type { Lead } from '../content/news';
 import type { RivalLesson, SiteId, State } from './types';
 import { clamp, fairPrice } from './market';
 import { isOpen } from '../content/levels';
 import { pick } from './rng';
 
-export type RivalNews = [string, string] | null;
 const MIN_PRICE = 3.75;
 /** Every strength costs him another: cheap means worse, better means dearer, loud isn't free. */
-const LESSONS: Record<RivalLesson, { apply: (s: State) => void; news: [string, string] }> = {
+const LESSONS: Record<RivalLesson, { apply: (s: State) => void; news: Lead }> = {
   price: {
     apply: (s) => { s.rival.price = Math.max(MIN_PRICE, s.rival.price - 0.6); s.rival.quality = Math.max(35, s.rival.quality - 10); },
-    news: ['FRÄNK finds cheaper sausage, slashes prices', 'Chip Worthington, undercut by a cart, "will not be undercut by a cart".'],
+    news: ['FRÄNK finds cheaper sausage, slashes prices', 'Chip Worthington, undercut by a cart, "will not be undercut by a cart".', 'chip'],
   },
   quality: {
     apply: (s) => { s.rival.quality = Math.min(92, s.rival.quality + 7); s.rival.price += 0.8; },
-    news: ['FRÄNK poaches chef from restaurant with tablecloths', 'Worthington has been "tasting the competition". He finished it.'],
+    news: ['FRÄNK poaches chef from restaurant with tablecloths', 'Worthington has been "tasting the competition". He finished it.', 'chip'],
   },
   buzz: {
     apply: (s) => { for (const site of openSites(s)) s.rival.reach[site] = clamp(s.rival.reach[site] + 0.2, 0, 1); s.rival.price += 0.3; },
-    news: ['FRÄNK hires marching band, indefinitely', 'Worthington credits "a certain cart" for teaching him the value of noise.'],
+    news: ['FRÄNK hires marching band, indefinitely', 'Worthington credits "a certain cart" for teaching him the value of noise.', 'chip'],
   },
 };
 
@@ -35,13 +35,13 @@ function biggestThreat(s: State): RivalLesson {
 }
 
 /** Runs once at the start of each month. Returns front-page news when he does something. */
-export function rivalMove(s: State): RivalNews {
+export function rivalMove(s: State): Lead | null {
   const r = s.rival;
   if (!isOpen(s, 'rival') || s.city !== 'lowside') return null; // he has never left town
   if (s.memories['chip-arrived'] === undefined) {
     remember(s, 'chip-arrived');
     r.reach.corner = 0.55;
-    return ['FRÄNK opens "elevated tube experience" on the Corner', 'Heir Chip Worthington: "Hot dogs deserve better than carts." He then got into a car he called "the car".'];
+    return ['FRÄNK opens "elevated tube experience" on the Corner', 'Heir Chip Worthington: "Hot dogs deserve better than carts." He then got into a car he called "the car".', 'chip'];
   }
   if (r.returnsOn !== null) {
     if (s.month < r.returnsOn) return null;
@@ -49,7 +49,7 @@ export function rivalMove(s: State): RivalNews {
     r.reach.corner = Math.min(1, 0.6 + r.defeats * 0.15);
     r.price = 5.2;
     r.quality = Math.min(76, r.quality + 5);
-    return ['HE\'S BACK: FRÄNK reopens on the Corner', `Worthington kept a list of everything the cart did right. He has laminated it.`];
+    return ['HE\'S BACK: FRÄNK reopens on the Corner', `Worthington kept a list of everything the cart did right. He has laminated it.`, 'chip'];
   }
   if (openSites(s).length === 0) return null;
   if (r.losingStreak >= 5) {
@@ -58,14 +58,14 @@ export function rivalMove(s: State): RivalNews {
     r.losingStreak = 0;
     r.returnsOn = s.month + 4 + 2 * r.defeats;
     for (const site of openSites(s)) r.reach[site] = 0;
-    return ['FRÄNK shutters stands after five bad months', 'Worthington seen carrying his own sign to a car. "This isn\'t over," he told the sign.'];
+    return ['FRÄNK shutters stands after five bad months', 'Worthington seen carrying his own sign to a car. "This isn\'t over," he told the sign.', 'chip'];
   }
   if (s.month % 9 === 0) {
     const targets = s.shops.map((x) => x.site).filter((x) => r.reach[x] === 0);
     if (targets.length > 0) {
       const site = pick(s, targets);
       r.reach[site] = Math.min(1, 0.45 + r.grudge * 0.1);
-      return ['FRÄNK follows cart across town', 'Worthington denies "copying", asks reporter where the cart is going next.'];
+      return ['FRÄNK follows cart across town', 'Worthington denies "copying", asks reporter where the cart is going next.', 'chip'];
     }
   }
   if (s.month % 4 === 0) {

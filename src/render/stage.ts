@@ -9,7 +9,7 @@ import { SITES } from '../content/sites';
 import { isOpen, siteOpen, unlocks, type Unlock } from '../content/levels';
 import { settings } from '../settings';
 import { framed, glass } from '../ui/phone';
-import { SHOCKS } from '../content/news';
+import { STORIES } from '../content/news';
 import type { CityId, FlowId, Outfit, Shop, SiteId, State } from '../sim/types';
 import { lastFlows } from '../sim/books';
 import { FLOWS } from '../content/flows';
@@ -285,7 +285,7 @@ export class Stage {
     this.city.leaves.color.setHex(this.place.leaves[season]); this.city.fields.lawn.color.setHex(this.place.lawn[season]); this.snowing = this.place.snow && season === 'winter' ? 1 : 0;
     this.fill(SITES[sitesIn(s.city)[0]!].season[month]! / BUSIEST);
     const pier = s.city === 'costa' && s.shops.some((x) => x.site === 'pier'); if (pier && !this.lit) this.city.wake(!celebrate); this.lit = pier;
-    const wetClue = s.phase === 'report' && s.report!.shocks.includes(SHOCKS.find((x) => x.id === 'rain')!.result);
+    const wetClue = s.phase === 'report' && s.report!.shocks.includes(STORIES.find((x) => x.id === 'rain')!.result);
     this.gloomGoal = wetClue ? 1 : s.market.mood === 'crash' ? CRASH_GLOOM : season === 'winter' ? 0.38 : 0; this.market.set(s.market.mood);
     const paint = s.memories['rebranded'] !== undefined;
     for (const site of sitesIn(s.city)) {

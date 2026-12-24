@@ -7,7 +7,7 @@ import { welcome } from './standing';
 import { CAST } from '../content/cast';
 import { FIRSTS } from '../content/firsts';
 import { LEVELS, goalMet, isOpen } from '../content/levels';
-import type { FlowId, Report, Scene, SiteId, State } from './types';
+import type { FlowId, Paper, Report, Scene, SiteId, State } from './types';
 import { allShops, debt, netWorth, paymentFor, post } from './books';
 import { WEAR, runBranch } from './cities';
 import { OUTFITS } from '../content/outfits';
@@ -31,7 +31,7 @@ import { startRush } from './scenes/rush';
 import { DISHES } from '../content/dishes';
 import { STOCKS, STOCK_IDS } from '../content/stocks';
 import { activeShocks, calendarMonth, clamp, driftReputation, managerPlan, trade } from './market';
-import { printPaper } from './press';
+import { outcomes, printPaper, settle } from './press';
 import { rivalMove, scoreRival } from './rival';
 import { chance, pick } from './rng';
 import { margeSays } from './marge';
@@ -48,6 +48,9 @@ export const freshStart = (seed: number): Pick<State, 'tastes' | 'known' | 'craz
 /** What a game starts with since you can lose it. */
 export const clean = (): Pick<State, 'woes' | 'towed' | 'over' | 'chest' | 'desk'> => ({ woes: {}, towed: null, over: null, chest: { opened: 0, streak: 0 }, desk: {} });
 
+/** Before anything was ever printed. */
+export const BLANK: Paper = { lead: '', leadBody: '', pic: 'paper', headlines: [], ad: '', stake: 0, bet: null, last: [], printed: {} };
+
 export function newGame(seed: number, now: number): State {
   const s: State = {
     version: 7, ...freshStart(seed), ...clean(), level: 1, leveled: 1, waits: false, rng: seed, month: 1, phase: 'plan', moves: 3, cash: 1800, openingCash: 1800,
@@ -59,10 +62,10 @@ export function newGame(seed: number, now: number): State {
     traits: { shark: 0, builder: 0, gambler: 0, champion: 0 },
     memories: {}, eventsSeen: {}, event: null, scene: null, wire: [], market: { mood: 'calm', left: 0 }, outfit: 'you-wrinkled',
     rival: { price: 5.5, quality: 62, reach: { corner: 0, station: 0, plaza: 0, stadium: 0, diner: 0, boardwalk: 0, sands: 0, port: 0, hotel: 0, pier: 0 }, grudge: 0, lessons: [], losingStreak: 0, returnsOn: null, defeats: 0 },
-    paper: { lead: '', leadBody: '', headlines: [], ad: '' },
+    paper: BLANK,
     ledger: [], flows: null, report: null, history: [], firsts: {}, newFirsts: [], lastSeen: now,
   };
-  s.paper = printPaper(s, ["Local hot dog legend Morty dies owing everyone", 'Cart, debts and one "lucky" spatula pass to a relative nobody had heard of.']);
+  s.paper = printPaper(s, ['Local hot dog legend Morty dies owing everyone', 'Cart, debts and one "lucky" spatula pass to a relative nobody had heard of.', 'hotdog']);
   return s;
 }
 
@@ -126,6 +129,8 @@ export function endMonth(s: State): Report {
   collectLand(s);
   payDividends(s);
   if (s.insured) post(s, { label: 'Insurance', cash: -premium(s), profit: -premium(s), group: 'costs', flow: 'living', why: 'A small certain loss, so you never have a huge surprise one.' });
+
+  settle(s);
 
   for (const loan of s.loans) {
     const interest = Math.round((loan.balance * loan.rate) / 12);
@@ -217,7 +222,7 @@ export function nextMonth(s: State): Blow | null {
   turnStocks(s);
   dressUp(s);
   const wrong = countWoes(s), blow = broke ? null : strike(s, wrong);
-  s.paper = printPaper(s, rivalMove(s));
+  s.paper = { ...printPaper(s, rivalMove(s)), last: outcomes(s.paper) };
   s.phase = 'plan';
   if (promoted) return blow; // one new thing at a time
   if (broke) startScene(s, 'repo');

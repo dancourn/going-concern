@@ -38,10 +38,10 @@ export function sail(s: State, to: CityId, deputy: ManagerId): void {
   else found(s, CITIES[to].first);
   s.ownerAt = CITIES[to].first;
   remember(s, 'sailed', CITIES[to].name.toUpperCase());
-  s.paper = printPaper(s, null);
+  s.paper = { ...printPaper(s, null), bet: s.paper.bet, last: s.paper.last }; // whatever you got ready for still counts
 }
 
-const troubleShock = (b: Branch): Shock[] => (b.trouble ? [{ id: 'trouble', clues: [], result: b.trouble.what, traffic: 1 - b.trouble.cut }] : []);
+const troubleShock = (b: Branch): Shock[] => (b.trouble ? [{ id: 'trouble', result: b.trouble.what, traffic: 1 - b.trouble.cut }] : []);
 /** What a month brings in a city you aren't in, with this deputy in charge. Changes nothing. */
 function month(s: State, b: Branch): { shop: Shop; plan: { price: number; staff: number }; result: ReturnType<typeof trade> }[] {
   const away: State = { ...s, city: b.city, shops: b.shops }, shocks = [...moodShock(s), ...troubleShock(b)];

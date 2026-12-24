@@ -1,9 +1,17 @@
 import { LAST_LEVEL, goalMet, levelAfter, type Unlock } from '../content/levels';
-import { LIVING, clean, freshStart } from './game';
+import { BLANK, LIVING, clean, freshStart } from './game';
+import { printPaper } from './press';
 import type { FlowId, History, Shop, ShopMonth, State } from './types';
 
 /** Saves from before you could lose. */
-type State6 = Omit<State, 'version' | keyof ReturnType<typeof clean>> & { version: 6 };
+type State6 = Omit<State, 'version' | 'paper' | keyof ReturnType<typeof clean>> & { version: 6 };
+
+/** The paper used to be printed very differently, so today's comes fresh off the press. If the month is already over, its stories no longer matter. */
+function reprint(s: State): State {
+  const paper = printPaper(s, null);
+  s.paper = s.phase === 'report' ? { ...paper, headlines: [] } : paper;
+  return s;
+}
 
 /** Saves from before there were photographs between the goals. */
 type State5 = Omit<State6, 'version' | 'leveled'> & { version: 5 };
@@ -12,9 +20,9 @@ const OPENED_5: Unlock[] = ['crew', 'upgrades', 'visitors', 'menu', 'suppliers',
 /** Everything that was open stays open. */
 function addPhotographs(old: State5): State {
   const past = old.level - OPENED_5.length - 2;
-  const s: State = { ...old, ...clean(), version: 7, leveled: old.month, level: past >= 0 ? LAST_LEVEL + past : levelAfter(OPENED_5.slice(0, old.level - 1)) };
+  const s: State = { ...old, ...clean(), version: 7, paper: BLANK, leveled: old.month, level: past >= 0 ? LAST_LEVEL + past : levelAfter(OPENED_5.slice(0, old.level - 1)) };
   s.waits = goalMet(s);
-  return s;
+  return reprint(s);
 }
 
 /** Saves from before there was a menu, land or an exchange. */
@@ -25,10 +33,10 @@ const OPENED_4: Unlock[] = ['crew', 'upgrades', 'visitors', 'suppliers', 'vision
 /** Everything that was open stays open, and what has been built since arrives along with it. Every stand goes on selling hot dogs. */
 function addMenu(old: State4): State {
   const cook = (x: Shop4): Shop => ({ ...x, dish: 'dogs' });
-  const s: State = { ...old, ...clean(), version: 7, leveled: old.month, ...freshStart(old.rng), shops: old.shops.map(cook), branches: old.branches.map((b) => ({ ...b, shops: b.shops.map(cook) })), level: levelAfter(OPENED_4.slice(0, old.level - 1)) };
+  const s: State = { ...old, ...clean(), version: 7, paper: BLANK, leveled: old.month, ...freshStart(old.rng), shops: old.shops.map(cook), branches: old.branches.map((b) => ({ ...b, shops: b.shops.map(cook) })), level: levelAfter(OPENED_4.slice(0, old.level - 1)) };
   if (s.flows) s.flows = { ...s.flows, land: 0 };
   s.waits = goalMet(s);
-  return s;
+  return reprint(s);
 }
 
 /** The last goal that saves from before the second city still share with this version. */
@@ -60,7 +68,7 @@ function fromOneCity(old: OldState): State4 {
 export function openSave(raw: string): State {
   const save = JSON.parse(raw) as State | State6 | State5 | State4 | OldState;
   if (save.version === 7) return save;
-  if (save.version === 6) return { ...save, ...clean(), version: 7, scene: save.scene?.kind === 'repo' ? { ...save.scene, by: null } : save.scene };
+  if (save.version === 6) return reprint({ ...save, ...clean(), version: 7, scene: save.scene?.kind === 'repo' ? { ...save.scene, by: null } : save.scene, paper: BLANK });
   if (save.version === 5) return addPhotographs(save);
   if (save.version === 4) return addMenu(save);
   if (save.version === 3) return addMenu(fromOneCity(save));

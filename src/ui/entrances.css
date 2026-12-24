@@ -54,11 +54,11 @@
 @keyframes hardcut { from { opacity: 0; transform: translate(26%, -10%) rotate(-13deg) scale(1.3); animation-timing-function: step-end; } 18% { opacity: 1; transform: translate(26%, -10%) rotate(-13deg) scale(1.3); animation-timing-function: cubic-bezier(.7, 0, 1, .8); } 52% { transform: rotate(2.4deg); } 74% { transform: rotate(-1deg); } }
 .rival .sheet > section { animation: himleft .2s cubic-bezier(.1, .9, .3, 1) .16s backwards; } .rival .sheet > section ~ section { animation-name: youright; } @keyframes himleft { from { transform: translateX(-104%) skewX(-14deg); } } @keyframes youright { from { transform: translateX(104%) skewX(-14deg); } }
 
-/* The newspaper: spins in from far away like an old film, and slaps down. Every other month the paperboy throws it instead. */
-.object.news { transform-origin: 50% 40%; animation: headline .46s backwards; } .object.news.v1 { animation-name: thrown; }
+/* The newspaper: spins in from far away like an old film, and slaps down. The next month the paperboy throws it, and the one after that it unfolds. */
+.object.news { transform-origin: 50% 40%; animation: headline .46s backwards; } .object.news.v1 { animation-name: thrown; } .object.news.v2 { transform-origin: 50% 0; animation: unrolled .5s backwards; }
 @keyframes headline { from { opacity: 0; transform: scale(.03) rotate(-640deg); animation-timing-function: cubic-bezier(.4, .3, .8, .8); } 7% { opacity: 1; } 60% { transform: scale(1.12) rotate(-3deg); animation-timing-function: ease-in; } 72% { transform: scale(.985); } 84% { transform: scale(1.012) rotate(.5deg); } }
+@keyframes unrolled { from { transform: perspective(900px) translateY(60%) rotateX(-88deg) scale(.7); animation-timing-function: cubic-bezier(.2, .6, .4, 1); } 62% { transform: perspective(900px) rotateX(16deg); animation-timing-function: ease-in; } 78% { transform: perspective(900px) rotateX(-4deg); } }
 @keyframes thrown { from { transform: translate(120%, 56%) rotate(210deg) scale(.4); animation-timing-function: cubic-bezier(.2, .5, .6, 1); } 42% { transform: translate(24%, -26%) rotate(38deg) scale(.8); animation-timing-function: cubic-bezier(.6, 0, 1, .8); } 72% { transform: rotate(-1.4deg); } 86% { transform: translateY(-6px) rotate(.7deg); } }
-.verdict { animation: stamp .3s backwards; }
 
 /* The safe: dropped from a great height. The wheel spins, the door swings, and it's all in there. */
 .object.safe { animation: safefall .38s backwards; }
