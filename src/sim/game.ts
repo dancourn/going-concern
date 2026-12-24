@@ -275,8 +275,8 @@ function pickEvent(s: State): string | null {
   const call = pickCall(s);
   if (call) return call;
   const ready = EVENTS[s.city].filter((e) => (e.needs === undefined || isOpen(s, e.needs)) && (s.eventsSeen[e.id] === undefined || (e.again !== undefined && s.month - s.eventsSeen[e.id]! >= e.again)) && (!e.door || welcome(s, ...e.door)) && (e.followUp || !gone(s, e)) && e.when(s));
-  const big = (e: GameEvent): boolean => STORY.includes(e), told = s.memories['story-told'];
-  const urgent = ready.filter((e) => e.followUp && (!big(e) || told === undefined || s.month - told >= 3)); // the big moments need room around them
+  const big = (e: GameEvent): boolean => STORY.includes(e), told = s.memories['story-told'], room = isOpen(s, 'costa') ? 2 : 3;
+  const urgent = ready.filter((e) => e.followUp && (!big(e) || told === undefined || s.month - told >= room)); // the big moments need room around them, and life gets fuller
   if (urgent.length > 0) { if (big(urgent[0]!)) s.memories['story-told'] = s.month; return urgent[0]!.id; }
   const settled = Object.keys(s.eventsSeen).length > 2; // the first two visitors come straight away
   const others = ready.filter((e) => !big(e));

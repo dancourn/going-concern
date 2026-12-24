@@ -1,39 +1,57 @@
-/** `opening` is where you are now, and `aim` is what you are trying to do until the next one. */
-export interface Chapter { from: number; title: string; opening: string; letter: string; aim: string }
+import type { State, Trait } from '../sim/types';
+import type { CharacterId } from './cast';
+import type { Said } from './said';
 
-/** The story. Morty owned five shops and lost four of them. He left Marge his letters, and she hands one over at the start of each chapter. Each chapter also changes the music. */
+/** `opening` is where you are now, `by` is who wrote to you about it, and `aim` is what you are trying to do until the next one. */
+export interface Chapter { from: number; title: string; opening: string; by: CharacterId; letter: Said; aim: string }
+
+/** What the city would say about you first. */
+export const loudest = (s: State): Trait => (Object.keys(s.traits) as Trait[]).reduce((a, b) => (s.traits[b] > s.traits[a] ? b : a));
+const did = (s: State, key: string): boolean => s.memories[key] !== undefined;
+
+/** Kiki asked the city about you. This is what they said. */
+const QUOTED: Record<Trait, string> = {
+  champion: 'They told me you know their names, and what they always order.',
+  shark: 'They told me you\'re tough. One man asked me not to print his name.',
+  builder: 'They told me you never stop building things.',
+  gambler: 'They told me you take crazy risks, and somehow it keeps working.',
+};
+
+/** The story. The first five chapters win back what your uncle lost. Then the page turns, and it is about you. Somebody writes to you at the start of each. Each chapter also changes the music. */
 export const CHAPTERS: Chapter[] = [
-  { from: 1, title: 'The Cart', opening: 'Your uncle Morty had five hot dog shops. The Worthingtons took four. He left you the cart, and the $12,000 he still owed on it.',
+  { from: 1, title: 'The Cart', opening: 'Your uncle Morty had five hot dog shops. The Worthingtons took four. He left you the cart, and the $12,000 he still owed on it.', by: 'morty',
     letter: 'Kid, I once owned *five* shops in this city. The Worthingtons have four of them. I\'d like you to win them back, and not the way I lost them. Marge has my letters. She\'ll hand you the next one when you\'re ready for it. Start with the cart.',
     aim: 'Make the cart pay its own way.' },
-  { from: 7, title: 'The Hustle', opening: 'You own more than you owe now. Marge opens her drawer and takes out the second letter.',
-    letter: 'It took me two years to get where you are. Don\'t tell anyone. My second shop was the *Station Kiosk*. I opened it too early, on borrowed money, and got lucky. Luck is a terrible teacher. When you go after it, keep enough back for a bad month.',
-    aim: 'Win back the first shop: the Station Kiosk.' },
-  { from: 11, title: 'Open for Business', opening: 'Two of the five are yours. Marge says he would have cried, and blamed the onions.',
+  { from: 7, title: 'The Hustle', opening: 'You own more than you owe now. Marge has written you a letter of her own.', by: 'marge',
+    letter: 'I did your uncle\'s books for thirty-one years, so I know a good start when I see one. You raised your price and people still came. You pay the bank on time. *That\'s you, dear, not Morty.* Next we want the Station Kiosk. Keep some money back when you open it. The first month is always slow.',
+    aim: 'Open a second shop: the Station Kiosk.' },
+  { from: 11, title: 'Open for Business', opening: 'You have two shops. Marge says you\'re ready for another letter from your uncle.', by: 'morty',
     letter: 'Now the part I\'m not proud of. I had a partner. Best smile in the city. He ran the money, I ran the grill, and I never once checked the numbers. His name was *Worthington*. So hire good people, kid. And then check.',
-    aim: 'Pay off Morty\'s debt, and grow into more than a cart.' },
-  { from: 23, title: 'Big Money', opening: 'Morty\'s debt is gone. The bank has started calling you by your first name. It used to use your account number.',
-    letter: 'Here\'s how I lost them. Worthington said grow faster, so I borrowed the money for a sixth shop, and promised them my other five if I couldn\'t pay. Then came one bad winter, and I couldn\'t pay. I had never read *what I signed*. His son runs things now, I hear. *Chip*. Nice teeth. He\'s going to notice you.',
-    aim: 'Win back the Truck and the Stadium, and get past Chip Worthington.' },
-  { from: 33, title: 'The Good Life', opening: 'The Diner is up for rent. It\'s the last of the five, and Marge has one letter left.',
-    letter: 'If Marge gave you this, you\'re about to finish what I started. So here\'s the truth. I was offered a shop again, twice. I kept the cart, because by then I knew every name in the line. That\'s my story done, kid. *Yours is bigger.*',
-    aim: 'Win back the Diner. That makes five.' },
-  { from: 36, title: 'The Sixth Shop', opening: 'The last key on Morty\'s ring has a paper tag. "Six", it says, and under that, in smaller letters, "Costa Plenty".',
-    letter: 'Marge says I told you there was one letter left. I lied. This is the shop I risked the other five for. It\'s by the *sea*, kid. I stood on that pier in July and thought every month would be July. Go in summer if you like. *Plan for January.*',
-    aim: 'Get a foothold in Costa Plenty, the town that ruined Morty.' },
-  { from: 39, title: 'The Long Winter', opening: 'The envelope says "Open this when you think it\'s going well."',
-    letter: 'Then you haven\'t met the winter here. The sand goes gray, the hotel turns off its sign, and the rent comes in like it\'s August. I had borrowed for the summer and had nothing for the cold. *Save in the good months for the bad ones.* I never did.',
-    aim: 'Survive the winter that Morty didn\'t.' },
-  { from: 43, title: 'Shop Six', opening: 'There\'s a light on at the end of the pier. Sterling Worthington is waiting, with a contract and a very nice pen.',
-    letter: 'I signed Sterling\'s paper without reading it, because he smiled and I was in a hurry. Everything that went wrong was *in there*, in small letters. So sit down. Order something. Make him wait. Read *every line*, kid. Then open the shop I never did.',
-    aim: 'Open the shop Morty lost everything for.' },
-  { from: 44, title: 'The Long Table', opening: 'All six are yours, and the Worthingtons still own the walls. Marge puts a newspaper on your desk. She has drawn a circle around one very small number.',
-    letter: 'For years I thought the Worthingtons were a kind of weather. They\'re not, kid. They\'re a *company*. You can look up the price in the paper, next to the crossword. I looked every single day, and I never once had the money. *Buy when everybody is frightened.* That\'s all I ever learned from him.',
-    aim: 'Buy Worthington Holdings, one piece at a time, until it\'s yours.' },
-  { from: 49, title: 'Going Concern', opening: 'The Worthington sign came down on a Tuesday. It took four people and a very long ladder. Then the new one went up.',
-    letter: 'If you\'re reading this, Marge owes me five dollars. *She* said you\'d sell up and move somewhere warm. There\'s one photograph left, and she won\'t hand it over until she thinks you\'re done. You won\'t be. That\'s how I know you\'re one of us. *Keep the lights on, kid.*',
+    aim: 'Pay off the debt, and grow into more than a cart.' },
+  { from: 23, title: 'Big Money', opening: 'The debt is gone, and you own land. Edna, your oldest regular, left a letter on the counter.', by: 'edna',
+    letter: 'I\'ve eaten here since 1974, dear, so I can say this. You\'re not the new one anymore. Your crew looks up to you. And there\'s a young man across the street counting your customers. That\'s *Chip Worthington*. His father owns half the city, so he never had to try. *You did.* That\'s why you\'ll beat him. P.S. Go easy on the mustard.',
+    aim: 'Open the Truck and the Stadium, and beat Chip Worthington.' },
+  { from: 33, title: 'The Last of the Five', opening: 'The Diner is up for rent. It\'s the last of the five shops, and Marge has one letter left from your uncle.', by: 'morty',
+    letter: 'Here\'s how I lost them. I borrowed the money for one more shop, and promised them my other five if I couldn\'t pay. Then came one bad winter, and I couldn\'t pay. I had never read *what I signed*. You\'ve done better than I did, kid. Get the Diner, and then stop doing this for me. *Do something of your own.* It will be bigger than mine.',
+    aim: 'Open the Diner. That makes five.' },
+  { from: 34, title: 'Your Own Name', opening: 'Your uncle\'s story is finished. This one is yours. "What\'s the company called?" asked the sign painter. "It\'s mine," you said. So he painted *Yours*, and you kept it.', by: 'kiki',
+    letter: (s) => `I write for a magazine now, and you're on the *cover*! I asked forty people about you. ${QUOTED[loudest(s)]} One last question. Your uncle had all of these shops first. *What will you make that's all your own?* Tell me when you know. I'll bring the camera.`,
+    aim: 'Earn some money of your own, then sail to a town where nobody knows you.' },
+  { from: 39, title: 'The Long Winter', opening: 'You have two shops by the sea, and summer is over. The beach is empty already.', by: 'bea',
+    letter: 'You\'re still here! Most new people leave in October. I run the ice cream parlors in this town, so I know our winters. Nobody comes, and the rent is the same as in August. *Save in the good months for the bad ones.* It\'s the only trick there is. My grandmother taught me, and now I\'ve told you, so please don\'t beat me with it.',
+    aim: 'Make money in Costa Plenty in the winter.' },
+  { from: 43, title: 'The Empty Pier', opening: 'There\'s an empty shop at the end of the pier. Sterling Worthington owns it, and he\'s waiting there with a contract.', by: 'marge',
+    letter: 'I found drawings on the back of eleven of my invoices. It\'s a little shop at the end of a pier, and it\'s *good*. Nobody asked you to draw it. That\'s how I know it\'s yours. Now, be careful with Sterling. He hides bad deals in the small print, and he\'ll try to rush you. Order lunch, so he has to wait. *Read every line* before you sign.',
+    aim: 'Open Shop Six, the first shop that was your own idea.' },
+  { from: 44, title: 'The Long Table', opening: 'Shop Six is open, and people love it. But you still pay the Worthingtons rent for almost everything. Marge has found out that anybody can buy shares in their company.', by: 'sterling',
+    letter: (s) => `Congratulations on your little shop. ${did(s, 'read-it-all') ? 'You\'re the first person who ever read my whole contract. I did not enjoy it.' : 'Thank you for signing so quickly.'} My board asked who you are. "Just somebody who rents from us," I said. Now I hear you want to buy *shares* in my company. Please don't. If you owned more than half of it, you would be in charge of me. *We would both hate that.*`,
+    aim: 'Buy Worthington Holdings one piece at a time. More than half makes it yours.' },
+  { from: 49, title: 'Going Concern', opening: 'You own the Worthingtons\' company now. Their sign came down on a Tuesday, and yours went up on the same wall.', by: 'marge',
+    letter: (s) => `${did(s, 'marge-partner') ? 'Well, partner, we did it.' : did(s, 'marge-porch') ? 'I\'m retired, so I\'m only writing to say well done.' : 'I checked the numbers twice, because I didn\'t believe them.'} Four hundred shops pay their rent to *you* now. Some of them are just one person with one cart, trying to make it to the end of the month. You remember what that was like. ${did(s, 'kept-leases') ? 'You kept their rents high, and I don\'t like it. I\'m staying, so I can keep telling you.' : 'So be a better landlord than he was.'} *And keep the lights on, dear.*`,
     aim: 'It\'s all yours. See how far it goes.' },
 ];
+/** From here on the story is about your own name. */
+export const OWN_NAME = 5;
 
 /** Which chapter a level belongs to, counting from 0. */
 export const chapterAt = (level: number): number => CHAPTERS.findLastIndex((c) => level >= c.from);

@@ -1,9 +1,10 @@
-import { CAST, type CharacterId } from '../content/cast';
+import { CAST, type CharacterId, roleOf } from '../content/cast';
 import { eventBy } from '../content/visitors';
 import { CITIES } from '../content/cities';
 import { FIRSTS } from '../content/firsts';
 import { LAST_LEVEL, LEVELS, album, goalOf, isOpen, isPhoto, metAt, levelAfter, nextPrize, prizeAt, type Photo } from '../content/levels';
-import { isBack, known, lostShop } from '../content/quest';
+import { FIVE, OWN, boardOf, isBack, lostShop, type Board } from '../content/quest';
+import { say } from '../content/said';
 import { settings } from '../settings';
 import { BRIEF, HELP, type Menu, type Tip } from '../content/guide';
 import { EDITIONS, type Edition } from '../content/editions';
@@ -18,7 +19,7 @@ import { canPlayPoker } from '../sim/scenes/poker';
 import { TAX_RATE } from '../sim/scenes/tax';
 import { FLOWS } from '../content/flows';
 import { OUTFITS } from '../content/outfits';
-import { CHAPTERS, chapterAt } from '../content/chapters';
+import { CHAPTERS, OWN_NAME, chapterAt } from '../content/chapters';
 import { SHUT_RENT, managerPlan, rentOf, trade } from '../sim/market';
 import { brief, explain, fullMonth, money, monthName, rich, signed, tone, yearOf } from './format';
 import { ICON, glyph } from './icons';
@@ -76,8 +77,14 @@ ${bank ? `<div class="worth" data-key="worth"><span><small>Net worth</small><spa
 }
 
 const amount = (n: number, how: 'money' | 'count'): string => (how === 'money' ? money(n) : n.toLocaleString('en-US'));
-/** Morty's shops: the ones that are back, lit up, and the ones the Worthingtons still have. */
-export const board = (s: State, fresh: SiteId | null = null): string => `<span class="quest" role="img" aria-label="Morty's shops: ${known(s).map((x) => `${x.short}, ${isBack(s, x.site) ? 'yours' : 'not yet'}`).join('. ')}">${known(s).map((x) => `<span class="${isBack(s, x.site) ? 'lit' : ''} ${x.site === fresh ? 'fresh' : ''}"><i></i><small>${x.short}</small></span>`).join('')}</span>`;
+/** The board in the office: the five shops your uncle lost, lit up one by one, or your own list, in chalk. */
+export const board = (s: State, fresh = '', b: Board = boardOf(s)): string => `<span class="quest ${b === OWN ? 'own' : ''}" role="img" aria-label="${b.name}: ${b.marks.map((x) => `${x.short}, ${x.done(s) ? 'done' : 'not yet'}`).join('. ')}">${b.marks.map((x) => `<span class="${x.done(s) ? 'lit' : ''} ${x.id === fresh ? 'fresh' : ''}"><i>${CHALK[x.id] ?? ''}</i><small>${x.short}</small></span>`).join('')}</span>`;
+const chalk = (d: string): string => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}"/><path class="tick" pathLength="1" d="M23 31l4 5 10-13"/></svg>`;
+const CHALK: Record<string, string> = {
+  cover: chalk('M9 5h22v29H9zM13 10h14M20 15a4 4 0 1 0 .1 0M13 29q1-6 7-6t7 6'), costa: chalk('M4 26q4-4 8 0t8 0 8 0 8 0M4 33q4-4 8 0t8 0 8 0 8 0M20 21V9M20 9q-7-5-10 1M20 9q7-5 10 1M20 9q-4 3-4 8M20 9q4 3 4 8'),
+  winter: chalk('M20 5v30M7 12l26 16M33 12L7 28M16 8l4 4 4-4M16 32l4-4 4 4'), pier: chalk('M25 7Q11 11 11 24a9 9 0 1 0 18 0q0-8-9-8-6 0-8 5'),
+  chair: chalk('M12 5v30M12 22h16v13M12 7h3q2 7 0 13M28 22q0-3-3-3H15'), door: chalk('M10 35V6h20v29M5 35h30M25 21a1 1 0 1 0 .1 0M14 11h12v5H14z'),
+};
 
 /** The one thing to aim for, what it's for, and what it opens. */
 export function goal(s: State, hint: boolean, fresh: boolean): string {
@@ -197,13 +204,13 @@ export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
   const have = FIRSTS.filter((f) => s.firsts[f.id] !== undefined);
   const wear = OUTFITS.findIndex((o) => o.id === s.outfit), better = OUTFITS[wear + 1];
   return object('desk', `<div class="wallpaper lid">${pic(s.outfit)}<h2>The office</h2>${tools()}</div>`, `${help('office', d)}
-${part('The story so far', `${board(s)}<p class="note">${CHAPTERS[chapterAt(s.level)]!.opening} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p>${films(s)}`, `Chapter ${chapterAt(s.level) + 1}`)}
+${part('The story so far', `${chapterAt(s.level) >= OWN_NAME ? `<p class="before">Your uncle\'s five shops: all yours</p>` : ''}${board(s)}<p class="note">${rich(CHAPTERS[chapterAt(s.level)]!.opening)} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p>${films(s)}`, `Chapter ${chapterAt(s.level) + 1}`)}
 ${s.level > 1 ? part('Today', `<div class="opts">${row({ act: 'chest', pic: pic('gold'), title: 'The daily chest', note: 'One a day, and a little more for every day in a row.' })}</div>`) : ''}
 ${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.city !== 'lowside' ? 'The table is in Lowside. The cards don\'t travel well.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
 ${ideasPart(s)}${s.spells.length ? part('Going on right now', spellStrip(s, null)) : ''}${part('Wall of Firsts', `<div class="shelf">${FIRSTS.map((f) => (s.firsts[f.id] !== undefined ? `<button class="medal" data-do="first:${f.id}" aria-label="${f.title}">${glyph(f.glyph)}</button>` : '<div class="medal none">?</div>')).join('')}</div>`, `${have.length} of ${FIRSTS.length}`)}
-${album(s).length ? part("Morty's shoebox", `<div class="snaps">${album(s).map((n) => { const x = prizeAt(n) as Photo; return `<button class="snap" data-do="photo:${n}" aria-label="${x.name}">${pic(x.photo)}</button>`; }).join('')}</div>`, `${album(s).length} of ${LEVELS.filter((l) => isPhoto(l.opens)).length}`) : ''}
-${part("Morty's letters", `<div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(c.letter)}</p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} so far`)}
+${album(s).length ? part('The shoebox', `<div class="snaps">${album(s).map((n) => { const x = prizeAt(n) as Photo; return `<button class="snap" data-do="photo:${n}" aria-label="${x.name}">${pic(x.photo)}</button>`; }).join('')}</div>`, `${album(s).length} of ${LEVELS.filter((l) => isPhoto(l.opens)).length}`) : ''}
+${part('Letters', `<div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(say(c.letter, s))}</p><p><b>${CAST[c.by].name}</b></p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} so far`)}
 ${part('What the city says you are', `<div><p class="title-is">${title}</p><p class="note">${s.traits[one] === 0 ? 'Give it time. Every answer you give and every deal you make counts.' : TRAITS[one].note}</p></div>${standing(s)}`)}
 ${decided(s)}
 ${part("Marge's notebook", notebook.length ? `<div class="notes">${notebook.map((t) => `<details><summary>${t.title}</summary><p>${rich(t.text)}</p></details>`).join('')}</div>` : '<p class="note">Empty for now. Every tip I give you ends up here.</p>')}${s.level >= LAST_LEVEL ? part('Under construction', `<div class="opts">${row({ act: 'soon', pic: pic('sign'), title: 'The edge of the city', note: "See what's being built next" })}</div>`) : ''}`);
@@ -219,14 +226,14 @@ export function eventCard(s: State, d: Draft): string {
   const e = eventBy(s.event);
   if (!e) throw new Error(`No event "${s.event}"`);
   if (isFork(e)) return forkCard(s, e, d.side);
-  return bubble(`${plate(CAST[e.who].name, CAST[e.who].role)}<h2>${e.title}</h2><p class="speech">${rich(e.text)}</p><div class="opts">${e.choices.map((c, i) => { const cost = costOf(s, c), off = cost > 0 && s.cash < cost; if (!canSay(s, c)) return `<div class="never">${pic('lock')}<p>${c.label}<small>Only for ${KNOWN[c.only![0]]}</small></p></div>`; const answer = row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off, ...(c.price ? { price: money(cost) } : {}) }); return c.only ? `<div class="only" style="--who:${TRAITS[c.only[0]].color}"><small>${TRAITS[c.only[0]].name}</small>${answer}</div>` : answer; }).join('')}</div>`, `visitor who-${e.who} on-${e.look ?? 'person'}`, 'flick');
+  return bubble(`${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2><p class="speech">${rich(say(e.text, s))}</p><div class="opts">${e.choices.map((c, i) => { const cost = costOf(s, c), off = cost > 0 && s.cash < cost; if (!canSay(s, c)) return `<div class="never">${pic('lock')}<p>${c.label}<small>Only for ${KNOWN[c.only![0]]}</small></p></div>`; const answer = row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off, ...(c.price ? { price: money(cost) } : {}) }); return c.only ? `<div class="only" style="--who:${TRAITS[c.only[0]].color}"><small>${TRAITS[c.only[0]].name}</small>${answer}</div>` : answer; }).join('')}</div>`, `visitor who-${e.who} on-${e.look ?? 'person'}`, 'flick');
 }
 
 /** Two roads. Touch one to look down it, then hold the button until you mean it. */
 function forkCard(s: State, e: GameEvent, side: number | null): string {
   const list = (xs: string[], good: boolean): string => `<ul class="${good ? 'good' : 'bad'}">${xs.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
   const road = (c: Answer, i: number): string => { const off = s.cash < costOf(s, c); return `<button class="road r${i}" data-do="road:${i}" ${off ? 'disabled' : ''}><span class="face">${pic(c.side!.pic)}</span><strong>${c.label}</strong><small>You get</small>${list(c.side!.gains, true)}<small>You give up</small>${list(c.side!.loses, false)}${off ? `<small>You have ${money(s.cash)}</small>` : ''}</button>`; };
-  return `<div class="fork col who-${e.who}" data-key="fork" data-leave="fade" ${side === null ? '' : `data-side="${side}"`}><header>${plate(CAST[e.who].name, CAST[e.who].role)}<h2>${e.title}</h2><p>${rich(e.text)}</p></header><div class="roads">${e.choices.map(road).join('')}<b class="or">or</b></div><footer><p class="rest">You only decide this once.</p>${e.choices.map((c, i) => `<button class="go swear s${i}" data-swear="${i}"><i></i><span>Hold to decide<small>${c.label}</small></span></button>`).join('')}</footer></div>`;
+  return `<div class="fork col who-${e.who}" data-key="fork" data-leave="fade" ${side === null ? '' : `data-side="${side}"`}><header>${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2><p>${rich(say(e.text, s))}</p></header><div class="roads">${e.choices.map(road).join('')}<b class="or">or</b></div><footer><p class="rest">You only decide this once.</p>${e.choices.map((c, i) => `<button class="go swear s${i}" data-swear="${i}"><i></i><span>Hold to decide<small>${c.label}</small></span></button>`).join('')}</footer></div>`;
 }
 /** What you decided, and what it does from now on. */
 export function verdictCard(side: number, text: string, label: string, gains: string[], loses: string[], chips: string[]): string {
@@ -272,10 +279,10 @@ ${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), prof
 }
 
 /** A whole screen for the moment something opens. */
-/** A letter from Morty, and the start of the next part of the story. */
-export function chapterCard(n: number): string {
+/** A letter, and the start of the next part of the story. */
+export function chapterCard(s: State, n: number): string {
   const c = CHAPTERS[n]!;
-  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from your uncle</small><p>${rich(c.letter)}</p><b>Morty</b></div><s></s></div><p class="task"><b>Now</b>${c.aim}</p><button class="go" data-do="continue">Fold it away</button></div></div>`;
+  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${rich(c.opening)}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from ${c.by === 'morty' ? 'your uncle' : CAST[c.by].name}</small><p>${rich(say(c.letter, s))}</p><b>${CAST[c.by].name.split(' ')[0]}</b></div><s></s></div><p class="task"><b>Now</b>${c.aim}</p><button class="go" data-do="continue">Fold it away</button></div></div>`;
 }
 export function outfitCard(s: State): string {
   const o = OUTFITS.find((x) => x.id === s.outfit)!;
@@ -290,28 +297,32 @@ const BOXES = [
 ];
 const because = (did: string): string => `<p class="did"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M6.5 12.5l4 4 7.5-8.5"/></svg>${did}</p>`;
 /** Everything Marge has shown you so far. The projector only has the films of the city you are in. */
-const films = (s: State): string => `<div class="films">${[['opening', '1974', 'How it began'], ...known(s).filter((x) => FILMED[x.site] && SITES[x.site].city === s.city && isBack(s, x.site)).map((x) => [x.site, FILMED[x.site]!, x.short])].map(([id, year, name]) => `<button data-do="film:${id}"><b>${year}</b><span>${name}</span></button>`).join('')}</div>`;
-const FILMED: Partial<Record<SiteId, string>> = { station: '1976', plaza: '1979', stadium: '1983', diner: '1987', pier: '1989' };
-export function levelCard(level: number): string {
+const films = (s: State): string => `<div class="films">${[['opening', '1974', 'How it began'], ...FILMED.filter(([site]) => SITES[site].city === s.city && isBack(s, site)), ...(chapterAt(s.level) >= OWN_NAME && s.city === 'lowside' ? [['name', 'Now', 'Your sign']] : [])].map(([id, year, name]) => `<button data-do="film:${id}"><b>${year}</b><span>${name}</span></button>`).join('')}</div>`;
+const FILMED: [site: SiteId, year: string, name: string][] = [['station', '1976', 'Kiosk'], ['plaza', '1979', 'Truck'], ['stadium', '1983', 'Stadium'], ['diner', '1987', 'Diner'], ['pier', 'Now', 'Shop Six']];
+export function levelCard(s: State, level: number): string {
   const x = prizeAt(level);
   if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span>${because(metAt(level))}<div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>Goal met</h2><p>There's always another one.</p><button class="go" data-do="continue">Keep going</button></div></div>`;
-  if (isPhoto(x)) return photoCard(x, `Level ${level}`, metAt(level));
+  if (isPhoto(x)) return photoCard(s, x, `Level ${level}`, metAt(level));
   return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span>${because(metAt(level))}<div class="gift" data-lands="460">${pic(x.pic)}<div class="box">${BOXES[level % BOXES.length]!}</div></div><h2>${x.name}</h2>${clip(x.id)}<div class="lesson"><p>${rich(x.what)}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
 }
-/** One of Morty's photographs, held up to the light. */
-export function photoCard(x: Photo, rank: string, did = ''): string {
-  return `<div class="first memory" data-key="memory" data-leave="fade"><div class="col"><span class="rank">${rank}</span>${did && because(did)}<div class="snap large" data-lands="420"><div class="view">${pic(x.photo)}</div></div><h2>${x.name}</h2><p>${rich(x.line)}</p><button class="go" data-do="continue">Put it in the shoebox</button></div></div>`;
+/** A photograph, held up to the light. */
+export function photoCard(s: State, x: Photo, rank: string, did = ''): string {
+  return `<div class="first memory" data-key="memory" data-leave="fade"><div class="col"><span class="rank">${rank}</span>${did && because(did)}<div class="snap large" data-lands="420"><div class="view">${pic(x.photo)}</div></div><h2>${x.name}</h2><p>${rich(say(x.line, s))}</p><button class="go" data-do="continue">Put it in the shoebox</button></div></div>`;
 }
-/** You won one of Morty's shops back. */
+/** One of the five is back. */
 export function wonCard(s: State, site: SiteId): string {
-  const x = lostShop(site), n = known(s).filter((k) => isBack(s, k.site)).length;
-  if (!x) throw new Error(`Morty never owned "${site}"`);
-  return `<div class="first regained" data-key="regained" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">${site === 'pier' ? 'Open at last' : 'Back in the family'}</span><h2>${x.short === 'Shop Six' ? x.short : `The ${x.short}`}</h2>${board(s, site)}<p>${rich(x.back)}</p><p class="count">${n === known(s).length ? `All ${n} of Morty's shops` : `${n} of ${known(s).length} shops`}</p><button class="go" data-do="continue">${n === known(s).length ? 'For Morty' : 'Next one'}</button></div></div>`;
+  if (site === 'pier') return sixCard(s);
+  const x = lostShop(site), n = FIVE.marks.filter((k) => k.done(s)).length, all = n === FIVE.marks.length;
+  if (!x) throw new Error(`Nobody ever lost "${site}"`);
+  return regained('Yours now', `The ${x.short}`, board(s, site, FIVE), x.back, all ? 'All five shops' : `${n} of ${FIVE.marks.length} shops`, all ? 'For Morty' : 'Next one');
 }
+const regained = (rank: string, title: string, row: string, text: string, count: string, go: string): string => `<div class="first regained" data-key="regained" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">${rank}</span><h2>${title}</h2>${row}<p>${rich(text)}</p><p class="count">${count}</p><button class="go" data-do="continue">${go}</button></div></div>`;
+/** The first shop that was never anybody else's. */
+const sixCard = (s: State): string => regained('Your own idea', 'Shop Six', board(s, 'pier', OWN), s.memories['six-table'] !== undefined ? 'The long table is full by nine. A judge is passing the mustard to a man in *swimming trunks*.' : s.memories['six-chairs'] !== undefined ? 'All twelve chairs are booked until *March*. One of them is Edna. She did not book.' : 'The first customer walks the whole pier to get here. She says it was *worth the walk*.', 'The first shop you invented yourself', 'Turn up the lights');
 export const medal = (id: string): string => { const f = FIRSTS.find((x) => x.id === id); if (!f) throw new Error(`No memento "${id}"`); return `<div class="toast won col" data-leave="up"><div class="medal">${glyph(f.glyph)}</div><p><b>${f.title}</b><small>New medal: ${f.concept.toLowerCase()}</small></p></div>`; };
 
 export function titleScreen(saved: State | null, before: string): string {
-  return `<div class="title col" data-leave="fade"><div class="logo"><h1><span>Going</span><span>Concern</span></h1><p class="sub">Your uncle lost four of his five hot dog shops. Win them back.</p></div><div class="acts">${saved ? `<button class="go" data-do="resume">Continue<small>Chapter ${chapterAt(saved.level) + 1}, ${CHAPTERS[chapterAt(saved.level)]!.title}. ${fullMonth(saved.month)}, year ${yearOf(saved.month)}.</small></button><button class="go alt" data-do="new">New game</button>` : `<button class="go" data-do="new">Play</button>${before ? `<p class="before">${before}</p>` : ''}`}<div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="settings">${ICON.gear}Settings</button></div></div></div>`;
+  return `<div class="title col" data-leave="fade"><div class="logo"><h1><span>Going</span><span>Concern</span></h1><p class="sub">Your uncle left you a hot dog cart. Make a name for yourself.</p></div><div class="acts">${saved ? `<button class="go" data-do="resume">Continue<small>Chapter ${chapterAt(saved.level) + 1}, ${CHAPTERS[chapterAt(saved.level)]!.title}. ${fullMonth(saved.month)}, year ${yearOf(saved.month)}.</small></button><button class="go alt" data-do="new">New game</button>` : `<button class="go" data-do="new">Play</button>${before ? `<p class="before">${before}</p>` : ''}`}<div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="settings">${ICON.gear}Settings</button></div></div></div>`;
 }
 
 const panel = (id: string, title: string, inner: string, leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="shut"></div><div class="object panel ${id} col" data-key="${id}" data-leave="${leave}"><div class="lid"><h2>${title}</h2><button class="round x" data-do="shut" aria-label="Close">${ICON.close}</button></div><div class="sheet">${inner}</div></div>`;

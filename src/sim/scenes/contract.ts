@@ -14,9 +14,9 @@ export const CLAUSES: Record<ClauseId, Words & { trap: boolean }> = {
   share: { trap: true, title: 'A token of partnership', small: `**${TOLL * 100}% of everything sold** at Shop Six is his, every month, good or bad. He calls that a token.`, struck: '"I thought we were friends." He says it to the shrimp.' },
   sausages: { trap: true, title: 'Quality assurance', small: 'All sausages come from an approved supplier. There is one. It is his cousin, and it is **Mystery Tubes**.', struck: '"My cousin will be crushed." A pause. "So will his sausages, eventually."' },
   always: { trap: true, title: 'Commitment to the community', small: 'Shop Six **may never close for the season**. In January the community is one man and a metal detector.', struck: '"The man with the metal detector will hear about this."' },
-  guarantee: { trap: true, title: 'Personal guarantee', small: 'If the company runs out of money, he comes to **you**. The tow truck starts two blocks closer.', struck: '"Your uncle signed that one without blinking." He is not smiling now.' },
+  guarantee: { trap: true, title: 'Personal guarantee', small: 'If the company runs out of money, he comes to **you**. The tow truck starts two blocks closer.', struck: '"Everybody signs that one." He is not smiling now.' },
   insured: { trap: false, title: 'The tenant shall be insured', small: 'You need insurance, $110 a month. The building is made of wood, and stands in the sea.', struck: '"You want *less* insurance. On a pier." He writes something down.' },
-  sign: { trap: false, title: 'Care of the old sign', small: 'You keep the old sign clean. It says **MORTY\'S**. You were going to do that anyway.', struck: '"It\'s your uncle\'s *name*." Even the waiter looks at you.' },
+  sign: { trap: false, title: 'Care of the sign', small: 'You keep the sign over the door clean. It has **your name** on it, so you were going to do that anyway.', struck: '"It\'s your *own sign*." Even the waiter looks at you.' },
   quiet: { trap: false, title: 'Peace and quiet', small: 'No music after ten in the evening. The seagulls have the same clause.', struck: '"You object to *sleep*?"' },
 };
 export const TRAPS = (Object.keys(CLAUSES) as ClauseId[]).filter((id): id is Trap => CLAUSES[id].trap);
@@ -39,7 +39,7 @@ export const canMeet = (s: State): boolean => s.city === 'costa' && isOpen(s, 'p
 
 export function startContract(s: State): ContractScene {
   if (!canMeet(s)) throw new Error('Sterling Worthington has nothing to talk about');
-  return { kind: 'contract', clauses: sample(s, Object.keys(CLAUSES) as ClauseId[], Object.keys(CLAUSES).length).map((id) => ({ id, read: false, struck: false })), open: null, minutes: MINUTES, orders: 0, goodwill: GOODWILL, said: '"The same lease your uncle had. I only changed the *name*." He has already uncapped the pen. "I have three minutes."', result: null };
+  return { kind: 'contract', clauses: sample(s, Object.keys(CLAUSES) as ClauseId[], Object.keys(CLAUSES).length).map((id) => ({ id, read: false, struck: false })), open: null, minutes: MINUTES, orders: 0, goodwill: GOODWILL, said: '"It\'s the same lease *everybody* signs." He has already uncapped the pen. "I have three minutes."', result: null };
 }
 const table = (s: State): ContractScene => { if (s.scene?.kind !== 'contract' || s.scene.result) throw new Error('No contract on the table'); return s.scene; };
 const line = (x: ContractScene, id: ClauseId) => x.clauses.find((c) => c.id === id)!;

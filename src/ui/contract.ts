@@ -27,7 +27,7 @@ export function contractView(s: State, x: ContractScene): string {
   }).join('');
   return bubble(`${who}<p class="speech">${rich(x.said)}</p>
 <div class="gauges"><div class="${late ? 'late' : ''}"><small>He'll wait</small><b>${x.minutes} min</b></div><div><small>His patience</small><span>${dots(x.goodwill, GOODWILL)}</span></div></div>
-<div class="lease-paper"><header><b>Worthington Holdings</b><p>Lease for Shop Six. Tenant: <s>Morty</s> <strong>You</strong></p></header><ol>${clauses}</ol></div>
+<div class="lease-paper"><header><b>Worthington Holdings</b><p>Lease for Shop Six. Tenant: <strong>You</strong></p></header><ol>${clauses}</ol></div>
 <div class="table"><button class="go alt" data-do="order" ${canOrder(s, x) ? '' : 'disabled'}>Order ${what}<small>${money(price)}. He has to wait 3 more minutes</small></button><div class="two"><button class="go alt" data-do="standup">Stand up<small>Try again next month</small></button><button class="go" data-do="sign">Sign it<small>${money(SITES.pier.openCost)}</small></button></div></div>`, 'contract-scene');
 }
 
@@ -36,5 +36,5 @@ function after(x: ContractScene, who: string): string {
   if (x.result === 'walked') return bubble(`${who}<h2>You stood up</h2><p class="speech">${rich('"Nobody stands up." He says it twice. The paper stays on the table, and so does the pier. It has waited this long.')}</p>${out('Walk out into the sun')}`, 'walked');
   if (x.result === 'refused') return bubble(`${who}<h2>He folded the paper</h2><p class="speech">${rich('"I\'m a *reasonable* man." You struck too many lines that were fair, and now he isn\'t. **Come back next month**, and keep your pen for the ones that cost you.')}</p>${out('Finish the shrimp')}`, 'walked');
   const left = trapsLeft(x), clean = left.length === 0;
-  return bubble(`${who}<div class="sealing"><b>6</b></div><h2>${clean ? 'You read every line' : 'Signed'}</h2><p class="speech">${rich(clean ? '"Your uncle never read it." "No," you say. "He *told* me to."' : left.length > 2 ? '"Wonderful." He smiles more than you would like. "Just like your uncle."' : '"A pleasure." He blows on the ink, and folds it before you can look again.')}</p>${clean ? '<p class="note">All five traps are out. Shop Six is yours, on fair terms, for as long as you want it.</p>' : `<ul class="bites">${left.map((id) => `<li>${LATER[id]}</li>`).join('')}</ul>`}${out('Turn on the lights')}`, clean ? 'signed clean' : 'signed');
+  return bubble(`${who}<div class="sealing"><b>6</b></div><h2>${clean ? 'You read every line' : 'Signed'}</h2><p class="speech">${rich(clean ? '"Nobody has ever read the whole thing before," says Sterling. "I know," you say. "That\'s why I did."' : left.length > 2 ? '"Wonderful." He smiles more than you would like. "Nobody ever reads it."' : '"A pleasure." He blows on the ink, and folds it before you can look again.')}</p>${clean ? '<p class="note">All five traps are out. Shop Six is yours, on fair terms, for as long as you want it.</p>' : `<ul class="bites">${left.map((id) => `<li>${LATER[id]}</li>`).join('')}</ul>`}${out('Turn on the lights')}`, clean ? 'signed clean' : 'signed');
 }

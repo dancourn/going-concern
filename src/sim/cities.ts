@@ -33,6 +33,7 @@ export function sail(s: State, to: CityId, deputy: ManagerId): void {
   s.branches = [...s.branches.filter((b) => b !== back), { city: s.city, shops: s.shops, deputy, sent: 0, months: 0, trouble: null }];
   s.city = to;
   s.shops = back?.shops ?? [];
+  if (back) s.memories['away'] = back.months; // the people there will have something to say about it
   if (back) post(s, { label: `Passage to ${CITIES[to].name}`, cash: -cost, profit: -cost, group: 'other', why: 'One ticket, one way. Your luggage travels on your lap.' });
   else found(s, CITIES[to].first);
   s.ownerAt = CITIES[to].first;

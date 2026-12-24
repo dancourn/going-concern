@@ -6,8 +6,8 @@ import type { SiteId, State } from '../sim/types';
 import type { Curtain, Look } from './curtain';
 
 export interface Studio { city: Stage; sound: Sound; curtain: Curtain }
-/** One shot: what Marge says over it, how long it lasts, how it begins, and what happens at which second. With a `year`, it looks as old as that. */
-export interface Shot { say: string; secs: number; year?: string; begin: () => void; cues?: [at: number, what: () => void][] }
+/** One shot: what Marge says over it, how long it lasts, how it begins, and what happens at which second. With a `year`, it looks as old as that. A `prop` is held up in front of the camera (props.ts). */
+export interface Shot { say: string; secs: number; year?: string; prop?: string; begin: () => void; cues?: [at: number, what: () => void][] }
 /** A film: what has to be ready before the first shot, the shots, and maybe a last one that waits for you. */
 export interface Reel { look: Look; ready: () => Promise<void>; shots: Shot[]; last?: Shot & { button: string; extra: string; kind: string } }
 
@@ -49,7 +49,7 @@ const letters = (text: string): number => text.replaceAll('*', '').length;
 export async function show({ city, sound, curtain }: Studio, reel: Reel, before: () => void, after: () => Promise<void>): Promise<void> {
   const layer = document.createElement('div');
   layer.className = 'film';
-  layer.innerHTML = `<i class="edge"><b class="year"></b></i><footer><p aria-live="polite"></p>${reel.last ? `<button class="go">${reel.last.button}</button>` : ''}</footer><button class="jump">Skip</button>`;
+  layer.innerHTML = `<i class="edge"><b class="year"></b></i><div class="prop"></div><footer><p aria-live="polite"></p>${reel.last ? `<button class="go">${reel.last.button}</button>` : ''}</footer><button class="jump">Skip</button>`;
   const part = <T extends HTMLElement>(what: string): T => layer.querySelector<T>(what)!, line = part('footer p');
   const frame = (): void => { city.rail = { left: 0, right: 0, top: 0, bottom: 0 }; city.roof = part('.edge').offsetHeight; city.floor = part('footer').offsetTop; };
 
@@ -60,6 +60,7 @@ export async function show({ city, sound, curtain }: Studio, reel: Reel, before:
     city.cut();
     city.age(shot.year !== undefined); layer.classList.toggle('old', shot.year !== undefined);
     if (shot.year && part('.year').textContent !== shot.year) { part('.year').textContent = shot.year; sound.play('ratchet'); }
+    part('.prop').innerHTML = shot.prop ?? ''; layer.classList.toggle('holding', shot.prop !== undefined);
     line.innerHTML = spoken(shot.say); shot.begin(); sound.talk(VOICES.marge, letters(shot.say), 0.25);
   };
   /** Lasts until the shot is over or somebody taps. The city keeps the time, so the film waits while nobody is looking. */

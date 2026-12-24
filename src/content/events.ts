@@ -1,6 +1,7 @@
 import type { Unlock } from './levels';
 import type { State, Trait } from '../sim/types';
 import type { CharacterId } from './cast';
+import type { Said } from './said';
 import { MOST_SOLD, endPartnership, hasPartner, sellShare, soldShare } from '../sim/partners';
 import { remember } from '../sim/wire';
 import { surpriseBill, addLoan, buyHolding, debt, earn, equity, paymentFor, post, spend } from '../sim/books';
@@ -26,7 +27,7 @@ export interface Choice {
 /** A reputation, and how much of it. */
 export type Door = [Trait, 1 | 2 | 3];
 export interface GameEvent {
-  id: string; who: CharacterId; title: string; text: string;
+  id: string; who: CharacterId; title: string; text: Said;
   when: (s: State) => boolean;
   /** Stays away until this part of the game is open. */
   needs?: Unlock;

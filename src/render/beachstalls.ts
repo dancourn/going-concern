@@ -97,7 +97,7 @@ export class BeachStall extends PlayerStall {
     for (const x of [-2.05, 2.05]) { this.add(rod(0.24, 0.44, 18, 0.32), white, x, 0.44, 1.35); for (const [dx, dy, dz] of [[0, 0.86, 0], [-0.17, 0.74, 0.1], [0.17, 0.74, 0.06], [0, 0.74, -0.16]] as const) this.add(ball(0.22, 12), this.tone(0x4f9a3f), x + dx, dy, 1.35 + dz); for (const [dx, dy] of [[-0.12, 0.98], [0.14, 0.92], [0.02, 0.8]] as const) this.add(ball(0.07, 8), pink, x + dx, dy, 1.55); }
   }
 
-  /** The one Morty never opened: a round pavilion at the end of the pier, under a six you can see from the sea. */
+  /** Your own idea: a round pavilion at the end of the pier, under a six you can see from the sea. */
   private shopSix(hue: number, paint: string): void {
     const white = this.tone(WHITE, 0.45), red = this.tone(hue, 0.45), gold = this.tone(GOLD, 0.25, 0.75), navy = this.tone(NAVY, 0.45), teal = this.tone(TEAL, 0.5);
     for (const [r, y, m] of [[2.75, 0.08, white], [2.5, 0.22, teal], [2.26, 0.36, white]] as const) this.add(rod(r, 0.15, 12), m, 0, y, 0);
@@ -114,8 +114,7 @@ export class BeachStall extends PlayerStall {
     const neon = new THREE.MeshStandardMaterial({ color: 0xff7a5a, emissive: 0xff4a30, emissiveIntensity: 1 }); neon.userData = { power: 3.4 }; this.glowing.push(neon);
     const curve = new THREE.CatmullRomCurve3([[0.36, 0.66], [0.02, 0.6], [-0.32, 0.16], [-0.38, -0.3], [0, -0.62], [0.38, -0.34], [0.32, 0.04], [0, 0.16], [-0.34, -0.1]].map(([x, y]) => new THREE.Vector3(x!, y!, 0)));
     for (const s of [-1, 1]) { this.add(new THREE.TorusGeometry(0.98, 0.045, 8, 44), neon, 0, 5.86, s * 0.17).castShadow = false; const six = this.add(new THREE.TubeGeometry(curve, 48, 0.12, 10), this.bulb, 0, 5.86, s * 0.2); six.castShadow = false; if (s < 0) six.rotation.y = Math.PI; }
-    // His name was here first. Nobody painted over it.
-    const old = this.sign("MORTY'S", 2.2, 0.44, '#c9a070', '#7d6248', 0, 3.0, 2.72, 0.7); old.rotation.x = -0.08; this.add(box(2.34, 0.56, 0.08), this.tone(0x6a5240, 0.9), 0, 3.0, 2.67).rotation.x = -0.08;
+    const name = this.sign('YOURS', 2.2, 0.44, '#fff3cf', '#c7301c', 0, 3.0, 2.72, 1.4); name.rotation.x = -0.08; this.add(box(2.34, 0.56, 0.08), this.tone(0x6a5240, 0.9), 0, 3.0, 2.67).rotation.x = -0.08;
     for (const s of [-1, 1]) { this.add(rod(0.06, 3.5), white, s * 2.75, 1.85, 1.5); this.add(ball(0.17), this.bulb, s * 2.75, 3.7, 1.5).castShadow = false; this.string(s * 2.75, 3.55, 1.5, s * 0.5, 4.5, 0.6, 8, 0.4); }
   }
 }

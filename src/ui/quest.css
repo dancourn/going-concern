@@ -7,6 +7,11 @@
 .quest .lit i { background: linear-gradient(#0000 60%, #7a3d00 60% 66%, #e79a0c 66%), radial-gradient(circle at 50% 70%, #fff6c9, #ffd96e 60%, #ffb71c); box-shadow: inset 0 0 0 1.5px #ffe9a8, 0 0 16px #ffc53199; } .quest .lit i::before { background: repeating-linear-gradient(90deg, #f0452e 0 8px, #fff 8px 16px); box-shadow: 0 2px 0 #7a1a0a40; } .quest .lit i::after { width: 16px; height: 7px; margin-left: -8px; top: 20px; border-radius: 4px; background: #b4531c; box-shadow: 0 0 0 2px #ffe07e, 0 0 0 3px #7a3d00; }
 .quest .lit small { color: inherit; }
 
+/* Your own list, on the same wall, in chalk. What is done is ticked off. */
+.quest.own i { height: 44px; border-radius: 7px; background: radial-gradient(circle at 30% 20%, #ffffff12, #0000 60%), #24463d; box-shadow: inset 0 0 0 2px #7a5230, inset 0 2px 8px #0007; } .quest.own i::before, .quest.own i::after { content: none; } .quest.own svg { position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; } .quest.own path { fill: none; stroke: #dfeee6; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .5; } .quest.own .tick { opacity: 0; }
+.quest.own .lit i { background: radial-gradient(circle at 30% 20%, #ffffff1c, #0000 60%), #2c5a4d; box-shadow: inset 0 0 0 2px #c98a4c, inset 0 2px 8px #0006; } .quest.own .lit path { stroke: #fffbe8; opacity: 1; } .quest.own .lit .tick { stroke: #ffc531; stroke-width: 4.5; stroke-dasharray: 1; } .quest.own .fresh .tick { animation: drawn .5s 1.2s backwards; }
+.before { margin-bottom: var(--s2); font-weight: 700; color: var(--soft); }
+
 /* What you're doing, why, and how. */
 .hint { display: grid; gap: var(--s3); } .hint > span > b { display: inline-block; margin-right: var(--s2); padding: 0 7px 1px; border-radius: 6px; background: #ffffff24; font: 400 var(--t1)/18px var(--show); color: #fff; } .hint .quest { padding: 2px 0 var(--s1); }
 .sheet section .quest { padding: var(--s3); border-radius: var(--r); background: linear-gradient(#333b66, var(--ink)); color: #fff; }
