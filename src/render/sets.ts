@@ -12,7 +12,7 @@ export const HOME: Record<CharacterId | Outfit, SetId> = {
   'you-wrinkled': 'alley', 'you-pressed': 'office', 'you-tailored': 'penthouse', 'you-linen': 'terrace',
   morty: 'attic', marge: 'office', gil: 'office', lorraine: 'office', penelope: 'bank', chip: 'penthouse', zane: 'loft', priya: 'office', brenda: 'penthouse',
   sal: 'counter', toni: 'alley', bloom: 'counter', kiki: 'counter', dev: 'counter', rudy: 'alley', edna: 'counter', gus: 'counter', dale: 'alley', quill: 'office', delphine: 'studio',
-  nell: 'ferry', skip: 'boardbar', coco: 'boardbar', sterling: 'terrace',
+  nell: 'ferry', skip: 'boardbar', coco: 'boardbar', sterling: 'terrace', bea: 'boardbar',
 };
 /** The lights behind the person (left, right), and the colour and thickness of the air. */
 const MOOD: Record<SetId, { left: number; right: number; beam: number; shade: number; air: number }> = {

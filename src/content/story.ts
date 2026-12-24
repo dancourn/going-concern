@@ -1,4 +1,5 @@
 import type { GameEvent } from './events';
+import { CROSSROADS, LATER_ON } from './saga';
 import { after, buzz, lean, rep } from './events';
 import { size, spell } from './happenings';
 import { buyHolding, earn, spend, surpriseBill } from '../sim/books';
@@ -45,7 +46,7 @@ export const FORKS: GameEvent[] = [
   },
   {
     id: 'fork-company', needs: 'crown', who: 'sterling', followUp: true, title: 'Four hundred leases', when: () => true,
-    text: '"They\'re in the drawer. Every one signed by somebody like you, in a hurry, because I smiled." Sterling has his coat on. He waits by the door, to see which kind *you* are.',
+    text: (s) => `"Four hundred shop owners signed these leases. Most of them never read what they signed." Those people all pay him high rent, and now they'll pay it to *you*. "You could let them off," says Sterling. "Or you could get very rich." He waits by the door. ${s.traits.shark > s.traits.champion ? '"I don\'t think I\'ll have to wait long," he says.' : '"I used to be able to tell which kind people were," he says. "With you I honestly can\'t."'}`,
     choices: [
       { label: 'Tear them up', hint: 'All of them', side: { pic: 'marge', gains: ['**15% more people**, in both cities', 'Reputation settles **8 higher**'], loses: ['The company pays you **60% less**', "You'll never be him"] }, run: (s) => { lean(s, 'champion', 3); remember(s, 'tore-leases'); return 'It takes until dark. Marge does the letter W. Below in the street, people begin to come out of their shops, and look up.'; } },
       { label: 'Close the drawer', hint: 'And keep the key', side: { pic: 'key', gains: ['The company pays you **60% more**', 'Sterling shakes your hand'], loses: ['Reputation settles **8 lower**', '**You are him now**'] }, run: (s) => { lean(s, 'shark', 3); remember(s, 'kept-leases'); return '"Ah," says Sterling. He looks relieved, and very old. He hands you the key, and then the smile. It fits.'; } },
@@ -167,4 +168,4 @@ export const DOORS: GameEvent[] = [
       { label: 'Put the coin in your pocket', hint: 'And leave', run: (s) => { lean(s, 'champion'); rep(s, 6); surpriseBill(s, 'One silver coin', 40, 'He sent an invoice.'); return 'You are in the street before he laughs. It is the first time he has lost it.'; } },
     ] },
 ];
-export const STORY: GameEvent[] = [...FORKS, ...ECHOES, ...DOORS];
+export const STORY: GameEvent[] = [...CROSSROADS, ...LATER_ON, ...FORKS, ...ECHOES, ...DOORS];

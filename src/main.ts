@@ -40,7 +40,7 @@ import { branchIn, sail } from './sim/cities';
 import { eventBy } from './content/visitors';
 import { CAST, type CharacterId } from './content/cast';
 import { LAST_LEVEL, WINTER, isOpen, isPhoto, prizeAt, type Unlock, goalMet } from './content/levels';
-import { chapterAt } from './content/chapters';
+import { OWN_NAME, chapterAt } from './content/chapters';
 import { lostShop } from './content/quest';
 import * as view from './ui/views';
 import { PAGE, siteSheet, type Tab } from './ui/shop';
@@ -429,7 +429,7 @@ class Game {
   private interlude(reel: (at: Studio) => Reel): Promise<void> {
     return this.film(reel, async () => { await this.city.lay(this.s); this.city.sync(this.s, false); this.city.home(this.s); this.draw(); });
   }
-  /** The first time one of Morty's shops is yours again, you see what it was. */
+  /** The first time one of the five is yours, you see what it was. */
   private async remember(site: Lost): Promise<void> {
     this.playing = true; this.draw();
     await wait(settings.calm ? 300 : 1400); // it has to land first
@@ -441,7 +441,7 @@ class Game {
     this.sheet = this.panel = null;
     if (!this.idle) throw new Error('The film can only be watched while nothing else is going on');
     if (this.city.visionOn) this.city.setVision(false, this.s);
-    void this.interlude((at) => (which === 'opening' ? opening(at) : which === 'pier' ? shopSix(at, this.s) : flashback(at, this.s, which as Lost)));
+    void this.interlude((at) => (which === 'opening' ? opening(at) : which === 'pier' ? shopSix(at, this.s) : which === 'name' ? chapterFilm(at, this.s, OWN_NAME) : flashback(at, this.s, which as Lost)));
   }
   /** Puts the camera where this phase of the game happens. */
   private async arrive(): Promise<void> {
@@ -728,10 +728,10 @@ class Game {
       case 'rank': return view.rankCard(s, card.trait, card.rank);
       case 'first': return view.firstCard(card.id);
       case 'away': return view.awayCard(s, card.amount);
-      case 'level': return view.levelCard(card.level);
+      case 'level': return view.levelCard(s, card.level);
       case 'won': return view.wonCard(s, card.site);
       case 'outfit': return view.outfitCard(s);
-      case 'chapter': return view.chapterCard(card.chapter);
+      case 'chapter': return view.chapterCard(s, card.chapter);
       case 'postcard': return travel.postcard(s);
       case 'ending': return travel.hoarding();
     }

@@ -26,5 +26,6 @@ export const VOICES: Record<CharacterId, Voice> = {
   nell: { pitch: 180, pace: 0.11, swing: 0.28, wave: 'sawtooth', vol: 1.1 },
   skip: { pitch: 155, pace: 0.13, swing: 0.36, wave: 'triangle', vol: 2.2 },
   coco: { pitch: 300, pace: 0.09, swing: 0.3, wave: 'triangle', vol: 0.3 },
+  bea: { pitch: 212, pace: 0.125, swing: 0.36, wave: 'sawtooth', vol: 1.0 },
   sterling: { pitch: 84, pace: 0.18, swing: 0.09, wave: 'sawtooth', vol: 1.4 },
 };

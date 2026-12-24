@@ -182,7 +182,7 @@ export const COSTA_EVENTS: GameEvent[] = [
     text: '"Every captain on this coast used to steer by that pier." Nell doesn\'t look at it when she says it. "The town wants the lights back. The *landlord* says the wiring is a private matter. We\'re passing a hat."',
     choices: [
       { label: 'Put $8,000 in the hat', hint: 'People will remember who did', cost: 8000, run: (s) => { spend(s, 'The hat for the pier', 8000, 'Nothing comes back from this that a bank would count.'); lean(s, 'champion', 3); rep(s, 8); buzz(s, 0.2); remember(s, 'pier-fund'); return 'One bulb comes on at the end of the pier. Just one. The whole town comes out to look at it. Sterling Worthington closes his blinds.'; } },
-      { label: 'Ask why it went dark', hint: 'Free', run: (s) => { lean(s, 'builder'); remember(s, 'asked-pier'); return '"Your uncle\'s last night. He switched it off *himself*, so the bill would stop." She clears her throat. "He left the wheel turning till midnight, though. For the kids."'; } },
+      { label: 'Ask why it went dark', hint: 'Free', run: (s) => { lean(s, 'builder'); remember(s, 'asked-pier'); return '"The family who ran the wheel couldn\'t pay August\'s bill in February. They switched it off *themselves*, so the meter would stop." She clears her throat. "They left the wheel turning till midnight, though. For the kids."'; } },
     ],
   },
   {

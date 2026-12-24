@@ -151,7 +151,7 @@ const age = (deep: number): Cousin['marks'] => (g, X, Y, G, { eye, r, ey, lips, 
   g.globalAlpha = 1;
 };
 
-export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'you-linen', Cousin> = {
+export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'you-linen', Cousin> = {
   nell: {
     head: 'edna', mane: 'lorraine', body: 'delphine', fit: 0.83, skull: [0.98, 1.05, 1], nose: 1.12, smirk: 0.6, droop: 0, cock: 0,
     look: { skin: '#dc9a6c', hair: '#5c606a', iris: '#3f8a84', curve: 0.55, brow: 1.05, tilt: -0.14, lips: '#b85a56' },
@@ -174,6 +174,14 @@ export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'you-linen'
     hair: { shades: ['#1c100c', '#38221a', '#5c3a2a'], range: [0.39, 0.48] },
     cloth: { shades: ['#5f9f8a', '#7fbda4', '#d3eadb'], range: [0.5, 0.67] },
     wear: (kit) => { const f = flower(kit, kit.head, 0.062, ['#a01838', '#ff6a5a', '#ffb09a']); f.position.set(0.139, 0.274, 0.163); f.rotation.set(-0.12, 0.72, 0.3); },
+  },
+  bea: {
+    head: 'lorraine', mane: 'kiki', body: 'delphine', fit: 0.94, skull: [1.03, 0.98, 1], nose: 1.1, smirk: 0.12, droop: 0.06, cock: 0.1,
+    look: { skin: '#c07a4c', hair: '#8c8f98', iris: '#5a3a1e', curve: 0.85, open: 0.12, brow: 0.95, tilt: 0.1, lips: '#d23a4c' },
+    hair: { shades: ['#4a4d58', '#a2a6b0', '#eef0f4'], range: [0.2, 0.7] },
+    cloth: { shades: ['#a83a4e', '#f0788a', '#ffb4b4'], range: [0.2, 0.4], print: (g, W) => { block(g, W, '#fff6e4', SHIRT); block(g, W, '#fff6e4', TIE); button(g, W, '#fff0a8', '#c98a18'); } },
+    marks: age(0.6),
+    wear: (kit) => { const f = flower(kit, kit.head, 0.05, ['#c8860a', '#ffc531', '#fff0b0']); f.position.set(-0.139, 0.274, 0.163); f.rotation.set(-0.12, -0.72, -0.3); },
   },
   sterling: {
     head: 'chip', mane: 'sal', body: 'bloom', fit: 1.03, skull: [1.04, 1, 1.01], nose: 1.14, smirk: 0.25, droop: 0.26, cock: 0.3,
