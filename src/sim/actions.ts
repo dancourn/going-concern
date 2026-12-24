@@ -211,6 +211,14 @@ export function takeLoan(s: State, amount: number): void {
   remember(s, 'took-loan');
 }
 
+/** From now on somebody else pays when something breaks. */
+export function insure(s: State): void {
+  if (s.insured) throw new Error('Already insured');
+  useMove(s);
+  s.insured = true;
+  remember(s, 'insured');
+}
+
 export function repay(s: State, loanId: string, amount: number): void {
   const loan = s.loans.find((l) => l.id === loanId);
   if (!loan) throw new Error(`No loan ${loanId}`);

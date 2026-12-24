@@ -16,7 +16,7 @@ import { FLOWS } from '../content/flows';
 import { pic } from '../ui/pictures';
 import { calendarMonth, trade } from '../sim/market';
 import { dress } from './figures';
-import { AirPass, type Air } from './cinema';
+import { AirPass, SmallPass, type Air } from './cinema';
 import { HOME, StageSet, type SetId } from './sets';
 import { MarketWeather } from './weather';
 import { TowTruck } from './truck';
@@ -79,9 +79,9 @@ const SIMPLE = 4;
 const usd = (n: number): string => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, dark: { value: 0 }, flash: { value: 0 }, tilt: { value: 0 }, soft: { value: 0 }, old: { value: 0 }, was: { value: null }, melt: { value: 0 }, heat: { value: 1 }, seed: { value: 0 }, px: { value: new THREE.Vector2() }, dot1: { value: new THREE.Vector2() } },
+  uniforms: { tDiffuse: { value: null }, small: { value: null }, time: { value: 0 }, dark: { value: 0 }, flash: { value: 0 }, tilt: { value: 0 }, soft: { value: 0 }, old: { value: 0 }, was: { value: null }, melt: { value: 0 }, heat: { value: 1 }, seed: { value: 0 }, px: { value: new THREE.Vector2() }, dot1: { value: new THREE.Vector2() } },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse,was; uniform float time,dark,flash,tilt,soft,old,melt,heat,seed; uniform vec2 px,dot1; varying vec2 u;
+  fragmentShader: `uniform sampler2D tDiffuse,small,was; uniform float time,dark,flash,tilt,soft,old,melt,heat,seed; uniform vec2 px,dot1; varying vec2 u;
 float r(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453); }
 vec3 at(vec2 o){ return texture2D(tDiffuse,u+o*dot1).rgb; } float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
 /* Finds stair steps in the finished picture and blurs along them, never across. Lit windows and signs are too bright for the usual smoothing. */
@@ -89,7 +89,7 @@ vec3 clean(){ vec3 m=at(vec2(0.)); float a=lum(at(vec2(-1.,-1.))),b=lum(at(vec2(
 vec2 v=vec2(c+e-a-b,a+c-b-e); v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+e)*.03125,.0078)),-4.,4.);
 vec3 x=.5*(at(v*-.1667)+at(v*.1667)), y=x*.5+.25*(at(v*-.5)+at(v*.5)); float q=lum(y); return q<lo||q>hi?x:y; }
 void main(){ vec2 d=u-.5; float k=dot(d,d), b=max(smoothstep(.27,.6,abs(u.y-.47))*tilt,soft); vec3 c=clean();
-if(b>.01){ vec3 s=c; float w=1.; float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; for(int i=0;i<16;i++){ float a=float(i)*2.4+turn, q=sqrt((float(i)+.5)/16.); s+=texture2D(tDiffuse,u+vec2(cos(a),sin(a))*q*b*px).rgb; w+=1.; } c=s/w; }
+if(b>.01){ vec3 s=vec3(0.); float near=log2(max(1.,b*px.x*float(textureSize(small,0).x)*.6)); for(int i=0;i<12;i++){ float a=float(i)*2.4, q=sqrt((float(i)+.5)/12.); s+=textureLod(small,u+vec2(cos(a),sin(a))*q*b*px,near).rgb; } c=mix(c,s/12.,smoothstep(0.,.3,b)); }
 /* Dull colors get richer and loud ones are left alone, shadows lean cool and light leans warm, and a soft curve gives it depth. */
 float l=dot(c,vec3(.3,.59,.11)), loud=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)); c=mix(vec3(l),c,1.2-.2*smoothstep(.2,.75,loud)); c*=mix(vec3(.96,.995,1.05),vec3(1.025,1.,.965),smoothstep(.05,.7,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.16); c*=1.-k*.26; c+=(r(u)-.5)*.018; c*=1.-soft*.3;
 /* An old film: sepia, a flicker, a scratch now and then, and dark corners. */
@@ -173,7 +173,8 @@ export class Stage {
     const size = r.getDrawingBufferSize(new THREE.Vector2());
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false }));
     this.airPass = new AirPass(w, this.cam); this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.3, 0.6, 1); this.grade = new ShaderPass(GRADE);
-    for (const p of [this.airPass, this.bloom, new OutputPass(), this.grade]) this.composer.addPass(p);
+    const small = new SmallPass(); this.grade.uniforms['small']!.value = small.target.texture;
+    for (const p of [this.airPass, this.bloom, new OutputPass(), small, this.grade]) this.composer.addPass(p);
     new ResizeObserver(() => this.resize()).observe(host); this.resize(); this.controls(); if (this.unaided) this.rung = SIMPLE; this.tune();
     let last = 0; /* The browser's own frame clock from the first frame on, so time never runs backwards. Fast monitors get at most 75 pictures a second, and saving battery halves that. */ this.loop = (now) => { if (now - last < (settings.saver ? 30 : 13)) return; const dt = Math.min(0.25, (now - last) / 1000); last = now; this.tick(dt); };
   }

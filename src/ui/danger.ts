@@ -45,7 +45,7 @@ export function placeFor(s: State, id: WorryId, site: SiteId | null): Place {
 export function blowCard(s: State, b: Blow): string {
   if (b.id !== 'bill') {
     const x = BLOWS[b.id];
-    return bubble(`<div class="hurt">${pic(x.pic)}</div><h2>${x.title}</h2><p class="speech">${rich(x.text)}</p><p class="price-paid"><small>What it cost</small><b class="num down">${b.id === 'alone' ? money(b.cost) : x.cost}</b></p><p class="learn">${rich(x.learn)}</p><button class="go" data-do="continue">Lesson learned</button>`, 'blow');
+    return bubble(`<div class="hurt">${pic(x.pic)}</div><h2>${x.title}</h2><p class="speech">${rich(x.text)}</p><p class="price-paid ${b.id === 'alone' ? '' : 'words'}"><small>What it cost</small><b class="num down">${b.id === 'alone' ? money(b.cost) : x.cost}</b></p><p class="learn">${rich(x.learn)}</p><button class="go" data-do="continue">Lesson learned</button>`, 'blow');
   }
   const m = MISHAPS.find((x) => x.id === b.mishap)!;
   return bubble(`<div class="hurt">${pic(m.pic)}</div><h2>${m.title}</h2><p class="speech">${rich(m.what)}</p><p class="price-paid ${b.insured ? 'saved' : ''}"><small>${b.insured ? 'Your insurance paid' : `The bill for ${SITES[b.site].name}`}</small><b class="num ${b.insured ? 'up' : 'down'}">${money(b.cost)}</b></p><p class="learn">${b.insured ? 'You paid a little every month so that today would cost nothing.' : `Something always breaks. Keep some cash back${isOpen(s, 'bank') ? `, or buy insurance under Money for ${money(premium(s))} a month` : ''}.`}</p><button class="go" data-do="continue">${b.insured ? 'Good thing I had it' : 'Pay up'}</button>`, 'blow');
@@ -59,4 +59,3 @@ export function lastReceipt(o: Over): string {
 /** The last game that ended, so the next one can start a little wiser. */
 export interface LastRun { months: number; best: number; sank: WorryId | null }
 export const lastRunLine = (x: LastRun): string => `Last time: ${x.months} months.${x.sank ? ` ${WARNINGS[x.sank].short}.` : ''}`;
-export const insuranceNote = (s: State): string => (s.insured ? `${money(premium(s))} a month. When something breaks, they pay.` : `${money(premium(s))} a month. Without it, every repair is on you.`);

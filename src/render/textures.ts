@@ -91,20 +91,14 @@ export function facade(wall: Wall, color: string, seed: number): FacadeMaps {
 
 export interface SurfaceMaps { map: HTMLCanvasElement; rough: HTMLCanvasElement; normal: HTMLCanvasElement }
 /** Bare asphalt, or with `streets` one whole block of it, with the streets running round the edge: tires have polished their lanes, dirt has collected in the gutters, and somebody keeps digging it up. */
-export function asphalt(streets = false): SurfaceMaps {
+function tar(streets: boolean): SurfaceMaps {
   const rnd = seeded(3), S = streets ? 1024 : N, u = S / 30;
   const map = canvas(S, S, (c) => {
     c.fillStyle = '#3a3a3c'; c.fillRect(0, 0, S, S);
     if (streets) {
       const lane = (across: number, wide: number, ink: string): void => { for (const turn of [false, true]) { const x = across * u, g = turn ? c.createLinearGradient(0, x - wide * u, 0, x + wide * u) : c.createLinearGradient(x - wide * u, 0, x + wide * u, 0); g.addColorStop(0, `rgba(${ink},0)`); g.addColorStop(0.5, `rgba(${ink},1)`); g.addColorStop(1, `rgba(${ink},0)`); c.fillStyle = g; if (turn) c.fillRect(0, x - wide * u, S, wide * 2 * u); else c.fillRect(x - wide * u, 0, wide * 2 * u, S); } };
       c.globalAlpha = 0.3; for (const e of [-1, 1]) for (const t of [1.45, 2.95]) lane(15 + e * t, 0.55, '20,20,26'); for (const e of [-1, 1]) lane(15 + e * 2.2, 0.5, '120,116,112'); c.globalAlpha = 0.5; for (const e of [-1, 1]) lane(15 + e * 4.4, 0.6, '16,14,14'); c.globalAlpha = 1;
-      for (let i = 0; i < 9; i++) { const along = rnd() * S, across = (15 + (rnd() - 0.5) * 7) * u, w = (0.8 + rnd() * 2.4) * u, h = (0.6 + rnd() * 1.2) * u, turn = i % 2 === 0, [x, y, a, b] = turn ? [along, across, w, h] : [across, along, h, w]; c.fillStyle = `rgba(${rnd() < 0.6 ? '22,22,26' : '96,94,94'}«0¦
-/** Painted once, because both cities are paved with it. */
-const once = <T>(make: () => T): (() => T) => { let had: T | null = null; return () => (had ??= make()); };
-export const asphalt = once((¦
-export function asphalt(¦,.4»)`; «1¦=> {
-  const¦{
-  const¦c.fillRect(x,» y, a, b); c.strokeStyle = 'rgba(12,12,14,.6)'; c.lineWidth = 2; c.strokeRect(x, y, a, b); }
+      for (let i = 0; i < 9; i++) { const along = rnd() * S, across = (15 + (rnd() - 0.5) * 7) * u, w = (0.8 + rnd() * 2.4) * u, h = (0.6 + rnd() * 1.2) * u, turn = i % 2 === 0, [x, y, a, b] = turn ? [along, across, w, h] : [across, along, h, w]; c.fillStyle = `rgba(${rnd() < 0.6 ? '22,22,26' : '96,94,94'},.4)`; c.fillRect(x, y, a, b); c.strokeStyle = 'rgba(12,12,14,.6)'; c.lineWidth = 2; c.strokeRect(x, y, a, b); }
     }
     speckle(c, S, S, rnd, streets ? 40000 : 26000, streets ? 1.3 : 1.8, 0.4, 0.16); stains(c, S, S, rnd, 16, 0.3);
     c.strokeStyle = 'rgba(12,12,14,.7)'; c.lineWidth = 1.2; for (let i = 0; i < (streets ? 16 : 6); i++) { let x = rnd() * S, y = rnd() * S; const dx = rnd() < 0.5 ? 1 : 0; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 12; k++) { x += (rnd() - (dx ? 0.1 : 0.5)) * 18; y += (rnd() - (dx ? 0.5 : 0.1)) * 18; c.lineTo(x, y); } c.stroke(); }
@@ -112,7 +106,11 @@ export function asphalt(¦,.4»)`; «1¦=> {
   const rough = canvas(N, N, (c) => { c.fillStyle = grey(205); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 9000, 2, 0.2, 0.2); for (let i = 0; i < 9; i++) { const x = rnd() * N, y = rnd() * N; c.save(); c.translate(x, y); c.scale(1 + rnd() * 1.6, 0.6 + rnd() * 0.6); const g = c.createRadialGradient(0, 0, 0, 0, 0, 58); g.addColorStop(0, grey(18)); g.addColorStop(0.7, grey(34, 0.9)); g.addColorStop(1, grey(120, 0)); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); c.restore(); } });
   const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(128); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 24000, streets ? 7 : 2, 0.5, 0.4); }), 1.1);
   return { map, rough, normal };
-});
+}
+/** Painted once, because both cities are paved with it. */
+const once = <T>(make: () => T): (() => T) => { let had: T | null = null; return () => (had ??= make()); };
+export const asphalt = once(() => tar(false));
+export const streets = once(() => tar(true));
 export const paving = once((): SurfaceMaps => {
   const rnd = seeded(8), k = N / 4;
   const slabs = (c: Ctx, base: number, vary: number, joint: string, jw: number) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.fillStyle = grey(base + (rnd() - 0.5) * vary); c.fillRect(i * k, j * k, k, k); } c.fillStyle = joint; for (let i = 0; i < 4; i++) { c.fillRect(i * k, 0, jw, N); c.fillRect(0, i * k, N, jw); } };

@@ -51,7 +51,7 @@ describe('the paper', () => {
     let won = 0, lost = 0;
     reads('lowside', 3, 60, (s) => {
       const was = s.month % 3; bet(s, was); expect(isBet(s.paper, s.paper.headlines[was]!)).toBe(true); bet(s, was); expect(s.paper.bet).toBeNull(); bet(s, (was + 1) % 3); bet(s, was); expect(s.moves).toBe(3);
-      const story = s.paper.headlines[was]!, prep = PREP[kindOf(storyBy(story.shock))], before = equity(s), { stake } = s.paper, { right, wrong } = s.desk[story.by]!, copy = structuredClone(s), r = endMonth(copy);
+      const story = s.paper.headlines[was]!, prep = PREP[kindOf(storyBy(story.shock))], before = equity(s) - s.ledger.reduce((a, e) => a + e.profit + e.capital, 0), { stake } = s.paper, { right, wrong } = s.desk[story.by]!, copy = structuredClone(s), r = endMonth(copy);
       const line = r.entries.filter((e) => [prep.won[0], prep.lost[0]].includes(e.label)); expect(line).toHaveLength(1); expect(line[0]!.profit).toBe(story.holds ? winnings(stake) : -stake); expect(line[0]!.why).toContain(REPORTERS[story.by].name);
       expect(equity(copy) - before).toBe(r.entries.reduce((a, e) => a + e.profit + e.capital, 0)); expect(copy.desk[story.by]).toEqual({ right: right + Number(story.holds), wrong: wrong + Number(!story.holds) }); if (story.holds) won++; else lost++;
       expect(r.shocks).toEqual(expect.arrayContaining(s.paper.headlines.filter((h) => h.holds).map((h) => storyBy(h.shock).result)));

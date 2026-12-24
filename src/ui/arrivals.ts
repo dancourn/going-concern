@@ -67,6 +67,8 @@ const ARRIVALS: [selector: string, beats: Beat[]][] = [
   ['.ask-me', [{ at: 0, cue: 'drum' }]],
   ['.postcard', [{ at: 0, cue: 'whoosh' }, { at: 260, cue: 'stamp' }]],
   ['.hoarding', [{ at: 0, cue: 'whoosh' }, { at: 330, cue: 'slam', shake: true, pop: 'dust' }]],
+  ['.blow', [{ at: 0, cue: 'whoosh' }, { at: 230, cue: 'slam', shake: true, pop: 'dust' }, { at: 520, cue: 'bad' }]],
+  ['.warn', [{ at: 60, cue: 'notify' }]],
   ['.outcome', [{ at: 0, cue: 'whoosh' }]],
 ];
 

@@ -76,7 +76,8 @@ import { unpackPeople } from './render/figures';
 import type { Menu } from './content/guide';
 import { paperSheet } from './ui/paper';
 import { bet, isBet } from './sim/press';
-import { buzz, saveSettings, settings } from './settings';
+import { buzz, saveSettings, settings, type Feel } from './settings';
+import { hands } from './ui/hands';
 import { store } from './store';
 import { brief, signed } from './ui/format';
 import { openSave } from './sim/save';
@@ -97,11 +98,11 @@ const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)
 const LIFT: Keyframe[] = [{ transform: 'none' }, { transform: 'translateY(-7px) rotate(3deg) scale(1.05)', offset: 0.25 }, { transform: 'translateY(2px) rotate(-2deg) scale(.985)', offset: 0.55 }, { transform: 'rotate(.8deg)', offset: 0.8 }, { transform: 'none' }], DIP: Keyframe[] = [{ transform: 'none' }, { transform: 'translateY(7px) rotate(-3deg) scale(.95)', offset: 0.25 }, { transform: 'translateY(-2px) rotate(2deg) scale(1.015)', offset: 0.55 }, { transform: 'rotate(-.8deg)', offset: 0.8 }, { transform: 'none' }];
 const FLIP: Keyframe[] = [{ transform: 'none' }, { transform: 'perspective(700px) rotateY(180deg) scale(1.1)' }, { transform: 'perspective(700px) rotateY(360deg)' }];
 /** How the city pays you, from a quiet clink to the whole till. `coins` fly per sale, and `rain` falls at the end. */
-const PAYOFF: Record<Payday, { say: string; cue: Parameters<Sound['play']>[0]; secs: number; coins: number; rain: number; buzz: number; crowd?: 'cheer' | 'aww'; fireworks: number }> = {
-  loss: { say: 'In the red', cue: 'bad', secs: 1.3, coins: 1, rain: 0, buzz: 60, crowd: 'aww', fireworks: 0 },
-  small: { say: 'A little extra', cue: 'coin', secs: 1.1, coins: 1, rain: 0, buzz: 0, fireworks: 0 },
-  good: { say: 'Good month', cue: 'ching', secs: 1.5, coins: 2, rain: 26, buzz: 20, crowd: 'cheer', fireworks: 0 },
-  huge: { say: 'Cha-ching!', cue: 'jackpot', secs: 2.3, coins: 4, rain: 130, buzz: 90, crowd: 'cheer', fireworks: 7 },
+const PAYOFF: Record<Payday, { say: string; cue: Parameters<Sound['play']>[0]; secs: number; coins: number; rain: number; feel: Feel; crowd?: 'cheer' | 'aww'; fireworks: number }> = {
+  loss: { say: 'In the red', cue: 'bad', secs: 1.3, coins: 1, rain: 0, feel: 'bad', crowd: 'aww', fireworks: 0 },
+  small: { say: 'A little extra', cue: 'coin', secs: 1.1, coins: 1, rain: 0, feel: 'coin', fireworks: 0 },
+  good: { say: 'Good month', cue: 'ching', secs: 1.5, coins: 2, rain: 26, feel: 'ching', crowd: 'cheer', fireworks: 0 },
+  huge: { say: 'Cha-ching!', cue: 'jackpot', secs: 2.3, coins: 4, rain: 130, feel: 'jackpot', crowd: 'cheer', fireworks: 7 },
 };
 /** A name tag bobs while its owner talks. */
 const CHAT: Keyframe[] = [{ transform: 'none' }, { transform: 'translateY(-4px) rotate(-2.4deg)' }, { transform: 'none' }];
@@ -186,6 +187,7 @@ class Game {
     document.addEventListener('pointerdown', (e) => { const p = glass(e); if ((e.target as Element).closest('button:not(:disabled)')) pops.at(p.x, p.y, 'touch'); });
     document.addEventListener('pointerdown', (e) => { this.hold(e.target as Element); this.swear(e.target as Element); });
     for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => clearInterval(this.holding));
+    for (const layer of [overlay, panels]) hands(layer, { close: (how) => this.handle(how, []), page: (tab) => this.handle('tab', [tab]), tick: () => buzz('tick') });
     document.addEventListener('input', (e) => this.slide(e.target as HTMLInputElement));
     document.addEventListener('toggle', (e) => { if ((e.target as HTMLDetailsElement).open) { this.opened = true; this.look(); } }, true);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.away(); else if (phone?.open ?? true) this.back(); }); // the game stays asleep behind the phone's home screen
@@ -221,7 +223,7 @@ class Game {
     const b = target.closest<HTMLElement>('[data-do]');
     if (!b || (b as HTMLButtonElement).disabled || curtain.busy || this.growing || this.turning || b.closest('[data-leaving]') || !this.guide.allows(b)) return;
     this.pressed = b.dataset.do!;
-    buzz(8);
+    buzz('tap');
     const [verb, ...args] = this.pressed.split(':');
     this.handle(verb!, args);
   }
@@ -245,7 +247,7 @@ class Game {
   private swear(target: Element): void {
     const b = target.closest<HTMLElement>('[data-swear]'); if (!b || curtain.busy || overlay.querySelector('.held') || b.closest('[data-leaving]')) return; // one hand, one decision
     b.classList.add('held'); sound.play('heart'); sound.hush();
-    const beat = window.setInterval(() => { sound.play('heart'); buzz(18); }, 420);
+    const beat = window.setInterval(() => { sound.play('heart'); buzz('heart'); }, 420);
     const done = window.setTimeout(() => { release(); this.city.jolt(); this.choose(Number(b.dataset['swear'])); }, 1250);
     const release = (): void => { clearInterval(beat); clearTimeout(done); b.classList.remove('held'); sound.swell(); for (const end of LET_GO) window.removeEventListener(end, release); };
     for (const end of LET_GO) window.addEventListener(end, release);
@@ -327,7 +329,7 @@ class Game {
       case 'continue': return this.dismiss();
       case 'chest': this.sheet = null; this.cards.push({ kind: 'chest', at: { taps: 0, prize: null } }); sound.play('whoosh'); return this.draw();
       case 'knock': return this.knock();
-      case 'shoo': this.rush!.shoo(); sound.play('flap'); buzz(30); return this.draw();
+      case 'shoo': this.rush!.shoo(); sound.play('flap'); buzz('thud'); return this.draw();
       case 'heed': heed(s, arg as WorryId); this.save(); sound.play('tap'); return this.draw();
       case 'fix': { const [site, about] = args.slice(1); heed(s, about as WorryId); this.save(); return void this.fix(arg as WorryId, (site || null) as SiteId | null); }
       case 'showme': this.cards.shift(); return void this.showMe(arg as Unlock);
@@ -383,6 +385,7 @@ class Game {
       case 'soon': this.sheet = null; this.cards.push({ kind: 'ending' }); return this.draw();
       case 'closeshop': this.sheet = null; this.city.home(s); return this.did('bad', () => act.closeShop(s, here()));
       case 'borrow': this.did('coin', () => act.takeLoan(s, this.draft.borrow)); return this.seal('Approved');
+      case 'insure': return this.did('stamp', () => act.insure(s));
       case 'repay': return this.did('stamp', () => act.repay(s, arg, Number(args[1])));
       case 'buyback': return this.did('stamp', () => act.buyBack(s, arg as CharacterId), 'sparks', 'confetti');
       case 'bet': return this.did(isBet(s.paper, s.paper.headlines[Number(arg)]!) ? 'paper' : 'stamp', () => bet(s, Number(arg)), undefined, 'dust');
@@ -428,13 +431,13 @@ class Game {
   private knock(): void {
     const card = this.cards[0];
     if (card?.kind !== 'chest') throw new Error('There is no chest to knock on');
-    const box = overlay.querySelector('.chest .box')!, at = card.at;
+    const box = overlay.querySelector('.chest .coffer')!, at = card.at;
     at.taps += 1;
-    if (at.taps < TAPS) { sound.play('rattle'); buzz(20 + at.taps * 20); this.draw(); pops.from(box, 'dust'); return; }
+    if (at.taps < TAPS) { sound.play('rattle'); buzz('rattle'); this.draw(); pops.from(box, 'dust'); return; }
     at.prize = openChest(this.s, Date.now());
     this.save();
     const big = at.prize.grade === 'gold' || at.prize.grade === 'jackpot';
-    sound.play(big ? 'jackpot' : 'ching'); buzz(big ? 120 : 60);
+    sound.play(big ? 'jackpot' : 'ching'); buzz(big ? 'jackpot' : 'ching');
     this.draw();
     pops.from(box, 'coins'); pops.rain(big ? 150 : 50); if (at.prize.grade === 'jackpot') pops.fireworks(7, () => sound.play('bang'));
   }
@@ -580,12 +583,12 @@ class Game {
     for (const beat of r.tick(performance.now())) {
       switch (beat) {
         case 'over': return this.closeCounter();
-        case 'go': sound.play('bell'); buzz(60); break;
-        case 'walk': sound.play('aww'); buzz(50); break;
+        case 'go': sound.play('bell'); buzz('slam'); break;
+        case 'walk': sound.play('aww'); buzz('thud'); break;
         case 'bird': sound.play(this.s.city === 'costa' ? 'gull' : 'flap'); break;
-        case 'theft': sound.play('bad'); buzz(90); break;
+        case 'theft': sound.play('bad'); buzz('bad'); break;
         case 'cool': sound.play('whoosh'); break;
-        case 'second': sound.play('tick'); buzz(12); this.draw(); break;
+        case 'second': sound.play('tick'); buzz('tick'); this.draw(); break;
       }
     }
     if (r.slots.map((g) => `${g?.id}${g?.out ? 'x' : ''}`).join() !== line || r.shout.n !== said || r.bird !== this.perched) { this.perched = r.bird; this.draw(); }
@@ -593,14 +596,14 @@ class Game {
   private topping(t: Topping): void {
     const r = this.rush!, was = r.hot, { hit, to } = r.add(t, performance.now());
     if (hit === 'blocked') return;
-    sound.play(hit === 'wrong' ? 'bad' : hit === 'on' ? 'tap' : 'ching'); buzz(hit === 'wrong' ? 60 : hit === 'on' ? 8 : 25);
+    sound.play(hit === 'wrong' ? 'bad' : hit === 'on' ? 'tap' : 'ching'); buzz(hit === 'wrong' ? 'bad' : hit === 'on' ? 'tap' : 'coin');
     if (hit === 'served') {
       const host = overlay.querySelector('.counter')!, seat = host.querySelectorAll('.seat')[to]!;
       handOver(host, shopAt(this.s, this.onStage('rush').site).dish, host.querySelector('.plated')!.getBoundingClientRect(), seat.getBoundingClientRect());
       setTimeout(() => { if (seat.isConnected) pops.from(seat, 'coins'); }, 230);
     }
     this.draw();
-    if (r.hot && !was) { sound.play('fanfare'); buzz(150); pops.rain(60); }
+    if (r.hot && !was) { sound.play('fanfare'); buzz('jackpot'); pops.rain(60); }
   }
   private closeCounter(): void {
     const { served, points } = this.rush!;
@@ -632,7 +635,7 @@ class Game {
     this.playing = true; this.sheet = null; this.draw();
     await this.city.construct(plot, (k) => sign.day(k));
     sign.done();
-    await ribbon($('app'), sound, { over, name: it.name, why: `${it.blurb} ${it.effect}` }, () => { pops.rain(90); buzz(30); });
+    await ribbon($('app'), sound, { over, name: it.name, why: `${it.blurb} ${it.effect}` }, () => { pops.rain(90); buzz('ching'); });
     this.playing = false; this.draw();
   }
 
@@ -734,7 +737,7 @@ class Game {
     const p = PAYOFF[how], el = document.createElement('div');
     el.className = `payoff ${how}`; el.innerHTML = `<b>${p.say}</b><span class="num"></span><small>${made < 0 ? 'lost' : 'made'} this month</small>`;
     $('app').append(el);
-    sound.play(p.cue); buzz(p.buzz); pops.rain(p.rain); pops.fireworks(p.fireworks, () => sound.play('bang'));
+    sound.play(p.cue); buzz(p.feel); pops.rain(p.rain); pops.fireworks(p.fireworks, () => sound.play('bang'));
     if (p.crowd) sound.play(p.crowd);
     if (how === 'huge' || how === 'loss') this.city.jolt();
     const num = el.querySelector('span')!, sign = made < 0 ? '' : '+';
@@ -780,7 +783,7 @@ class Game {
     this.cards.push({ kind: 'level', level: this.s.level });
     if (this.s.level === LAST_LEVEL) this.cards.push({ kind: 'ending' });
     this.growing = false;
-    buzz(30);
+    buzz('ching');
     this.draw();
     const prize = overlay.querySelector('.gift, .coin');
     if (prize) pops.from(prize, 'confetti');
@@ -931,7 +934,7 @@ class Game {
       for (const b of beatsFor(el)) setTimeout(() => {
         if (!there()) return;
         if (b.cue) sound.play(b.cue);
-        if (b.shake) { this.city.jolt(); buzz(20); }
+        if (b.shake) { this.city.jolt(); buzz('thud'); }
         if (b.pop) { const r = boxOf(el); pops.at(r.left + r.width / 2, r.top + (r.height > screenH() * 0.9 ? r.height * 0.43 : Math.min(r.height / 2, 90)), b.pop); }
         if (b.fireworks) pops.fireworks(b.fireworks, () => { if (there()) sound.play('bang'); });
       }, b.at);
@@ -1011,13 +1014,13 @@ await new Promise((go) => boot.addEventListener('click', go, { once: true })); /
 sound.start();
 city.rest(false);
 sound.play('shutter');
-buzz(40);
+buzz('slam');
 boot.classList.add('open');
 document.body.classList.add('started');
 if (phone && !phone.open) game.away(); // they went back to the home screen while it was loading
 if (!settings.calm) {
   // The two words of the name land on the city (show.css), and the city celebrates.
-  for (const at of [760, 1000]) setTimeout(() => { sound.play('slam'); city.jolt(); buzz(30); pops.at(screenW() / 2, screenH() * (at < 800 ? 0.17 : 0.27), 'dust'); }, at);
+  for (const at of [760, 1000]) setTimeout(() => { sound.play('slam'); city.jolt(); buzz('slam'); pops.at(screenW() / 2, screenH() * (at < 800 ? 0.17 : 0.27), 'dust'); }, at);
   setTimeout(() => { sound.play('fanfare'); pops.fireworks(5, () => sound.play('bang')); }, 1250);
 }
 await wait(settings.calm ? 50 : 1700);

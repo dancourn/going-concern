@@ -5,7 +5,7 @@ import { billSoFar } from '../sim/scenes/tax';
 import { CHIPS, HANDS, MOGULS, betSize, oddsNeeded, stakes, strength, winnings } from '../sim/scenes/poker';
 import { QUESTIONS, implied } from '../sim/scenes/pitch';
 import { BLOCKS, wayBy } from '../sim/scenes/repo';
-import type { Card, PitchScene, PokerScene, RepoScene, State, TaxScene } from '../sim/types';
+import type { Card, PitchScene, PokerScene, RepoScene, State, TaxScene, Trait } from '../sim/types';
 import { money, rich, signed, tone } from './format';
 import { ICON } from './icons';
 import { pic } from './pictures';
@@ -81,11 +81,19 @@ export function pitchView(s: State, p: PitchScene): string {
 }
 
 // ---- the repo run ----
+/** Who stops the truck, if somebody does. It depends on how you have been playing. */
+const SAVED: Record<Trait, { title: string; text: string }> = {
+  champion: { title: 'The whole street shows up', text: 'Your regulars pass a hat around, and it comes back **full**. You were good to them, and they remember. You keep every shop.' },
+  shark: { title: 'A man in a gray coat pays', text: 'He counts out cash and doesn\'t blink. "You remind me of me." You keep every shop, but you owe him now, at **32% interest**. Pay him back first.' },
+  builder: { title: 'Your builders step in', text: 'They have worked with you for years, so they\'ll wait for their money. You lose your biggest shop, and owe the rest at only **6% interest**.' },
+  gambler: { title: 'One card for everything', text: '"Highest card keeps the shops," you say. Lou draws a nine. You draw a **king**. He laughs all the way back to the truck.' },
+};
 export function repoView(s: State, r: RepoScene): string {
   const need = Math.max(0, -s.cash), done = Math.min(1, 1 - need / r.owed);
   if (r.result === 'saved') return bubble(`${plate('Lou', 'Drives the truck')}<h2>He keeps driving</h2><p class="speech">${rich(r.said)}</p><p class="speech">Lou looks at the money, then at the cart. "Good," he says. "I'd have *hated* that one."</p>`.replace('*hated*', '<em>hated</em>') + `${figures(['Cash left', money(s.cash), 'up'], ['Blocks to spare', String(r.blocks)])}${button('leave', 'Open the shutters')}`, 'spared');
-  if (r.result === 'ruined') return bubble(`${plate('Lou', 'Drives the truck')}<h2>He takes off his hat</h2><p class="speech">${rich(r.said)}</p><p class="speech">"I let you off once," says Lou. "They won't let me do it **twice**." He holds out his hand for the keys.</p>${figures(['You owe', money(debt(s) - s.cash), 'down'], ['Months in business', String(s.month)])}${button('leave', 'Hand over the keys')}`, 'repo');
-  if (r.result === 'towed') return bubble(`${plate('Lou', 'Drives the truck')}<h2>He hooks it up gently</h2><p class="speech">${rich(r.said)}</p><p class="speech">Everything but the cart is sold at half price. The lenders forgive some of what you owe, and charge more for the rest: ${money(debt(s))} at 19%.</p><p class="note">You still have the corner. Morty started with less, and worse shoes.</p>${button('leave', 'Start climbing')}`, 'towed');
+  if (r.result === 'ruined') return bubble(`${plate('Lou', 'Drives the truck')}<h2>He takes off his hat</h2><p class="speech">${rich(r.said)}</p><p class="speech">${rich('"I let you off once," says Lou. "They won\'t let me do it **twice**." He holds out his hand for the keys.')}</p>${figures(['You owe', money(debt(s) - s.cash), 'down'], ['Months in business', String(s.month)])}${button('leave', 'Hand over the keys')}`, 'repo');
+  const sold = r.by === null || s.memories['restructured'] === s.month;
+  if (r.result === 'towed') return bubble(`${plate('Lou', 'Drives the truck')}<h2>${sold ? 'He hooks it up gently' : SAVED[r.by!].title}</h2><p class="speech">${rich(r.said)}</p><p class="speech">${sold ? `Everything but your first shop is sold at half price. You still owe ${money(debt(s))}, at 19% interest.` : rich(SAVED[r.by!].text)}</p>${r.by === 'gambler' && sold ? '<p class="note">You bet everything on one card. It was the wrong card.</p>' : ''}<p class="last-call">${pic('truck')}<span><b>This only works once.</b> If the truck gets you again in the next two years, the game is over.</span></p>${button('leave', 'Start climbing')}`, 'towed');
   return bubble(`${plate('Tow truck', `${r.blocks} ${r.blocks === 1 ? 'block' : 'blocks'} away`)}<div class="street"><span class="cart">${pic('hotdog')}</span>${Array.from({ length: BLOCKS + 1 }, (_, i) => `<i class="${i < r.blocks ? 'free' : 'gone'}"></i>`).join('')}<span class="lorry" style="--at:${Math.min(BLOCKS + 1, r.blocks) / (BLOCKS + 1)}">${pic('truck')}</span></div>
 <div class="short"><span>Still short <b class="num down">${money(need)}</b></span><i><b style="transform:scaleX(${done})"></b></i></div><p class="speech">${rich(r.said || 'You ended the month owing more than you have. The lenders sent Lou. Each thing you try lets him get **one block** closer.')}</p><div class="opts" data-key="ways${r.used.length}">${r.offered.map((id) => { const w = wayBy(id); return row({ act: `way:${id}`, title: w.label, note: w.hint(s, r) }); }).join('')}</div>`, 'chase');
 }

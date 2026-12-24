@@ -5,15 +5,15 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
     version: '0.12.0', lead: 'Local business owner told failure is now an option', pic: 'truck',
-    body: 'Until today you could owe everybody everything and still be open on Monday. **That is over.** You can lose now.',
+    body: '**You can lose now.** Marge warns you first. Listen to Marge.',
     fresh: [
-      ['sign', 'A story of your own', 'Once your uncle\'s five shops are back, the story is about **you**: your name on the sign, a magazine cover, new friends, and big choices that last.'],
-      ['handshake', 'People grow older, and change jobs', 'Dale wants to study, Marge might retire, and Chip needs a job. When you come back from a long trip, the city has something to say about it.'],
-      ['cash', 'A daily chest', 'Once a day, something falls off a truck. It is legal. Mostly.'],
+      ['shutter', 'Go broke, and it\'s over', 'Too many bad choices end the game. How you play decides who comes to save you.'],
+      ['sign', 'Your own story', 'After your uncle\'s five shops, it\'s about you. New people, new choices, bigger dreams.'],
+      ['hotdog', 'A wilder lunch rush', 'Faster, louder, and there is a pigeon. Serve eight in a row to start a fever.'],
+      ['paper', 'A paper worth reading', 'Pick a story and earn money if it comes true. Check who wrote it first.'],
+      ['coins', 'A free chest every day', 'Come back each day for a bigger one.'],
     ],
-    fixed: [
-      'The boat to Costa Plenty no longer jumps.',
-    ],
+    fixed: ['A prettier city, a smooth boat ride to Costa Plenty, and menus you can pull down with your thumb.'],
     ad: 'LOU\'S TOWING. We hope we never meet. We usually do.',
   },
   {

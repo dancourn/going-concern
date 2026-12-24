@@ -24,7 +24,7 @@ export class Set {
   /** Cuts to whoever is waiting. */
   meet(): void { this.city.meet(); }
   label(site: SiteId, text: string, look = ''): void { this.city.tag(site, `<b>${text}</b>`, `sign ${look}`); }
-  hit(cue: Cue): void { this.sound.play(cue); this.city.jolt(); buzz(25); }
+  hit(cue: Cue): void { this.sound.play(cue); this.city.jolt(); buzz('thud'); }
   open(site: SiteId, name: string): void { this.city.power(site, true); this.city.celebrate(site, 'sparks'); this.label(site, name); this.sound.play('ding'); }
   dark(site: SiteId): void { this.city.power(site, false); this.city.hidePins(); this.label(site, 'Closed', 'shut'); this.hit('slam'); }
   taken(site: SiteId): void { this.label(site, 'Worthington', 'taken'); this.hit('stamp'); }
@@ -84,7 +84,7 @@ export async function show({ city, sound, curtain }: Studio, reel: Reel, before:
     start(reel.last); part('.go').focus({ preventScroll: true });
     const pressed = new Promise((done) => part('.go').addEventListener('click', done, { once: true })), due = [...(reel.last.cues ?? [])];
     void city.tween(reel.last.secs, (k) => { while (due.length && due[0]![0] <= k * reel.last!.secs) due.shift()![1](); });
-    await pressed; due.length = 0; sound.play('open'); buzz(30);
+    await pressed; due.length = 0; sound.play('open'); buzz('thud');
   }
   sound.shush();
   await curtain.over(() => { city.cut(); city.age(false); layer.remove(); sound.under(false); city.wrap(); return after(); }, reel.last?.kind === 'noted' ? 'coin' : 'light');

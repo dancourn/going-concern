@@ -4,7 +4,7 @@ import { KINDS, carShapes, personShape } from './bodies';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildFields, type Fields } from './fields';
-import { asphalt, canvas, facade, glow, lettering, paving, puff, seeded, storefront, texture, type Wall } from './textures';
+import { streets, canvas, facade, glow, lettering, paving, puff, seeded, storefront, texture, type Wall } from './textures';
 
 /** Blocks sit on a square grid. The camera looks from +x +z, so every block shows its front corner. */
 export const PITCH = 30, HALF = 10.5, REACH = 2;
@@ -75,7 +75,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   const pond = std({ color: 0x2f9fc0, roughness: 0.06, metalness: 0.3 });
 
   // Ground
-  const a = asphalt(true); yield; const p = paving(); yield;
+  const a = streets(); yield; const p = paving(); yield;
   const road = std({ color: 0xb8bcc8, map: texture(a.map, true, 30, 30), roughnessMap: texture(a.rough, false, 30, 30), normalMap: texture(a.normal, false, 180, 180), normalScale: new THREE.Vector2(0.5, 0.5) });
   const walk = std({ map: texture(p.map, true, 0.2, 0.2), roughnessMap: texture(p.rough, false, 0.2, 0.2), normalMap: texture(p.normal, false, 0.2, 0.2) });
   const soil = std({ color: 0xb98d62, roughness: 0.95 });

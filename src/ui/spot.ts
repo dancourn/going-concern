@@ -8,6 +8,8 @@ const GLIDE = 760, EDGE = 6;
 /** Falls in, goes a little too far, and comes back. */
 const settle = (k: number): number => 1 - Math.exp(-6.2 * k) * Math.cos(8.4 * k);
 
+/** How far down its menu something is, however much the menu is still bouncing. */
+const below = (el: HTMLElement, sheet: HTMLElement): number => { let y = -sheet.offsetTop - 12; for (let e: HTMLElement | null = el; e && e.contains(sheet) === false; e = e.offsetParent as HTMLElement | null) y += e === sheet ? sheet.offsetTop : e.offsetTop; return y; };
 /** Marge's lamp: everything goes dark except one thing, the light closes in on it, and she says a line about it. Any tap turns it off, and still does what it was meant to. */
 export class Spot {
   private lit: { target: HTMLElement; since: number } | null = null;
@@ -17,7 +19,7 @@ export class Spot {
     const target = document.querySelector<HTMLElement>(selector);
     if (!target) throw new Error(`Nothing on screen matches "${selector}"`);
     this.host.innerHTML = `<div class="beam"><i></i><i></i></div><div class="hey"><p>${rich(say)}</p>${pic('marge')}</div>`;
-    target.closest('.sheet') && target.scrollIntoView({ behavior: settings.calm ? 'auto' : 'smooth', block: 'start' });
+    const sheet = target.closest<HTMLElement>('.sheet'); if (sheet && sheet !== target) sheet.scrollTo({ top: below(target, sheet), behavior: settings.calm ? 'auto' : 'smooth' });
     const mine = this.lit = { target, since: performance.now() };
     const follow = (): void => { if (this.lit !== mine) return; if (!target.isConnected) return this.off(); this.place(target, (performance.now() - mine.since) / GLIDE); requestAnimationFrame(follow); };
     follow();

@@ -107,6 +107,16 @@ void main() {
   gl_FragColor = vec4( c * f.a + f.rgb, 1. );
 }`;
 
+/** The finished picture, four times smaller and in every size below that. Blurring starts from here, so it is smooth instead of grainy. */
+export class SmallPass extends Pass {
+  readonly target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  private readonly copy = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 u; void main(){ gl_FragColor=texture2D(tDiffuse,u); }', depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tDiffuse: { value: null } } });
+  private readonly quad = new FullScreenQuad(this.copy);
+  constructor() { super(); this.needsSwap = false; }
+  override setSize(w: number, h: number): void { this.target.setSize(Math.ceil(w / 4), Math.ceil(h / 4)); }
+  override render(r: THREE.WebGLRenderer, _: THREE.WebGLRenderTarget, now: THREE.WebGLRenderTarget): void { this.copy.uniforms['tDiffuse']!.value = now.texture; r.setRenderTarget(this.target); this.quad.render(r); }
+}
+
 /** Takes the picture, edges smoothed, then adds the air to it. Everything after this only touches a flat picture. */
 export class AirPass extends Pass {
   /** What the scene is drawn into. The only target that needs smoothing or depth. */

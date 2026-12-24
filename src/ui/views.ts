@@ -1,3 +1,4 @@
+import { premium } from '../sim/worries';
 import { CAST, type CharacterId, roleOf } from '../content/cast';
 import { eventBy } from '../content/visitors';
 import { CITIES } from '../content/cities';
@@ -5,7 +6,7 @@ import { FIRSTS } from '../content/firsts';
 import { LAST_LEVEL, LEVELS, album, goalOf, isOpen, isPhoto, metAt, levelAfter, nextPrize, prizeAt, type Photo } from '../content/levels';
 import { FIVE, OWN, boardOf, isBack, lostShop, type Board } from '../content/quest';
 import { say } from '../content/said';
-import { settings } from '../settings';
+import { canBuzz, settings } from '../settings';
 import { BRIEF, HELP, type Menu, type Tip } from '../content/guide';
 import { EDITIONS, type Edition } from '../content/editions';
 import { MANAGERS, SITES } from '../content/sites';
@@ -148,6 +149,7 @@ function vault(s: State): string {
 }
 
 const PART = ['#22b07d', '#3f8cff', '#ffc531', '#a58be8', '#f0452e'];
+const insuranceNote = (s: State): string => (s.insured ? `${money(premium(s))} a month. When something breaks, they pay.` : `${money(premium(s))} a month. Without it, every repair is on you.`);
 export function moneySheet(s: State, d: Draft): string {
   const offers = new Offers(s, d), pick = (o: Choice, change?: string): Choice => offers.add(o, change);
   const offer = bankOffer(s), own: [string, number][] = [['Cash', s.cash], ['Owed to you', owedToYou(s)], ['Equipment', equipment(s)], ['Other assets', holdings(s)]], owe: [string, number][] = [['Debt', debt(s)], ['Your partners', investorsPart(s)]];
@@ -165,7 +167,7 @@ ${s.history.length > 1 ? part('Net worth over time', spark(s)) : ''}
 ${part('What you owe', s.loans.length ? `<div class="opts">${s.loans.map((l) => { const pay = Math.min(l.balance, Math.max(500, Math.floor((s.cash * 0.25) / 100) * 100)); return row(pick({ act: `repay:${l.id}:${pay}`, pic: pic('handshake'), title: l.label, note: `${money(l.balance)} left at ${(l.rate * 100).toFixed(1)}% a year. Takes ${money(l.payment)} a month.`, price: `Pay ${money(pay)}`, off: s.cash < pay }, `Leaves ${money(l.balance - pay)} owing, and ${money(s.cash - pay)} in the bank.`)); }).join('')}</div>` : '<p class="note">Nothing. Marge has poured herself a small sherry.</p>')}
 ${s.partners.length || (isOpen(s, 'pitch') && canPitch(s)) ? part('Who owns it', `<div class="opts">${s.partners.map((p) => { const price = buyBackPrice(s, p.who), pct = Math.round(p.share * 100); return row(pick({ act: `buyback:${p.who}`, pic: face(p.who), title: `${CAST[p.who].name}, ${pct}%`, note: `Gets ${pct / 2}% of every month's profit. Tap to buy them out.`, price: money(price), off: s.cash < price }, `You keep the whole ${pct}% again. ${money(s.cash - price)} left in the bank.`)); }).join('')}${isOpen(s, 'pitch') && canPitch(s) ? row({ act: 'play:pitch', pic: pic('mic'), title: 'Go on The Deep End', note: 'Sell a share for cash, on live TV. Once a year.' }) : ''}</div>`, `You own ${Math.round((1 - soldShare(s)) * 100)}%`) : ''}
 ${isOpen(s, 'tax') && s.taxable > 0 ? part('Tax building up', `<p class="note">A fifth of ${money(s.taxable)} in profit since Walter's last visit. He comes back in April.</p>`, money(s.taxable * TAX_RATE)) : ''}
-${isOpen(s, 'exchange') ? part('The exchange', `<div class="opts">${row({ act: 'open:exchange', pic: pic('coins'), title: 'Go to the great hall', note: `Shares in five companies${isOpen(s, 'takeover') ? ', and one you have heard of' : ''}. Trading takes no moves.` })}</div>`) : ''}${part('First Reluctant Bank', `${quote('penelope', offer.reason, `Your credit score: ${Math.round(s.credit)} of 100`)}${bank}`)}`, offers.foot);
+${isOpen(s, 'exchange') ? part('The exchange', `<div class="opts">${row({ act: 'open:exchange', pic: pic('coins'), title: 'Go to the great hall', note: `Shares in five companies${isOpen(s, 'takeover') ? ', and one you have heard of' : ''}. Trading takes no moves.` })}</div>`) : ''}${part('When something breaks', `<div class="opts">${s.insured ? row({ act: '', pic: face('gil'), title: 'You are insured', note: insuranceNote(s), off: true, on: true }) : row(pick({ act: 'insure', pic: face('gil'), title: 'Get insured', note: insuranceNote(s) }, `Something small off every month, so nothing big ever lands on you at once.`))}</div>`)}${part('First Reluctant Bank', `${quote('penelope', offer.reason, `Your credit score: ${Math.round(s.credit)} of 100`)}${bank}`)}`, offers.foot);
 }
 
 export function loanTerms(s: State, amount: number): string {
@@ -196,7 +198,7 @@ export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
   const wear = OUTFITS.findIndex((o) => o.id === s.outfit), better = OUTFITS[wear + 1];
   return object('desk', `<div class="wallpaper lid">${pic(s.outfit)}<h2>The office</h2>${tools()}</div>`, `${help('office', d)}
 ${part('The story so far', `${chapterAt(s.level) >= OWN_NAME ? `<p class="before">Your uncle\'s five shops: all yours</p>` : ''}${board(s)}<p class="note">${rich(CHAPTERS[chapterAt(s.level)]!.opening)} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p>${films(s)}`, `Chapter ${chapterAt(s.level) + 1}`)}
-${s.level > 1 ? part('Today', `<div class="opts">${row({ act: 'chest', pic: pic('gold'), title: 'The daily chest', note: 'One a day, and a little more for every day in a row.' })}</div>`) : ''}
+${s.level > 1 ? part('Today', `<div class="opts">${row({ act: 'chest', pic: `<i class="chesty">${chestArt}</i>`, title: 'The daily chest', note: 'One a day, and a little more for every day in a row.' })}</div>`) : ''}
 ${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.city !== 'lowside' ? 'The table is in Lowside. The cards don\'t travel well.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
 ${ideasPart(s)}${s.spells.length ? part('Going on right now', spellStrip(s, null)) : ''}${part('Wall of Firsts', `<div class="shelf">${FIRSTS.map((f) => (s.firsts[f.id] !== undefined ? `<button class="medal" data-do="first:${f.id}" aria-label="${f.title}">${glyph(f.glyph)}</button>` : '<div class="medal none">?</div>')).join('')}</div>`, `${have.length} of ${FIRSTS.length}`)}
@@ -326,7 +328,7 @@ const HELPLESS = 'This browser is drawing the city **without your graphics card*
 export const slowNote = (): string => `<div class="toast col" data-leave="up">${pic('eye')}<p><b>Running without your graphics card</b><small>Settings says how to fix it</small></p></div>`;
 
 export function settingsPanel(playing: boolean, how: Running): string {
-  return panel('settings', 'Settings', `<section>${slide('music', 'Music')}${slide('effects', 'Sound effects')}</section><section>${'vibrate' in navigator && !framed ? flip('buzz', 'Vibration', 'A small tap when something lands') : ''}${flip('calm', 'Less motion', 'Shorter, gentler animations')}${flip('saver', 'Simple graphics', 'Smoother, and easier on the battery')}</section>
+  return panel('settings', 'Settings', `<section>${slide('music', 'Music')}${slide('effects', 'Sound effects')}</section><section>${framed ? '' : canBuzz ? flip('buzz', 'Vibration', 'Feel the coins, the bad news and the jackpots') : navigator.maxTouchPoints > 0 ? '<div class="set off"><span>Vibration<small>iPhone browsers don\'t allow this yet. It will work in the App Store version.</small></span></div>' : ''}${flip('calm', 'Less motion', 'Shorter, gentler animations')}${flip('saver', 'Simple graphics', 'Smoother, and easier on the battery')}</section>
 <section><div class="two"><button class="go alt" data-do="extra">What’s new</button><button class="go alt" data-do="info">${ICON.info}How to play</button></div>${playing ? `<div class="two"><button class="go alt" data-do="replay">Replay the tour</button><button class="go alt" data-do="totitle">Quit to title</button></div>` : ''}<button class="go alt" data-do="credits">Credits</button></section>${how.unaided ? `<p class="shock">${rich(HELPLESS)}</p>` : ''}<p class="note">Your game saves by itself, on this device. ${how.speed} pictures a second, drawn by ${how.unaided ? 'the processor' : how.card}.</p>`);
 }
 

@@ -4,6 +4,8 @@ import { settings } from '../settings';
 const LEAVE: Record<string, Keyframe[]> = {
   /** A small hop first, the way you push off before a jump. */
   drop: [{ transform: 'translateY(-1.6%)', offset: 0.26 }, { transform: 'translateY(105%)' }],
+  /** Thrown out by a finger that is already on its way down. */
+  flung: [{ transform: 'translateY(105%)' }],
   fade: [{ opacity: 0 }],
   /** One note makes room for the next. */
   aside: [{ transform: 'translateX(-26px)', opacity: 0, offset: 0.6 }, { transform: 'translateX(-26px)', opacity: 0 }],
