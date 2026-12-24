@@ -58,15 +58,16 @@ const staffed = (s: State): boolean => s.shops.some((x) => x.staff > 0);
 const yours = (s: State) => s.shops.filter((x) => !x.manager);
 
 export const LOWSIDE_EVENTS: GameEvent[] = [
-  ...HAPPENINGS,
+  // Always the first to come by, once people can.
   {
-    id: 'will', who: 'morty', title: 'The reading of the will', when: () => false,
-    text: '"If you\'re hearing this, I\'m dead, and you\'re the only relative who never asked me for money. So here\'s the cart. Also the $12,000 I owe the bank. Sorry. The spatula is *lucky*."',
+    id: 'will', who: 'edna', title: 'The name is coming off', followUp: true, when: () => true,
+    text: '"I\'ve eaten here since *1974*, so I get an opinion. The paint is peeling. This morning your cart says MORT, and that\'s not funny to everybody. Fix his name, or put up your own. But whichever it is, *mean it*."',
     choices: [
       { label: "Keep Morty's name on the cart", hint: 'The regulars would like that', side: { pic: 'edna', gains: ['Reputation settles **6 higher**, for good', 'The regulars stay, and **owe Morty**'], loses: ['**3% fewer** strangers stop', "You'll be Morty's relative for a while"] }, run: (s) => { lean(s, 'champion'); rep(s, 6); remember(s, 'kept-name'); return 'Three regulars tear up. One asks if the tab transferred. It did not, but they stay anyway.'; } },
       { label: 'Repaint it. New name, new era', hint: 'Costs $250, turns heads', cost: 250, side: { pic: 'sign', gains: ['**6% more people**, for good', 'A big opening month. It is **yours**'], loses: ['Reputation settles **4 lower**', 'The regulars take their stories home'] }, run: (s) => { lean(s, 'builder'); spend(s, 'Fresh paint', 250, 'You told the city something new had arrived.'); buzz(s, 0.3); remember(s, 'rebranded'); return 'The paint is loud enough to hear. People cross the street, mostly toward you.'; } },
     ],
   },
+  ...HAPPENINGS,
   {
     id: 'sal-early', who: 'sal', title: "Sal's short this month", when: (s) => s.month >= 2,
     text: '"I hate to ask. My freezer died and the bank won\'t pick up. Could you pay me $900 up front? You\'d get it back in sausages over the next three months. I\'d remember it."',

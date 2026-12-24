@@ -11,7 +11,7 @@ import { DISHES, DISH_IDS } from '../src/content/dishes';
 import { IDEAS } from '../src/content/ideas';
 import { BUILDS, BUILD_IDS } from '../src/content/land';
 import { STOCKS, STOCK_IDS } from '../src/content/stocks';
-import { LEVELS, levelAfter } from '../src/content/levels';
+import { LEVELS, isPhoto, levelAfter } from '../src/content/levels';
 import { EDITIONS } from '../src/content/editions';
 import { STYLES, songFor } from '../src/audio/score';
 import { SITES } from '../src/content/sites';
@@ -46,7 +46,7 @@ describe('a game of your own', () => {
 
 describe('everything on show', () => {
   it('has a picture', () => {
-    const all = [...DISH_IDS, ...BUILD_IDS, ...Object.values(IDEAS).map((x) => x.pic), ...Object.values(STOCKS).map((x) => x.pic), ...LEVELS.flatMap((l) => l.opens?.pic ?? []), ...EDITIONS.flatMap((e) => [e.pic, ...e.fresh.map((x) => x[0])])];
+    const all = [...DISH_IDS, ...BUILD_IDS, ...Object.values(IDEAS).map((x) => x.pic), ...Object.values(STOCKS).map((x) => x.pic), ...LEVELS.flatMap((l) => isPhoto(l.opens) ? l.opens.photo : l.opens.pic), ...EDITIONS.flatMap((e) => [e.pic, ...e.fresh.map((x) => x[0])])];
     for (const id of all) expect(() => pic(id), id).not.toThrow();
     expect(Object.keys(DISHES).length).toBe(16); expect(Object.keys(BUILDS).length).toBe(8);
   });

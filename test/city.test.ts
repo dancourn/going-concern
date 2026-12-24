@@ -76,10 +76,11 @@ describe('two cities', () => {
 
 describe('goals', () => {
   it('pay out on the spot when you meet them, and at the end of the month when they were met before it began', () => {
-    const s = newGame(1, 0); s.phase = 'plan'; s.event = null; s.level = kiosk; s.cash = 9000; s.waits = goalMet(s); expect(s.waits).toBe(false);
+    const s = newGame(1, 0); s.phase = 'plan'; s.event = null; s.level = kiosk; s.leveled = 0; s.cash = 9000; s.waits = goalMet(s); expect(s.waits).toBe(false);
     expect(achieve(s, () => openShop(s, 'station'))).toBe(true); expect(s.level).toBe(kiosk + 1);
     s.level = kiosk - 1; s.cash = 50000; s.waits = goalMet(s); expect(s.waits).toBe(true); expect(achieve(s, () => {})).toBe(false);
     endMonth(s); nextMonth(s); expect(s.level).toBe(kiosk);
+    expect(s.leveled).toBe(s.month); s.waits = false; s.shops.pop(); s.cash = 9000; expect(achieve(s, () => openShop(s, 'station'))).toBe(false); expect(s.waits).toBe(true); // one level a month
   });
   it('never stop, and nothing breaks after the last thing that has been built', () => {
     for (let seed = 1; seed <= 12; seed++) {
@@ -96,11 +97,16 @@ describe('old saves', () => {
     expect(Object.keys(saves).length).toBeGreaterThan(5);
     for (const raw of Object.values(saves)) {
       const old = JSON.parse(raw) as { cash: number; month: number; level: number; shops: unknown[]; phase: string };
-      const s = openSave(raw); expect(s.version).toBe(5); expect(s.city).toBe('lowside'); expect([s.cash, s.month, s.shops.length, s.phase]).toEqual([old.cash, old.month, old.shops.length, old.phase]); expect(isOpen(s, 'costa')).toBe(false);
+      const s = openSave(raw); expect(s.version).toBe(6); expect(s.city).toBe('lowside'); expect([s.cash, s.month, s.shops.length, s.phase]).toEqual([old.cash, old.month, old.shops.length, old.phase]); expect(isOpen(s, 'costa')).toBe(false);
       expect(openSave(JSON.stringify(s))).toEqual(s);
       if (s.phase === 'report') nextMonth(s);
       settle(s); endMonth(s); nextMonth(s); for (let m = 0; m < 24; m++) audited(s, sensible);
     }
+  });
+  it('keep everything they had opened, and nobody is sent back to the start', () => {
+    const { leveled: _, ...now } = newGame(1, 0), at = (level: number): State => openSave(JSON.stringify({ ...now, version: 5, level }));
+    expect(at(1).level).toBe(1); expect(isOpen(at(17), 'plaza')).toBe(true); expect(isOpen(at(17), 'street')).toBe(false); expect(isOpen(at(38), 'crown')).toBe(true); expect(at(39).level).toBe(LAST_LEVEL); expect(at(42).level).toBe(LAST_LEVEL + 3);
+    for (let l = 2; l <= 38; l++) expect(at(l).level).toBeGreaterThan(at(l - 1).level - 1);
   });
   it('are refused when they come from somewhere unknown', () => { expect(() => openSave('{"version":2}')).toThrow(/version 2/); });
 });

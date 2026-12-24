@@ -170,10 +170,12 @@ export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored' | 'you-line
 export interface History { month: number; cash: number; profit: number; made: number; netWorth: number }
 
 export interface State {
-  version: 5;
+  version: 6;
   /** One goal per level. Reaching it opens one new thing. */
   level: number;
-  /** The goal was met before this month began, so it pays out at the end of it. */
+  /** The month you reached it. */
+  leveled: number;
+  /** The goal is already met, and pays out at the end of the month. */
   waits: boolean;
   rng: number;
   month: number;

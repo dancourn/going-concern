@@ -5,6 +5,7 @@ import { hasLove } from '../sim/tastes';
 import { chance } from '../sim/rng';
 import { remember } from '../sim/wire';
 import { DISHES } from './dishes';
+import { isOpen } from './levels';
 import { SITES } from './sites';
 import type { GameEvent } from './events';
 
@@ -143,7 +144,7 @@ export const HAPPENINGS: GameEvent[] = [
       { label: 'Fix everything he found', hint: 'Crews serve 6% more for a year', price: size(800), run: (s) => { s.traits.builder += 1; spend(s, 'Repairs', size(800)(s), 'A shelf, a step, a wire, a second shelf.'); spell(s, 'Nothing falls on anyone', true, 12, { speed: 1.06 }); return 'Everything is bolted to something. Work goes faster when you aren\'t looking up.'; } },
       { label: 'Ignore him', hint: 'Two times in three, nothing happens', run: (s) => { if (chance(s, 0.66)) return 'Nothing falls. Gil seems, if anything, disappointed.'; surpriseBill(s, 'The shelf', size(1600)(s), 'It was heavy.'); return 'It was the shelf. It was *full*.'; } },
     ] },
-  { id: 'h-award', who: 'penelope', look: 'letter', again: 20, title: 'You have been nominated', when: (s) => s.level > 14, text: '"Small Business of the Year. The bank sponsors it. You would be amazed how often the winner has *an account with us*."',
+  { id: 'h-award', who: 'penelope', look: 'letter', again: 20, title: 'You have been nominated', when: (s) => isOpen(s, 'bank'), text: '"Small Business of the Year. The bank sponsors it. You would be amazed how often the winner has *an account with us*."',
     choices: [
       { label: 'Go, in your best shoes', hint: 'Win and people pay $0.50 more for 6 months', price: size(300), run: (s) => { spend(s, 'Table for ten', size(300)(s), 'The chicken was dry.'); if (chance(s, 0.55)) { s.credit = clamp(s.credit + 8, 0, 100); spell(s, 'Business of the Year', true, 6, { worth: 0.5 }); remember(s, 'award'); return 'You win. You thank Marge, Morty, and by accident a man called Colin. The bank likes you more now.'; } return 'You lose to a shop that sells candles for dogs. The speech is very moving.'; } },
       { label: 'Send Marge', hint: 'Your credit score goes up 6', run: (s) => { s.credit = clamp(s.credit + 6, 0, 100); return 'She comes home at four in the morning with two loan officers and the centerpiece.'; } },

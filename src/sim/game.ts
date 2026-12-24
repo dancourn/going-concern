@@ -6,7 +6,7 @@ import { GONE } from '../content/bonds';
 import { welcome } from './standing';
 import { CAST } from '../content/cast';
 import { FIRSTS } from '../content/firsts';
-import { goalMet, isOpen } from '../content/levels';
+import { LEVELS, goalMet, isOpen } from '../content/levels';
 import type { FlowId, Report, Scene, SiteId, State } from './types';
 import { allShops, debt, netWorth, paymentFor, post } from './books';
 import { WEAR, runBranch } from './cities';
@@ -47,14 +47,14 @@ export const freshStart = (seed: number): Pick<State, 'tastes' | 'known' | 'craz
 
 export function newGame(seed: number, now: number): State {
   const s: State = {
-    version: 5, ...freshStart(seed), level: 1, waits: false, rng: seed, month: 1, phase: 'event', moves: 3, cash: 1800, openingCash: 1800,
+    version: 6, ...freshStart(seed), level: 1, leveled: 1, waits: false, rng: seed, month: 1, phase: 'plan', moves: 3, cash: 1800, openingCash: 1800,
     city: 'lowside', branches: [],
     shops: [{ site: 'corner', dish: 'dogs', price: 3, staff: 0, supplier: 'standard', kitchen: 1, looks: 0, reputation: 45, buzz: 1, rent: SITES.corner.rent, equipment: 2400, manager: null, shut: null, served: 0, last: null }],
     ownerAt: 'corner',
     loans: [{ id: 'morty', label: "Morty's debt", balance: 12000, rate: 0.14, payment: paymentFor(12000, 0.14, 48) }],
     receivables: [], holdings: [], partners: [], taxable: 0, credit: 42, insured: false, ingredientDeal: 1, staffSkill: 1,
     traits: { shark: 0, builder: 0, gambler: 0, champion: 0 },
-    memories: {}, eventsSeen: {}, event: 'will', scene: null, wire: [], market: { mood: 'calm', left: 0 }, outfit: 'you-wrinkled',
+    memories: {}, eventsSeen: {}, event: null, scene: null, wire: [], market: { mood: 'calm', left: 0 }, outfit: 'you-wrinkled',
     rival: { price: 5.5, quality: 62, reach: { corner: 0, station: 0, plaza: 0, stadium: 0, diner: 0, boardwalk: 0, sands: 0, port: 0, hotel: 0, pier: 0 }, grudge: 0, lessons: [], losingStreak: 0, returnsOn: null, defeats: 0 },
     paper: { lead: '', leadBody: '', headlines: [], ad: '' },
     ledger: [], flows: null, report: null, history: [], firsts: {}, newFirsts: [], lastSeen: now,
@@ -178,13 +178,15 @@ function moneyMap(s: State): Record<FlowId, number> {
 const IDEA_EVERY = 3;
 function levelUp(s: State): void {
   s.level += 1;
+  s.leveled = s.month;
   if (isOpen(s, 'ideas') && s.level % IDEA_EVERY === 0 && ideasLeft(s)) s.ideasDue += 1;
   s.waits = goalMet(s);
 }
-/** Does something, and levels up on the spot if that is what completed the goal. */
+/** Does something, and levels up on the spot if that is what completed the goal. One level a month is plenty: the next one waits for the end of it. */
 export function achieve(s: State, act: () => void): boolean {
   act();
   if (s.waits || s.phase !== 'plan' || !goalMet(s)) return false;
+  if (s.leveled === s.month) { s.waits = true; return false; }
   levelUp(s);
   return true;
 }
@@ -252,6 +254,8 @@ function pickCall(s: State): string | null {
 /** Months until the same thing can go wrong again. */
 const CALL_AGAIN = 12;
 
+/** How likely somebody is to come by in a month: quiet at first, and busier the further you get. */
+const KNOCKS = { first: 0.3, more: 0.4 };
 function pickEvent(s: State): string | null {
   if (!isOpen(s, 'visitors')) return null;
   const call = pickCall(s);
@@ -262,7 +266,7 @@ function pickEvent(s: State): string | null {
   if (urgent.length > 0) { if (big(urgent[0]!)) s.memories['story-told'] = s.month; return urgent[0]!.id; }
   const settled = Object.keys(s.eventsSeen).length > 2; // the first two visitors come straight away
   const others = ready.filter((e) => !big(e));
-  if (others.length === 0 || (settled && !chance(s, 0.5))) return null;
+  if (others.length === 0 || (settled && !chance(s, KNOCKS.first + KNOCKS.more * Math.min(1, s.level / LEVELS.length)))) return null;
   return pick(s, others).id;
 }
 

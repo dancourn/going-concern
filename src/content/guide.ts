@@ -29,23 +29,23 @@ const map = (v: View): boolean => v.s.phase === 'plan' && !v.menu && !v.vision;
 
 /** The whole game in four lines. Everyone sees it: at the end of the tour, or straight away if they skip it. */
 export const BRIEF: [string, string][] = [
-  ['hotdog', '**Tap your cart** and set a price. Too low and you give money away. Too high and nobody stops.'],
-  ['paper', '**End the month** to see what you sold. Tap any line on the receipt to see why.'],
-  ['key', '**Reach the goal** at the top of the screen. Each one opens something new.'],
+  ['key', "**Win back Morty's shops.** He had five. The Worthingtons took four."],
+  ['hotdog', '**Tap your cart** and set a price. Then **end the month** to see how it sold.'],
+  ['crown', '**Reach the goal** at the top. Each one is a step closer. Tap it to see **why**.'],
   ['coins', "**Don't run out of cash.** Rent and debt come due every month, busy or not."],
 ];
 
 /** Marge walks you through your first real month. Skipping jumps to the last step. */
 export const TOUR: Step[] = [
-  { say: "I'm *Marge*. I did your uncle Morty's books for 31 years, and I'm keeping his letters for you. First, this cart has to pay its way.", next: "Let's go", ready: map },
+  { say: "I'm *Marge*. I did Morty's books for 31 years. He lost four shops, and we're getting them back. *First, this cart has to pay its way.*", next: "Let's go", ready: map },
   { say: "That's it, down there. *Tap your cart*.", target: '.pin.mine', ready: map, done: (v) => v.menu === 'shop' },
   { say: 'At $3 you sell out by noon. **Every day.** People would pay more. Tap *plus* a few times.', target: '.dial', ready: (v) => v.menu === 'shop', done: (v) => v.s.shops[0]!.price >= 4 },
   { say: 'Red pays for the food. **Green is yours**, and it still has to cover the rent.', target: '.split', next: 'Got it', ready: (v) => v.menu === 'shop' },
   { say: "That'll do. *Close up*, and let's see if they buy.", target: '.x', ready: (v) => v.menu === 'shop', done: (v) => !v.menu },
-  { say: "This is your **goal**. Reach it and something new opens. There's always exactly one.", target: '.goal', next: 'Got it', ready: map },
+  { say: "This is your **goal**. There's only ever one, and each one gets us closer to the next shop. Tap it when you want to know why.", target: '.goal', next: 'Got it', ready: map },
   { say: 'Now *end the month* and see how you did.', target: '.deck .go', ready: map, done: (v) => v.s.phase !== 'plan' },
   { say: 'Every dollar that came or went is on here. *Tap any line* and it tells you why.', target: '.lines details', free: true, ready: (v) => v.menu === 'report', done: (v) => v.opened || v.s.phase !== 'report' },
-  { say: 'The short version:', points: BRIEF, next: 'Got it', ready: map },
+  { say: 'So here\'s *the whole plan*.', points: BRIEF, next: "Let's get them back", ready: map },
 ];
 
 export interface Tip { id: string; title: string; text: string; needs?: Unlock; when: (s: State) => boolean }

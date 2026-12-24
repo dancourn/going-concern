@@ -23,7 +23,8 @@ export class Guide {
 
   get touring(): boolean { return this.progress.step < TOUR.length; }
   get notebook(): Tip[] { return TIPS.filter((t) => this.progress.seen.includes(t.id)); }
-  tip(s: State): Tip | null { return this.touring || s.phase !== 'plan' ? null : (TIPS.find((t) => !this.progress.seen.includes(t.id) && (t.needs === undefined || isOpen(s, t.needs)) && t.when(s)) ?? null); }
+  /** Marge keeps quiet in a month that already brought something new. */
+  tip(s: State): Tip | null { return this.touring || s.phase !== 'plan' || s.leveled === s.month ? null : (TIPS.find((t) => !this.progress.seen.includes(t.id) && (t.needs === undefined || isOpen(s, t.needs)) && t.when(s)) ?? null); }
   /** Files the tip away in the notebook. */
   heard(id: string): void { this.progress.seen.push(id); this.save(); }
 

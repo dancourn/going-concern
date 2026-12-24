@@ -16,7 +16,7 @@ import { DISHES } from '../src/content/dishes';
 import { STOCK_IDS } from '../src/content/stocks';
 import { bound } from '../src/sim/lease';
 import { allShops, equity } from '../src/sim/books';
-import { advertise, bankOffer, canShut, closeForSeason, hire, hireManager, isHired, letGo, openShop, setPrice, setSupplier, shopAt, takeLoan, upgrade, kitchenCost } from '../src/sim/actions';
+import { advertise, bankOffer, canShut, closeForSeason, hire, hireManager, isHired, letGo, openShop, setPrice, setSupplier, shopAt, repay, takeLoan, upgrade, kitchenCost } from '../src/sim/actions';
 import { deputies, forecast, passage, sail } from '../src/sim/cities';
 import { canSay, costOf } from '../src/content/events';
 import { eventBy } from '../src/content/visitors';
@@ -24,7 +24,7 @@ import { sitesIn } from '../src/content/cities';
 import { MANAGERS, SITES } from '../src/content/sites';
 import { managerPlan, trade } from '../src/sim/market';
 import { random } from '../src/sim/rng';
-import { isOpen, siteOpen } from '../src/content/levels';
+import { goalOf, isOpen, siteOpen } from '../src/content/levels';
 
 export const affordable = (s: State) => eventBy(s.event!).choices.flatMap((c, i) => (canSay(s, c) && (costOf(s, c) === 0 || s.cash >= costOf(s, c)) ? [i] : []));
 
@@ -113,18 +113,19 @@ export function sensible(s: State): void {
   if (s.moves < 1) return;
   if (s.city === 'costa') return islander(s);
   if (isOpen(s, 'costa') && s.cash > passage(s, 'costa') + 20000 && deputies(s).length > 0) { const best = deputies(s).sort((a, b) => forecast(s, 'costa', b) - forecast(s, 'costa', a))[0]!; sail(s, 'costa', best); return islander(s); }
+  const aim = goalOf(s).text, crowd = aim.startsWith('Serve 1,100'), queue = aim.startsWith('Serve 11,000');
   const managers: ManagerId[] = ['priya', 'gus', 'dale', 'brenda'], c = s.shops[0]!, act = () => s.moves > 0;
   const price = (): void => { for (const shop of s.shops) if (!shop.manager) { let best = { p: shop.price, v: -1e9 }; for (let p = 2.5; p < 12; p += 0.25) { const v = trade(s, shop, [], p).profit; if (v > best.v) best = { p, v }; } shop.price = best.p; } };
   price();
   if (isOpen(s, 'managers')) for (const shop of s.shops) if (act() && !shop.manager && shop.site !== s.ownerAt) { const m = managers.find((x) => !isHired(s, x)); if (m) hireManager(s, shop.site, m); }
   if (act() && isOpen(s, 'managers') && !c.manager && s.shops.length > 1) { const m = managers.find((x) => !isHired(s, x)); if (m) hireManager(s, 'corner', m); }
-  for (const shop of s.shops) if (isOpen(s, 'crew') && !shop.manager && act() && trade(s, shop, [], shop.price, shop.staff + 1).profit > trade(s, shop, []).profit - (s.level === 2 ? 1500 : 0) && shop.staff < 5) { hire(s, shop.site); if (s.level === 2) shop.price = 4.25; else price(); }
-  if (act() && s.level === 3 && s.cash > kitchenCost(c)) upgrade(s, 'corner', c.looks <= c.kitchen - 1 && s.cash > 1300 ? 'looks' : 'kitchen');
+  for (const shop of s.shops) if (isOpen(s, 'crew') && !shop.manager && act() && trade(s, shop, [], shop.price, shop.staff + 1).profit > trade(s, shop, []).profit - (crowd ? 1500 : 0) && shop.staff < 5) { hire(s, shop.site); if (crowd) shop.price = 4.25; else price(); }
+  if (act() && aim === 'Buy an upgrade' && s.cash > kitchenCost(c)) upgrade(s, 'corner', c.looks <= c.kitchen - 1 && s.cash > 1300 ? 'looks' : 'kitchen');
   if (act() && isOpen(s, 'suppliers') && c.supplier !== 'butcher' && !c.manager) { setSupplier(s, 'corner', 'butcher'); price(); }
   const next = sitesIn(s.city).find((k) => siteOpen(s, k) && !s.shops.some((x) => x.site === k));
   if (act() && next && s.cash > SITES[next].openCost + 2500) lease(s, next);
-  if (act() && s.level === 20 && s.cash > 6000 && !s.shops[1]!.manager) advertise(s, s.shops[1]!.site, 'flyers');
-  if (act() && s.level === 20 && s.cash > 6000) advertise(s, 'corner', 'flyers');
+  if (act() && queue && s.cash > 6000 && !s.shops[1]!.manager) advertise(s, s.shops[1]!.site, 'flyers');
+  if (act() && queue && s.cash > 6000) advertise(s, 'corner', 'flyers');
   const least = s.shops.reduce((a, x) => (x.kitchen < a.kitchen ? x : a));
   if (act() && s.shops.length > 1 && s.cash > kitchenCost(least) + 9000) upgrade(s, least.site, 'kitchen');
 }
@@ -144,16 +145,18 @@ function islander(s: State): void {
 
 /** What the same person does with everything that isn't a stand: tries dishes, buys land, trades a little, and buys the company. */
 function owner(s: State): void {
+  const aim = goalOf(s).text;
   const can = (keep = 0): boolean => s.moves > 0 && s.cash > keep, bills = 1500 + allShops(s).reduce((a, x) => a + x.rent + x.staff * 1700, 0);
   if (isOpen(s, 'menu')) for (const shop of s.shops) {
     const love = dishesOpen(s).filter((d) => knows(s, shop.site, d) && tasteOf(s, shop.site, d) === 'love' && DISHES[d].setup < s.cash - bills).sort((a, b) => DISHES[b].worth - DISHES[a].worth)[0];
     if (can() && love && tasteOf(s, shop.site, shop.dish) !== 'love') serve(s, shop.site, love);
     else if (can(bills) && !dishesOpen(s).some((d) => knows(s, shop.site, d) && tasteOf(s, shop.site, d) === 'love') && untried(s, shop.site).length) askAround(s, shop.site);
   }
-  if (s.level === 5 && can(500)) serve(s, 'corner', 'pretzel');
+  if (aim === 'Sell something new' && can(500)) serve(s, 'corner', 'pretzel');
+  const owed = s.loans.find((l) => l.id === 'morty'); if (owed && aim.startsWith('Pay off') && can(owed.balance + 1500)) repay(s, 'morty', owed.balance);
   if (isOpen(s, 'rush') && s.rushBest < 8 && canRush(s)) { startScene(s, 'rush'); playScene(s); }
   const cost = nextPlot(s);
-  if (isOpen(s, 'land') && cost !== null && can(cost + bills * (s.level === 15 ? 0 : 2))) build(s, BUILD_IDS[(s.land.length * 3 + Math.abs(s.tastes)) % 8]!);
+  if (isOpen(s, 'land') && cost !== null && can(cost + bills * (aim.startsWith('Build') ? 0 : 2))) build(s, BUILD_IDS[(s.land.length * 3 + Math.abs(s.tastes)) % 8]!);
   const at = s.land.findIndex((x) => x.size < biggest(s) && growCost(x) + bills * 3 < s.cash); if (at >= 0 && can()) enlarge(s, at);
   if (isOpen(s, 'exchange')) for (const id of STOCK_IDS) { const q = s.stocks[id], mean = q.past.reduce((a, b) => a + b, 0) / q.past.length; if (q.shares > 0 && valueOf(s, id) > q.paid * 1.15) sellShares(s, id); else if (q.past.length > 5 && q.price < mean * 0.93 && s.cash > bills * 2 && lot(s, id) > 0) buyShares(s, id); }
   if (isOpen(s, 'takeover') && pieceOf(s) > 0 && s.memories['stake'] !== s.month && stakePrice(s, pieceOf(s)) < s.cash - bills) buyStake(s);

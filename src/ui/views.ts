@@ -2,7 +2,8 @@ import { CAST, type CharacterId } from '../content/cast';
 import { eventBy } from '../content/visitors';
 import { CITIES } from '../content/cities';
 import { FIRSTS } from '../content/firsts';
-import { LAST_LEVEL, goalOf, isOpen, nextUnlock, openedAt } from '../content/levels';
+import { LAST_LEVEL, LEVELS, album, goalOf, isOpen, isPhoto, levelAfter, nextPrize, prizeAt, type Photo } from '../content/levels';
+import { isBack, known, lostShop } from '../content/quest';
 import { settings } from '../settings';
 import { BRIEF, HELP, type Menu, type Tip } from '../content/guide';
 import { EDITIONS, type Edition } from '../content/editions';
@@ -10,7 +11,6 @@ import { PICTURED } from '../content/news';
 import { MANAGERS, SITES, SUPPLIERS } from '../content/sites';
 import type { Entry, FlowId, ManagerId, SiteId, State, SupplierId, Trait } from '../sim/types';
 import { ADVERTS, SEVERANCE, bankOffer, canShut, isHired, kitchenCost, looksCost, reopens, resale, shopAt } from '../sim/actions';
-import { shopsIn } from '../sim/cities';
 import { debt, equipment, holdings, investorsPart, lastFlows, netWorth, owedToYou, paymentFor } from '../sim/books';
 import { buyBackPrice, soldShare } from '../sim/partners';
 import { canPitch } from '../sim/scenes/pitch';
@@ -81,15 +81,18 @@ const amount = (n: number, how: 'money' | 'count'): string => (how === 'money' ?
 /** What the city is saying about you right now. */
 export function ticker(s: State): string {
   const lines = onTheWire(s);
-  if (s.phase !== 'plan' || lines.length === 0) return '';
+  if (s.phase !== 'plan' || lines.length === 0 || !isOpen(s, 'visitors')) return ''; // nobody talks about you until somebody knows you
   const tape = lines.map((x) => `<span>${x}</span>`).join('');
   return `<div class="wire" data-key="wire-${s.wire[0]!.text.length}-${s.month}" role="status"><b>${isOpen(s, 'costa') ? CITIES[s.city].name : 'Live'}</b><div style="--long:${Math.round(lines.join('').length * 0.12 + 6)}s"><i>${tape}</i></div></div>`;
 }
 
-/** The one thing to aim for, and what it opens. */
+/** Morty's shops: the ones that are back, lit up, and the ones the Worthingtons still have. */
+export const board = (s: State, fresh: SiteId | null = null): string => `<span class="quest" role="img" aria-label="Morty's shops: ${known(s).map((x) => `${x.short}, ${isBack(s, x.site) ? 'yours' : 'not yet'}`).join('. ')}">${known(s).map((x) => `<span class="${isBack(s, x.site) ? 'lit' : ''} ${x.site === fresh ? 'fresh' : ''}"><i></i><small>${x.short}</small></span>`).join('')}</span>`;
+
+/** The one thing to aim for, what it's for, and what it opens. */
 export function goal(s: State, hint: boolean): string {
-  const g = goalOf(s), now = g.now(s), next = nextUnlock(s), done = now >= g.need;
-  return `<button class="goal ${done ? 'done' : ''}" data-key="goal" data-do="hint" aria-expanded="${hint}" aria-label="Level ${s.level}. ${g.text}"><span class="lvl">${s.level}</span><span class="aim"><b>${g.text}</b><span><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? 'Goal met' : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span></span>${next ? `<span class="prize">${pic(next.pic)}</span>` : ''}${hint ? `<span class="hint">${rich(`${g.hint}${next ? ` It opens **${next.name}**.` : ''}`)}</span>` : ''}</button>`;
+  const g = goalOf(s), now = g.now(s), next = nextPrize(s), done = now >= g.need;
+  return `<button class="goal ${done ? 'done' : ''}" data-key="goal" data-do="hint" aria-expanded="${hint}" aria-label="Level ${s.level}. ${g.text}"><span class="lvl">${s.level}</span><span class="aim"><b>${g.text}</b><span><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? (s.phase === 'plan' ? 'Done. End the month to collect' : 'Goal met') : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span></span>${next ? `<span class="prize">${isPhoto(next) ? `<i class="snap">${pic(next.photo)}</i>` : pic(next.pic)}</span>` : ''}${hint ? `<span class="hint"><span><b>Why</b>${rich(g.why)}</span><span><b>How</b>${rich(`${g.hint}${next ? ` It gives you **${next.name}**.` : ''}`)}</span>${board(s)}</span>` : ''}</button>`;
 }
 
 export function rail(s: State, vision: boolean): string {
@@ -240,7 +243,9 @@ export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
 ${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.city !== 'lowside' ? 'The table is in Lowside. The cards don\'t travel well.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
 ${ideasPart(s)}${s.spells.length ? part('Going on right now', spellStrip(s, null)) : ''}${part('Wall of Firsts', `<div class="shelf">${FIRSTS.map((f) => (s.firsts[f.id] !== undefined ? `<button class="medal" data-do="first:${f.id}" aria-label="${f.title}">${glyph(f.glyph)}</button>` : '<div class="medal none">?</div>')).join('')}</div>`, `${have.length} of ${FIRSTS.length}`)}
-${part("Morty's letters", `<p class="note">Your uncle owned five shops in Lowside and lost four. Marge gives you his next letter as the company grows. You have <b>${shopsIn(s, 'lowside').length} of the 5</b>.</p><div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(c.letter)}</p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} so far`)}
+${part('The story so far', `${board(s)}<p class="note">${CHAPTERS[chapterAt(s.level)]!.opening} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p>`, `Chapter ${chapterAt(s.level) + 1}`)}
+${album(s).length ? part("Morty's shoebox", `<div class="snaps">${album(s).map((n) => { const x = prizeAt(n) as Photo; return `<button class="snap" data-do="photo:${n}" aria-label="${x.name}">${pic(x.photo)}</button>`; }).join('')}</div>`, `${album(s).length} of ${LEVELS.filter((l) => isPhoto(l.opens)).length}`) : ''}
+${part("Morty's letters", `<div class="notes">${CHAPTERS.slice(0, chapterAt(s.level) + 1).map((c, i) => `<details><summary>${i + 1}. ${c.title}</summary><p>${rich(c.letter)}</p></details>`).join('')}</div>`, `${chapterAt(s.level) + 1} so far`)}
 ${part('What the city says you are', `<div><p class="title-is">${title}</p><p class="note">${s.traits[one] === 0 ? 'Give it time. Every answer you give and every deal you make counts.' : TRAITS[one].note}</p></div>${standing(s)}`)}
 ${decided(s)}
 ${part("Marge's notebook", notebook.length ? `<div class="notes">${notebook.map((t) => `<details><summary>${t.title}</summary><p>${rich(t.text)}</p></details>`).join('')}</div>` : '<p class="note">Empty for now. Every tip I give you ends up here.</p>')}${s.level >= LAST_LEVEL ? part('Under construction', `<div class="opts">${row({ act: 'soon', pic: pic('sign'), title: 'The edge of the city', note: "See what's being built next" })}</div>`) : ''}`);
@@ -312,7 +317,7 @@ ${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), prof
 /** A letter from Morty, and the start of the next part of the story. */
 export function chapterCard(n: number): string {
   const c = CHAPTERS[n]!;
-  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from your uncle</small><p>${rich(c.letter)}</p><b>Morty</b></div><s></s></div><button class="go" data-do="continue">${n === 0 ? 'Start' : 'Fold it away'}</button></div></div>`;
+  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${c.opening}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from your uncle</small><p>${rich(c.letter)}</p><b>Morty</b></div><s></s></div><p class="task"><b>Now</b>${c.aim}</p><button class="go" data-do="continue">Fold it away</button></div></div>`;
 }
 export function outfitCard(s: State): string {
   const o = OUTFITS.find((x) => x.id === s.outfit)!;
@@ -326,14 +331,25 @@ const BOXES = [
   packed('<ellipse cx="100" cy="170" rx="92" ry="15" fill="#cfd6e6" stroke="#6a7490" stroke-width="6"/>', '<circle cx="100" cy="52" r="13" fill="#ffc531" stroke="#a86400" stroke-width="6"/><path d="M26 166q0-100 74-100t74 100z" fill="#e6ecf8" stroke="#6a7490" stroke-width="6" stroke-linejoin="round"/><path d="M46 148q4-54 40-64" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>'),
 ];
 export function levelCard(level: number): string {
-  const x = openedAt(level);
-  if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>${level === LAST_LEVEL ? 'Going concern' : 'Goal met'}</h2><p>${level === LAST_LEVEL ? 'Morty left you a cart and a debt. You own the landlord, both cities and a crown. It still smells of onions.' : "There's always another one."}</p><button class="go" data-do="continue">Keep going</button></div></div>`;
+  const x = prizeAt(level);
+  if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>Goal met</h2><p>There's always another one.</p><button class="go" data-do="continue">Keep going</button></div></div>`;
+  if (isPhoto(x)) return photoCard(x, `Level ${level}`);
   return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span><div class="gift" data-lands="460">${pic(x.pic)}<div class="box">${BOXES[level % BOXES.length]!}</div></div><h2>${x.name}</h2><div class="lesson"><p>${x.what}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
+}
+/** One of Morty's photographs, held up to the light. */
+export function photoCard(x: Photo, rank: string): string {
+  return `<div class="first memory" data-key="memory" data-leave="fade"><div class="col"><span class="rank">${rank}</span><div class="snap large" data-lands="420">${pic(x.photo)}</div><h2>${x.name}</h2><p>${rich(x.line)}</p><button class="go" data-do="continue">Put it in the shoebox</button></div></div>`;
+}
+/** You won one of Morty's shops back. */
+export function wonCard(s: State, site: SiteId): string {
+  const x = lostShop(site), n = known(s).filter((k) => isBack(s, k.site)).length;
+  if (!x) throw new Error(`Morty never owned "${site}"`);
+  return `<div class="first regained" data-key="regained" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">${site === 'pier' ? 'Open at last' : 'Back in the family'}</span><h2>${x.short === 'Shop Six' ? x.short : `The ${x.short}`}</h2>${board(s, site)}<p>${rich(x.back)}</p><p class="count">${n === known(s).length ? `All ${n} of Morty's shops` : `${n} of ${known(s).length} shops`}</p><button class="go" data-do="continue">${n === known(s).length ? 'For Morty' : 'Next one'}</button></div></div>`;
 }
 export const medal = (id: string): string => { const f = FIRSTS.find((x) => x.id === id); if (!f) throw new Error(`No memento "${id}"`); return `<div class="toast won col" data-leave="up"><div class="medal">${glyph(f.glyph)}</div><p><b>${f.title}</b><small>New medal: ${f.concept.toLowerCase()}</small></p></div>`; };
 
 export function titleScreen(saved: State | null): string {
-  return `<div class="title col" data-leave="fade"><div class="logo"><h1><span>Going</span><span>Concern</span></h1><p class="sub">From one hot dog cart to the whole city.</p></div><div class="acts">${saved ? `<button class="go" data-do="resume">Continue<small>${fullMonth(saved.month)}, year ${yearOf(saved.month)}. Level ${saved.level}.</small></button><button class="go alt" data-do="new">New game</button>` : '<button class="go" data-do="new">Play</button>'}<div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="settings">${ICON.gear}Settings</button></div></div></div>`;
+  return `<div class="title col" data-leave="fade"><div class="logo"><h1><span>Going</span><span>Concern</span></h1><p class="sub">Your uncle lost four of his five hot dog shops. Win them back.</p></div><div class="acts">${saved ? `<button class="go" data-do="resume">Continue<small>Chapter ${chapterAt(saved.level) + 1}, ${CHAPTERS[chapterAt(saved.level)]!.title}. ${fullMonth(saved.month)}, year ${yearOf(saved.month)}.</small></button><button class="go alt" data-do="new">New game</button>` : '<button class="go" data-do="new">Play</button>'}<div class="two"><button class="go alt" data-do="info">${ICON.info}How to play</button><button class="go alt" data-do="settings">${ICON.gear}Settings</button></div></div></div>`;
 }
 
 const panel = (id: string, title: string, inner: string, leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="shut"></div><div class="object panel ${id} col" data-key="${id}" data-leave="${leave}"><div class="lid"><h2>${title}</h2><button class="round x" data-do="shut" aria-label="Close">${ICON.close}</button></div><div class="sheet">${inner}</div></div>`;
@@ -351,7 +367,7 @@ export function settingsPanel(playing: boolean, how: Running): string {
 }
 
 export function infoPanel(): string {
-  return panel('info', 'How to play', `<ul class="brief">${BRIEF.map(([id, line]) => `<li>${pic(id)}<span>${rich(line)}</span></li>`).join('')}</ul>${part('Good to know', `<div class="notes"><details><summary>What are moves?</summary><p>From level 2, you get three moves a month. Hiring, buying and switching suppliers each use one. Tap a choice to weigh it up, and <b>lock it in</b> when you mean it. Looking is free, and so is changing a price.</p></details><details><summary>What if I run out of cash?</summary><p>A tow truck sets off. You get five tries to raise the money before it reaches the cart. If it does, you keep the corner, lose everything else, and start climbing again.</p></details><details><summary>Why did I make a profit but lose cash?</summary><p>Paying back a loan or buying equipment uses cash, but neither is a loss. The bottom of the receipt shows the difference.</p></details><details><summary>Who runs my shops while I’m away?</summary><p>From level 26 you can sail to a second city. The manager you leave in charge keeps a slice of the profit and sends you the rest every month. If something goes wrong, they call.</p></details><details><summary>Does it ever end?</summary><p>No. After the last unlock, each goal is worth twice the one before.</p></details></div>`)}<p class="note">Stuck in a menu? Tap the <b>?</b> in its corner.</p>`, 'shut');
+  return panel('info', 'How to play', `<ul class="brief">${BRIEF.map(([id, line]) => `<li>${pic(id)}<span>${rich(line)}</span></li>`).join('')}</ul>${part('Good to know', `<div class="notes"><details><summary>What is a good price?</summary><p>Too low and you give money away. Too high and nobody stops. If you sell out every day, charge more. If people walk past, charge less.</p></details><details><summary>What are moves?</summary><p>From level 2, you get three moves a month. Hiring, buying and switching suppliers each use one. Tap a choice to weigh it up, and <b>lock it in</b> when you mean it. Looking is free, and so is changing a price.</p></details><details><summary>What if I run out of cash?</summary><p>A tow truck sets off. You get five tries to raise the money before it reaches the cart. If it does, you keep the corner, lose everything else, and start climbing again.</p></details><details><summary>Why did I make a profit but lose cash?</summary><p>Paying back a loan or buying equipment uses cash, but neither is a loss. The bottom of the receipt shows the difference.</p></details><details><summary>Who runs my shops while I’m away?</summary><p>From level ${levelAfter(['costa'])} you can sail to a second city. The manager you leave in charge keeps a slice of the profit and sends you the rest every month. If something goes wrong, they call.</p></details><details><summary>Does it ever end?</summary><p>No. After the last unlock, each goal is worth twice the one before.</p></details></div>`)}<p class="note">Stuck in a menu? Tap the <b>?</b> in its corner.</p>`, 'shut');
 }
 
 /** What changed, as a special edition of the paper. */

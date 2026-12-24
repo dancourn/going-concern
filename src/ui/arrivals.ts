@@ -51,6 +51,8 @@ const ARRIVALS: [selector: string, beats: Beat[]][] = [
   ['.vow', [{ at: 0, cue: 'verdict', shake: true }]],
   ['.known', [{ at: 0, cue: 'drum' }, { at: 620, cue: 'fanfare', shake: true, fireworks: 3 }]],
   ['.chapter', [{ at: 0, cue: 'whoosh' }, { at: 260, cue: 'paper' }]],
+  ['.regained', [{ at: 0, cue: 'drum' }, { at: 620, cue: 'ding' }, { at: 900, cue: 'slam', shake: true }, { at: 1000, cue: 'fanfare', pop: 'confetti', fireworks: 5 }, { at: 1300, cue: 'cheer' }]],
+  ['.memory', [{ at: 0, cue: 'whoosh' }, { at: 420, cue: 'slap' }, { at: 900, cue: 'sparkle' }]],
   ['.level', [{ at: 0, cue: 'whoosh' }, { at: 150, cue: 'slam', shake: true }, { at: 430, cue: 'level', fireworks: 6 }, { at: 800, cue: 'cheer' }]],
   ['.trophy', [{ at: 0, cue: 'drum' }, { at: 560, cue: 'first', fireworks: 2 }]],
   ['.evolved', [{ at: 0, cue: 'whoosh' }, { at: 640, cue: 'fanfare', pop: 'confetti', fireworks: 3 }]],

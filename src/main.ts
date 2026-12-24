@@ -5,6 +5,7 @@ import './ui/contract.css';
 import './ui/empire.css';
 import './ui/story.css';
 import './ui/show.css';
+import './ui/quest.css';
 import { Stage, type StageTap, type Burst } from './render/stage';
 import { Sound } from './audio/sound';
 import { VOICES } from './audio/voices';
@@ -31,8 +32,9 @@ import * as act from './sim/actions';
 import { branchIn, sail } from './sim/cities';
 import { eventBy } from './content/visitors';
 import { CAST, type CharacterId } from './content/cast';
-import { LAST_LEVEL, WINTER, isOpen, openedAt, type Unlock } from './content/levels';
+import { LAST_LEVEL, WINTER, isOpen, isPhoto, prizeAt, type Unlock } from './content/levels';
 import { chapterAt } from './content/chapters';
+import { lostShop } from './content/quest';
 import * as view from './ui/views';
 import * as scene from './ui/scenes';
 import * as travel from './ui/travel';
@@ -54,7 +56,7 @@ import { payday, type Payday } from './sim/payday';
 
 const SAVE = 'going-concern-save-3';
 type Sheet = { kind: 'site'; site: SiteId } | { kind: 'paper' | 'money' | 'office' | 'rival' | 'ship' | 'land' | 'exchange' };
-type Card = { kind: 'outcome'; who: CharacterId; text: string; chips: string[]; done: Change[] } | { kind: 'verdict'; side: number; chips: string[]; text: string; label: string; gains: string[]; loses: string[] } | { kind: 'rank'; trait: Trait; rank: 1 | 2 | 3 } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
+type Card = { kind: 'outcome'; who: CharacterId; text: string; chips: string[]; done: Change[] } | { kind: 'verdict'; side: number; chips: string[]; text: string; label: string; gains: string[]; loses: string[] } | { kind: 'rank'; trait: Trait; rank: 1 | 2 | 3 } | { kind: 'first'; id: string } | { kind: 'away'; amount: number } | { kind: 'level'; level: number } | { kind: 'won'; site: SiteId } | { kind: 'outfit'; before: number } | { kind: 'chapter'; chapter: number } | { kind: 'postcard' | 'ending' };
 type Panel = 'settings' | 'info' | 'credits' | 'confirm' | 'extra';
 /** The last version whose special edition was delivered. */
 const EDITION = 'going-concern-edition';
@@ -265,6 +267,7 @@ class Game {
       case 'continue': return this.dismiss();
       case 'showme': this.cards.shift(); return this.showMe(arg as Unlock);
       case 'first': this.cards.push({ kind: 'first', id: arg }); return this.draw();
+      case 'photo': this.cards.push({ kind: 'level', level: Number(arg) }); return this.draw();
       case 'end': void this.endMonth(); return;
       case 'next': return this.next();
 
@@ -309,7 +312,7 @@ class Game {
       case 'workhere': return this.did('stamp', () => act.workAt(s, here()));
       case 'manager': return this.did('open', () => act.hireManager(s, here(), arg as ManagerId), 'jackpot', 'confetti');
       case 'dismiss': return this.did('bad', () => act.dismissManager(s, here()));
-      case 'openshop': this.sheet = null; return this.did('open', () => act.openShop(s, here()));
+      case 'openshop': { const at = here(); this.sheet = null; if (lostShop(at)) this.cards.push({ kind: 'won', site: at }); return this.did('open', () => act.openShop(s, at)); }
       case 'shutter': return this.did('anchor', () => act.closeForSeason(s, here()));
       case 'sail': void this.sail(arg as CityId, args[1] as ManagerId); return;
       case 'soon': this.sheet = null; this.cards.push({ kind: 'ending' }); return this.draw();
@@ -360,9 +363,8 @@ class Game {
     $('app').append(el);
   }
   private showMedals(): void {
-    for (const id of this.s.newFirsts) toasts.add(view.medal(id));
-    if (this.s.newFirsts.length) sound.play('first');
-    this.s.newFirsts = [];
+    const medal = this.s.month > 1 ? this.s.newFirsts.shift() : undefined; // one at a time, and none until you know what you are doing
+    if (medal) { toasts.add(view.medal(medal)); sound.play('first'); }
     const ranks = newRanks(this.s).filter((x) => !this.cards.some((c) => c.kind === 'rank' && c.trait === x.trait && c.rank === x.rank));
     if (ranks.length) { this.cards.push(...ranks.map((x) => ({ kind: 'rank' as const, ...x }))); this.draw(); }
   }
@@ -442,7 +444,7 @@ class Game {
     this.reached = achieve(this.s, () => endScene(this.s)) || this.reached;
     this.save();
     sound.play('tap');
-    void curtain.over(async () => { if (repo) this.city.endChase(); this.playing = opened; this.city.sync(this.s, opened); await this.arrive(); this.draw(); }, 'blinds').then(async () => { if (opened) await this.lightsOn(); this.showMedals(); if (this.reached) this.celebrate(); });
+    void curtain.over(async () => { if (repo) this.city.endChase(); this.playing = opened; this.city.sync(this.s, opened); await this.arrive(); this.draw(); }, 'blinds').then(async () => { if (opened) { this.cards.push({ kind: 'won', site: 'pier' }); await this.lightsOn(); } this.showMedals(); if (this.reached) this.celebrate(); });
   }
 
   // ---- lunch rush ----
@@ -612,9 +614,9 @@ class Game {
   }
   /** Something opened: the streets rise first, then we say what it is. */
   private async levelUp(): Promise<void> {
-    const opened = openedAt(this.s.level);
+    const opened = prizeAt(this.s.level);
     await wait(500);
-    if (opened) { sound.play('grow'); await this.city.grow(opened.id, this.s); }
+    if (opened && !isPhoto(opened)) { sound.play('grow'); await this.city.grow(opened.id, this.s); }
     this.growing = false;
     const chapter = chapterAt(this.s.level), turned = chapter !== chapterAt(this.s.level - 1);
     if (turned) this.cards.push({ kind: 'chapter', chapter });
@@ -670,6 +672,7 @@ class Game {
       case 'first': return view.firstCard(card.id);
       case 'away': return view.awayCard(s, card.amount);
       case 'level': return view.levelCard(card.level);
+      case 'won': return view.wonCard(s, card.site);
       case 'outfit': return view.outfitCard(s);
       case 'chapter': return view.chapterCard(card.chapter);
       case 'postcard': return travel.postcard(s);
@@ -711,8 +714,11 @@ class Game {
 
   /** Name tags stay above the bottom panel, also while a tip is still sliding away. */
   private readonly deckSize = new ResizeObserver(([x]) => { this.city.floor = (x!.target as HTMLElement).offsetTop; });
+  /** The last goal that was spelled out, so you always know what is next and why. */
+  private told = 0;
   private draw(): void {
     this.think();
+    if (this.idle && !this.guide.touring && this.told !== this.s.level) { this.told = this.s.level; this.draft.hint = true; }
     if (this.idle && this.city.away && !this.city.visionOn) this.city.home(this.s); // whatever took the camera away is over
     const s = this.s, over = this.overlayHtml(), tip = this.playing || this.growing || this.city.visionOn ? null : this.guide.tip(s);
     document.body.classList.toggle('playing', this.playing || this.growing);
