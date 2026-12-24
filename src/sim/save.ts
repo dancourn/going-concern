@@ -1,15 +1,18 @@
 import { LAST_LEVEL, goalMet, levelAfter, type Unlock } from '../content/levels';
-import { LIVING, freshStart } from './game';
+import { LIVING, clean, freshStart } from './game';
 import type { FlowId, History, Shop, ShopMonth, State } from './types';
 
+/** Saves from before you could lose. */
+type State6 = Omit<State, 'version' | keyof ReturnType<typeof clean>> & { version: 6 };
+
 /** Saves from before there were photographs between the goals. */
-type State5 = Omit<State, 'version' | 'leveled'> & { version: 5 };
+type State5 = Omit<State6, 'version' | 'leveled'> & { version: 5 };
 /** What each level opened back then, in order. One goal opened nothing, and then they went on forever. */
 const OPENED_5: Unlock[] = ['crew', 'upgrades', 'visitors', 'menu', 'suppliers', 'vision', 'ideas', 'bank', 'station', 'managers', 'rush', 'tax', 'paper', 'land', 'pitch', 'plaza', 'street', 'ads', 'poker', 'rival', 'stadium', 'bigger', 'diner', 'exchange', 'costa', 'seasons', 'sands', 'shutter', 'seafood', 'port', 'hotel', 'pier', 'takeover', 'estates', 'legend', 'board', 'crown'];
 /** Everything that was open stays open. */
 function addPhotographs(old: State5): State {
   const past = old.level - OPENED_5.length - 2;
-  const s: State = { ...old, version: 6, leveled: old.month, level: past >= 0 ? LAST_LEVEL + past : levelAfter(OPENED_5.slice(0, old.level - 1)) };
+  const s: State = { ...old, ...clean(), version: 7, leveled: old.month, level: past >= 0 ? LAST_LEVEL + past : levelAfter(OPENED_5.slice(0, old.level - 1)) };
   s.waits = goalMet(s);
   return s;
 }
@@ -22,7 +25,7 @@ const OPENED_4: Unlock[] = ['crew', 'upgrades', 'visitors', 'suppliers', 'vision
 /** Everything that was open stays open, and what has been built since arrives along with it. Every stand goes on selling hot dogs. */
 function addMenu(old: State4): State {
   const cook = (x: Shop4): Shop => ({ ...x, dish: 'dogs' });
-  const s: State = { ...old, version: 6, leveled: old.month, ...freshStart(old.rng), shops: old.shops.map(cook), branches: old.branches.map((b) => ({ ...b, shops: b.shops.map(cook) })), level: levelAfter(OPENED_4.slice(0, old.level - 1)) };
+  const s: State = { ...old, ...clean(), version: 7, leveled: old.month, ...freshStart(old.rng), shops: old.shops.map(cook), branches: old.branches.map((b) => ({ ...b, shops: b.shops.map(cook) })), level: levelAfter(OPENED_4.slice(0, old.level - 1)) };
   if (s.flows) s.flows = { ...s.flows, land: 0 };
   s.waits = goalMet(s);
   return s;
@@ -55,8 +58,9 @@ function fromOneCity(old: OldState): State4 {
 
 /** Reads a saved game, however old it is. */
 export function openSave(raw: string): State {
-  const save = JSON.parse(raw) as State | State5 | State4 | OldState;
-  if (save.version === 6) return save;
+  const save = JSON.parse(raw) as State | State6 | State5 | State4 | OldState;
+  if (save.version === 7) return save;
+  if (save.version === 6) return { ...save, ...clean(), version: 7 };
   if (save.version === 5) return addPhotographs(save);
   if (save.version === 4) return addMenu(save);
   if (save.version === 3) return addMenu(fromOneCity(save));

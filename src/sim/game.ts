@@ -45,9 +45,12 @@ export const freshStart = (seed: number): Pick<State, 'tastes' | 'known' | 'craz
   stocks: Object.fromEntries(STOCK_IDS.map((id) => [id, { price: STOCKS[id].start, fair: STOCKS[id].start, past: [STOCKS[id].start], shares: 0, paid: 0 }])) as State['stocks'], gains: 0, stake: 0, rushBest: 0,
 });
 
+/** What a game starts with since you can lose it. */
+export const clean = (): Pick<State, 'woes' | 'towed' | 'over' | 'chest' | 'desk'> => ({ woes: {}, towed: null, over: null, chest: { opened: 0, streak: 0 }, desk: {} });
+
 export function newGame(seed: number, now: number): State {
   const s: State = {
-    version: 6, ...freshStart(seed), level: 1, leveled: 1, waits: false, rng: seed, month: 1, phase: 'plan', moves: 3, cash: 1800, openingCash: 1800,
+    version: 7, ...freshStart(seed), ...clean(), level: 1, leveled: 1, waits: false, rng: seed, month: 1, phase: 'plan', moves: 3, cash: 1800, openingCash: 1800,
     city: 'lowside', branches: [],
     shops: [{ site: 'corner', dish: 'dogs', price: 3, staff: 0, supplier: 'standard', kitchen: 1, looks: 0, reputation: 45, buzz: 1, rent: SITES.corner.rent, equipment: 2400, manager: null, shut: null, served: 0, last: null }],
     ownerAt: 'corner',

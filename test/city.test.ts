@@ -97,7 +97,7 @@ describe('old saves', () => {
     expect(Object.keys(saves).length).toBeGreaterThan(5);
     for (const raw of Object.values(saves)) {
       const old = JSON.parse(raw) as { cash: number; month: number; level: number; shops: unknown[]; phase: string };
-      const s = openSave(raw); expect(s.version).toBe(6); expect(s.city).toBe('lowside'); expect([s.cash, s.month, s.shops.length, s.phase]).toEqual([old.cash, old.month, old.shops.length, old.phase]); expect(isOpen(s, 'costa')).toBe(false);
+      const s = openSave(raw); expect(s.version).toBe(7); expect(s.city).toBe('lowside'); expect([s.cash, s.month, s.shops.length, s.phase]).toEqual([old.cash, old.month, old.shops.length, old.phase]); expect(isOpen(s, 'costa')).toBe(false);
       expect(openSave(JSON.stringify(s))).toEqual(s);
       if (s.phase === 'report') nextMonth(s);
       settle(s); endMonth(s); nextMonth(s); for (let m = 0; m < 24; m++) audited(s, sensible);

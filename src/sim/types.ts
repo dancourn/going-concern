@@ -167,10 +167,15 @@ export type Scene = IdeaScene | RushScene | TaxScene | PokerScene | PitchScene |
 export type Mood = 'calm' | 'boom' | 'crash';
 export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored' | 'you-linen';
 
+/** Something that sinks businesses. Marge has a word for each of them. */
+export type WorryId = 'burn' | 'cheap' | 'dear' | 'idle' | 'queue' | 'name' | 'debt' | 'thin' | 'alone' | 'loser';
+/** How it ended. */
+export interface Over { month: number; best: number; sank: WorryId[] }
+
 export interface History { month: number; cash: number; profit: number; made: number; netWorth: number }
 
 export interface State {
-  version: 6;
+  version: 7;
   /** One goal per level. Reaching it opens one new thing. */
   level: number;
   /** The month you reached it. */
@@ -179,7 +184,7 @@ export interface State {
   waits: boolean;
   rng: number;
   month: number;
-  phase: 'event' | 'scene' | 'plan' | 'report';
+  phase: 'event' | 'scene' | 'plan' | 'report' | 'over';
   moves: number;
   cash: number;
   openingCash: number;
@@ -232,6 +237,15 @@ export interface State {
   flows: Record<FlowId, number> | null;
   report: Report | null;
   history: History[];
+  /** How many months in a row each of these has been wrong. */
+  woes: Partial<Record<WorryId, number>>;
+  /** The month the truck got you. The bank saves you once, and then not again for a year. */
+  towed: number | null;
+  over: Over | null;
+  /** The daily chest: when you last opened it, in real time, and how many days in a row. */
+  chest: { opened: number; streak: number };
+  /** Every reporter's track record, as far as you have seen it. */
+  desk: Record<string, { right: number; wrong: number }>;
   firsts: Record<string, number>;
   newFirsts: string[];
   lastSeen: number;
