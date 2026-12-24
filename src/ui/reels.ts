@@ -46,14 +46,14 @@ export function opening({ city, sound }: Studio): Reel {
         begin: () => { on.then(past(OCTOBER, FIVE), []); on.people(true); sound.listen('calm', 'inside'); on.roll(7, wide(18.7), above('corner', 18.9, 15), above('station', 19, 16), above('plaza', 19.1, 16), above('stadium', 19.2, 16), above('diner', 19.3, 18), wide(19.4)); },
         cues: FIVE.map((site, i) => [1.4 + i, () => on.open(site, NAMES[site])]),
       },
-      { say: 'He also had a partner. *Worthington*. Lovely\u00a0smile. Lovely\u00a0pen.', secs: 4.4, begin: () => { on.meet(); sound.play('spooky'); }, cues: [[2.6, () => sound.play('sparkle')]] },
+      { say: 'His business partner was *Worthington*. Great\u00a0smile. Bad\u00a0news.', secs: 4.4, begin: () => { on.meet(); sound.play('spooky'); }, cues: [[2.6, () => sound.play('sparkle')]] },
       {
-        say: 'One bad winter, and one page Morty never read.', secs: 5,
+        say: 'One winter the money ran out. Morty signed a loan *without reading it*.', secs: 5,
         begin: () => { on.then(past(JANUARY, FIVE), FIVE); on.people(false); sound.turnPage(6, 1); sound.listen('calm', 'winter shore'); sound.play('storm'); lose('station'); },
         cues: LOST.flatMap((site, i): [number, () => void][] => [[0.05 + i * 1.2, () => lose(site)], [0.7 + i * 1.2, () => on.dark(site)]]),
       },
       {
-        say: '*The Worthingtons* took *four* of his five.', secs: 3.6,
+        say: 'So the Worthingtons took *four* of his shops.', secs: 3.6,
         begin: () => { on.then(past(JANUARY, ['corner']), ['corner']); on.people(false); on.roll(5, wide(20.9, 47), wide(21, 52)); },
         cues: [...LOST.map((site, i): [number, () => void] => [0.4 + i * 0.35, () => on.taken(site)]), [2, () => { on.label('corner', NAMES.corner); sound.play('ding'); }]],
       },
@@ -107,8 +107,8 @@ export function shopSix({ city, sound }: Studio, s: State): Reel {
     look: 'light',
     ready: () => city.rehearse(null),
     shots: [
-      { say: '*Shop Six.* He bet the other five on it.', secs: 4.2, year: '1989', begin: () => { on.now(winter); city.power('pier', false); on.people(false); sound.turnPage(6, 1); sound.listen('calm', 'winter shore'); on.roll(5, all(s, 17.4, 52), close('pier', 18, 16)); } },
-      { say: 'He signed for it in July. He never got to *open* it.', secs: 4.4, year: '1989', begin: () => { on.now(winter); city.power('pier', false); on.people(false); on.roll(5, close('pier', 18.4, 12), close('pier', 18.8, 15, 1.15)); }, cues: [[1.6, () => { on.label('pier', 'Closed', 'shut'); on.hit('slam'); }]] },
+      { say: 'This was going to be *shop six*. He risked the other five to get it.', secs: 4.2, year: '1989', begin: () => { on.now(winter); city.power('pier', false); on.people(false); sound.turnPage(6, 1); sound.listen('calm', 'winter shore'); on.roll(5, all(s, 17.4, 52), close('pier', 18, 16)); } },
+      { say: 'Then winter came, and the money ran out. It never *opened*.', secs: 4.4, year: '1989', begin: () => { on.now(winter); city.power('pier', false); on.people(false); on.roll(5, close('pier', 18.4, 12), close('pier', 18.8, 15, 1.15)); }, cues: [[1.6, () => { on.label('pier', 'Closed', 'shut'); on.hit('slam'); }]] },
       { say: '*You* do.', secs: 2.4, begin: () => { on.now(s); city.power('pier', false); on.people(true); on.roll(3, close('pier', 18.6, 15, 1.15), close('pier', 18.8, 13)); }, cues: [[0.8, () => on.open('pier', NAMES.pier)]] },
     ],
   };
@@ -124,15 +124,15 @@ export function chapterFilm(studio: Studio, s: State, chapter: number): Reel {
   switch (chapter) {
     case 1: return reel(null,
       { ...here('The cart pays its own way now. *You did that.*', 4, close('corner', 18.6, 11, 1.1), close('corner', 19, 8.5)), cues: [[1.2, () => on.coins('corner')]] },
-      { say: 'Morty got this far, too. Then he wanted *two*.', secs: 4, year: '1976', begin: () => { on.then(past(OCTOBER, ['corner', 'station']), ['corner']); on.people(true); on.roll(5, above('corner', 18.6, 18), above('station', 19, 15)); }, cues: [[2, () => on.open('station', NAMES.station)]] },
-      { say: 'The Worthingtons have *four*. The kiosk is *first*.', secs: 4.2, year: '1989', begin: () => { on.then(past(JANUARY, ['corner']), ['corner']); on.people(false); on.roll(5, wide(20.7, 50), wide(20.9, 46)); }, cues: LOST.map((site, i) => [0.5 + i * 0.4, () => on.taken(site)]) });
+      { say: 'The cart pays its own way now. Time for a *second shop*.', secs: 4, year: '1976', begin: () => { on.then(past(OCTOBER, ['corner', 'station']), ['corner']); on.people(true); on.roll(5, above('corner', 18.6, 18), above('station', 19, 15)); }, cues: [[2, () => on.open('station', NAMES.station)]] },
+      { say: 'The Worthingtons still have *four*. We start with the *kiosk*.', secs: 4.2, year: '1989', begin: () => { on.then(past(JANUARY, ['corner']), ['corner']); on.people(false); on.roll(5, wide(20.7, 50), wide(20.9, 46)); }, cues: LOST.map((site, i) => [0.5 + i * 0.4, () => on.taken(site)]) });
     case 2: return reel('sterling',
       { ...here('*Two* of the five are yours.', 3.8, above('corner', 18.9, 16), above('station', 19.1, 15)), cues: lights(0.6, 1.4) },
       portrait('Morty had a partner, remember? *Sterling Worthington.*', 4.2, '1976'),
-      { say: 'He ran the money. Morty ran the grill, and never asked to see the *books*.', secs: 5, year: '1976', begin: () => { on.then(past(OCTOBER, ['corner', 'station']), ['corner', 'station']); on.people(true); on.roll(6, close('corner', 20.4, 7.5, 0.8), close('corner', 20.8, 10, 1.05)); } });
+      { say: 'Worthington handled the money. Morty cooked, and *never checked*.', secs: 5, year: '1976', begin: () => { on.then(past(OCTOBER, ['corner', 'station']), ['corner', 'station']); on.people(true); on.roll(6, close('corner', 20.4, 7.5, 0.8), close('corner', 20.8, 10, 1.05)); } });
     case 3: return reel('chip',
       { ...here('Morty\'s debt is *gone*. Every last dollar.', 3.8, close('corner', 19.4, 11, 0.8), close('corner', 19.7, 8.5)), cues: [[0.9, () => on.coins('corner')]] },
-      { say: 'He once bet all *five* shops on a sixth. Then it *snowed*.', secs: 5, year: '1989', begin: () => { on.then(past(JANUARY, FIVE), FIVE); on.people(false); sound.play('storm'); on.roll(6, wide(20.6, 46), wide(21, 52, 1.25)); }, cues: LOST.map((site, i) => [1.9 + i * 0.55, () => on.dark(site)]) },
+      { say: 'He borrowed against all *five* shops to open a sixth. Then it *snowed*.', secs: 5, year: '1989', begin: () => { on.then(past(JANUARY, FIVE), FIVE); on.people(false); sound.play('storm'); on.roll(6, wide(20.6, 46), wide(21, 52, 1.25)); }, cues: LOST.map((site, i) => [1.9 + i * 0.55, () => on.dark(site)]) },
       portrait('That\'s *Chip*, Sterling\'s boy. He hasn\'t noticed you. *Yet.*', 4.2));
     case 4: return reel('marge',
       { ...here('*Four* of the five. Look at them.', 4.6, ...mine.map((site) => above(site, 19.3, 16)), wide(19.6)), cues: lights(0.5, 1) },

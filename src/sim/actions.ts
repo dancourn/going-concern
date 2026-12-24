@@ -1,3 +1,4 @@
+import { GEAR } from '../content/gear';
 import { deed } from './standing';
 import { modsOf } from './mods';
 import { rateShift } from './market-mood';
@@ -76,7 +77,7 @@ export function upgrade(s: State, site: SiteId, kind: 'kitchen' | 'looks'): void
   useMove(s);
   shop[kind] += 1;
   shop.equipment += cost;
-  post(s, { label: kind === 'kitchen' ? 'Kitchen upgrade' : 'Signage upgrade', cash: -cost, group: 'investing', why: "You swapped cash for equipment, so it isn't a loss today. It wears out a little every month, and that shows up as depreciation." });
+  post(s, { label: kind === 'kitchen' ? `${GEAR[shop.dish].name} upgrade` : 'Signage upgrade', cash: -cost, group: 'investing', why: "You swapped cash for equipment, so it isn't a loss today. It wears out a little every month, and that shows up as depreciation." });
 }
 
 export const ADVERTS = {

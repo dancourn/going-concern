@@ -40,7 +40,7 @@ import type { Change } from '../sim/changes';
 export const VERSION = EDITIONS[0].version;
 
 /** What the player is weighing up and hasn't done yet. `pick` is a choice that will cost a move once it's locked in; `flow` is the payment they asked about on the money map. */
-export interface Draft { /** The road you are looking down, at a fork. */ side: number | null; borrow: number; helping: boolean; /** Whether the goal is folded out: because it is new, or because you asked. */ hint: false | 'shown' | 'asked'; pick: string | null; flow: FlowId | null; /** Which page of a shop is open. */ tab: Tab }
+export interface Draft { /** The road you are looking down, at a fork. */ side: number | null; borrow: number; helping: boolean; /** Whether the goal is folded out. */ hint: boolean; /** Whether the goal is new, and says so. */ fresh: boolean; /** The month you tapped on the calendar. */ day: number | null; pick: string | null; flow: FlowId | null; /** Which page of a shop is open. */ tab: Tab }
 export const face = (id: CharacterId): string => pic(id, 'face');
 export const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
 const head = (title: string, sub: string): string => `<header><h2>${title}</h2><p>${rich(sub)}</p></header>`;
@@ -69,7 +69,7 @@ export const quote = (who: CharacterId, line: string, note: string): string => `
 
 export function hud(s: State, cash: number): string {
   const bank = isOpen(s, 'bank');
-  return `<div class="hud"><div class="date"><small>Year ${yearOf(s.month)}</small><span class="num">${monthName(s.month)}</span></div>
+  return `<div class="hud"><button class="date" data-key="date" data-do="calendar" aria-label="Calendar. ${fullMonth(s.month)}, year ${yearOf(s.month)}"><small>Year ${yearOf(s.month)}</small><span class="num" data-key="m${s.month}">${monthName(s.month)}</span></button>
 <div class="cash"><span><small>Cash</small><span class="num" id="cash">${brief(cash)}</span></span></div>
 ${bank ? `<div class="worth" data-key="worth"><span><small>Net worth</small><span class="num ${tone(netWorth(s))}">${brief(netWorth(s))}</span></span></div>` : ''}<button class="gear" data-key="gear" data-do="settings" aria-label="Settings">${ICON.gear}</button></div>`;
 }
@@ -79,9 +79,9 @@ const amount = (n: number, how: 'money' | 'count'): string => (how === 'money' ?
 export const board = (s: State, fresh: SiteId | null = null): string => `<span class="quest" role="img" aria-label="Morty's shops: ${known(s).map((x) => `${x.short}, ${isBack(s, x.site) ? 'yours' : 'not yet'}`).join('. ')}">${known(s).map((x) => `<span class="${isBack(s, x.site) ? 'lit' : ''} ${x.site === fresh ? 'fresh' : ''}"><i></i><small>${x.short}</small></span>`).join('')}</span>`;
 
 /** The one thing to aim for, what it's for, and what it opens. */
-export function goal(s: State, hint: Draft['hint']): string {
+export function goal(s: State, hint: boolean, fresh: boolean): string {
   const g = goalOf(s), now = g.now(s), next = nextPrize(s), done = now >= g.need;
-  return `<button class="goal ${done ? 'done' : ''} ${hint ? 'open' : ''}" data-key="goal" data-do="hint" aria-expanded="${hint !== false}" aria-label="Level ${s.level}. ${g.text}"><span class="lvl">${s.level}</span><span class="aim"><b>${g.text}</b><span><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? (s.phase === 'plan' ? 'Done! End the month' : 'Goal met') : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span></span>${next ? `<span class="prize">${isPhoto(next) ? `<i class="snap">${pic(next.photo)}</i>` : pic(next.pic)}</span>` : ''}<span class="fold" ${hint ? '' : 'aria-hidden="true"'}><span class="hint"><span><b>Why</b>${rich(g.why)}</span><span><b>How</b>${rich(`${g.hint}${next ? ` It gives you **${next.name}**.` : ''}`)}</span>${board(s)}${hint === 'shown' ? '<i class="fuse"></i>' : ''}</span></span></button>`;
+  return `<button class="goal ${done ? 'done' : ''} ${hint ? 'open' : ''} ${fresh ? 'new' : ''}" data-key="goal" data-do="hint" aria-expanded="${hint}" aria-label="Level ${s.level}. ${g.text}"><span class="lvl">${s.level}</span><span class="aim"><b>${g.text}</b><span><span class="track"><i style="transform:scaleX(${Math.min(1, now / g.need)})"></i></span><small>${done ? (s.phase === 'plan' ? 'Done! End the month' : 'Goal met') : `${amount(now, g.show)} of ${amount(g.need, g.show)}`}</small></span></span>${next ? `<span class="prize">${isPhoto(next) ? `<i class="snap">${pic(next.photo)}</i>` : pic(next.pic)}</span>` : ''}<span class="fold" ${hint ? '' : 'aria-hidden="true"'}><span class="hint"><span><b>Why</b>${rich(g.why)}</span><span><b>How</b>${rich(`${g.hint}${next ? ` It gives you **${next.name}**.` : ''}`)}</span>${board(s)}</span></span></button>${fresh ? `<span class="nudge" data-key="nudge${s.level}"><b>New goal</b></span>` : ''}`;
 }
 
 export function rail(s: State, vision: boolean): string {
@@ -89,9 +89,10 @@ export function rail(s: State, vision: boolean): string {
 }
 /** What the money map is showing, or the one payment the player tapped. */
 export function mapNote(s: State, id: FlowId | null): string {
-  if (!id) return `<div class="tip map" data-key="map">${pic('eye')}<p><strong>Follow the money</strong>Green comes in. Red goes out. <strong>Tap a face</strong> to see who gets paid, and why.</p></div>`;
+  const note = (key: string, art: string, text: string): string => `<div class="tip map" data-key="map" data-leave="tuck"><div class="stop" data-key="${key}" data-leave="aside">${art}<p>${text}</p></div></div>`;
+  if (!id) return note('all', pic('eye'), '<strong>Follow the money</strong>Green comes in. Red goes out. <strong>Tap a face</strong> to see who gets paid, and why.');
   const x = FLOWS[s.city][id], sums = lastFlows(s);
-  return `<div class="tip map" data-key="map-${id}">${pic(x.pic(s), 'face')}<p><strong>${x.who(s)}</strong><span class="num ${id === 'customers' || ((id === 'kept' || id === 'home') && sums[id] > 0) ? 'up' : 'down'}">${money(sums[id])} a month.</span> ${rich(x.why)}</p></div>`;
+  return note(id, pic(x.pic(s), 'face'), `<strong>${x.who(s)}</strong><span class="num ${id === 'customers' || ((id === 'kept' || id === 'home') && sums[id] > 0) ? 'up' : 'down'}">${money(sums[id])} a month.</span> ${rich(x.why)}`);
 }
 
 export function deck(s: State, tip: Tip | null, paperRead: boolean, map: string): string {
@@ -262,7 +263,7 @@ export function reportSheet(s: State, d: Draft): string {
   const line = (e: Entry, v: number): string => `<details><summary><span>${e.label}</span><b class="${tone(v)}">${signed(v)}</b></summary><p>${explain(e.why)}</p></details>`;
   const block = (title: string, xs: Entry[], v: (e: Entry) => number): string => (xs.length ? `<section class="lines"><h3>${title}<span>${signed(xs.reduce((a, e) => a + v(e), 0))}</span></h3>${xs.map((e) => line(e, v(e))).join('')}</section>` : '');
   const by = (g: Entry['group']): Entry[] => r.entries.filter((e) => e.group === g && e.profit !== 0), profit = (e: Entry): number => e.profit;
-  return object(r.profit < 0 ? 'receipt jam' : 'receipt', `<div class="slot lid"><h2><small>Year ${yearOf(r.month)}</small>${fullMonth(r.month)}</h2><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button></div>`, `${help('report', d)}${goal(s, false)}${r.shocks.length ? `<p class="shock">${r.shocks.join('<br>')}</p>` : ''}
+  return object(r.profit < 0 ? 'receipt jam' : 'receipt', `<div class="slot lid"><h2><small>Year ${yearOf(r.month)}</small>${fullMonth(r.month)}</h2><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button></div>`, `${help('report', d)}${goal(s, false, false)}${r.shocks.length ? `<p class="shock">${r.shocks.join('<br>')}</p>` : ''}
 <div class="totals"><div><small>Profit</small>${count(r.profit, true)}</div><div><small>Cash change</small>${count(cash, true)}</div><b class="stamp ${r.profit >= 0 ? 'good' : 'poor'}">${r.profit >= 0 ? 'Profit' : 'Loss'}</b></div>
 <div class="quote">${face('marge')}<p>${r.marge}</p></div><p class="note">Tap any line to see why.</p>
 ${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), profit)}${s.branches.length ? block(`From ${CITIES[s.branches[0]!.city].name}`, by('away'), profit) : ''}${block('Land and shares', by('land'), profit)}${block('Everything else', by('other'), profit)}${block('Tax', by('tax'), profit)}${block('Cost of money', by('finance'), profit)}${block('Bought and sold', by('investing'), profit)}${block('Cash vs profit', r.entries.filter((e) => e.cash !== e.profit), (e) => e.cash - e.profit)}`, `<div class="foot"><button class="go" data-do="next">${s.cash < 0 ? 'Go outside. Quickly' : `${goalOf(s).now(s) >= goalOf(s).need ? 'Collect and go on to' : 'On to'} ${fullMonth(r.month + 1)}`}</button></div>`, 'tear');

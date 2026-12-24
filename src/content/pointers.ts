@@ -5,7 +5,7 @@ const lease = (say: string) => ({ at: '.lease .sheet', say });
 const dishes = (say: string) => ({ at: '[data-part=menu]', say });
 export const POINTERS: Record<Unlock, { at: string; say: string } | null> = {
   crew: { at: '[data-part=crew]', say: 'Tap **Hire**, see what it does, then **lock it in**. That is one of your three moves.' },
-  upgrades: { at: '[data-part=upgrades]', say: 'Pay once, keep it forever. The **grill** serves faster, the **sign** pulls more people in.' },
+  upgrades: { at: '[data-part=upgrades]', say: 'Pay once, keep it forever. A better **machine** serves faster, a better **sign** pulls more people in. Sell something else, and the machine changes with it.' },
   ads: { at: '[data-part=ads]', say: 'A crowd, delivered. Make sure you can **serve them** before you pay for them.' },
   suppliers: { at: '[data-part=suppliers]', say: 'Three vans for every dish. The bar is **quality**. Good food brings people back.' },
   managers: { at: '[data-part=managers]', say: 'Each one is good at something else. They get a salary, and you get your **time** back.' },

@@ -61,7 +61,7 @@ export const TIPS: Tip[] = [
   { id: 'tight', title: 'Cash is tight', text: "You may not have enough for next month's bills. Bills come due even when sales don't.", when: (s) => s.cash < bills(s) && s.month > 1 },
   { id: 'loss', title: 'That was a loss', text: 'One bad month is weather. Find the biggest red line on the receipt before you change anything.', when: (s) => (s.history.at(-1)?.profit ?? 0) < 0 },
   { id: 'queue', needs: 'crew', title: 'People leave hungry', text: "They wanted to buy and you couldn't serve them. More hands would help. So would a higher price.", when: (s) => s.shops.some((x) => x.last && x.last.turnedAway > x.last.sold * 0.15) },
-  { id: 'idle', needs: 'crew', title: 'The grill is bored', text: "You can make far more than you sell. You're paying for that spare room every month.", when: (s) => s.shops.some((x) => x.last && x.last.sold < x.last.capacity * 0.6) },
+  { id: 'idle', needs: 'crew', title: 'The kitchen is bored', text: "You can make far more than you sell. You're paying for that spare room every month.", when: (s) => s.shops.some((x) => x.last && x.last.sold < x.last.capacity * 0.6) },
   { id: 'alone', needs: 'managers', title: "Nobody's in charge", text: "One of your shops has no manager, and you can't be in two places. It runs at 75%.", when: (s) => s.shops.some((x) => x.site !== s.ownerAt && !x.manager) },
   { id: 'owed', needs: 'visitors', title: 'Owed is not paid', text: "You've earned that money, but you can't spend it until it lands. Plan around the gap.", when: (s) => s.receivables.length > 0 },
   { id: 'byline', needs: 'paper', title: 'Read the byline', text: 'Some of what the paper prints comes true. Watch *who* wrote it.', when: () => true },

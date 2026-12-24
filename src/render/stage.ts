@@ -51,9 +51,9 @@ interface Pin { id: string; at: THREE.Vector3; el: HTMLElement; w: number; h: nu
 interface Box { left: number; right: number; top: number; bottom: number }
 const GAP = 8, EDGE = 16;
 /** The free spot closest to where a name tag wants to be: right there, or up against one of the things in its way. It keeps the side it's on unless another is clearly better, so tags don't flicker. */
-function nearest(x: number, y: number, tag: { w: number; h: number; dx: number; dy: number }, taken: readonly Box[], w: number): { x: number; y: number } | null {
+function nearest(x: number, y: number, tag: { w: number; h: number; dx: number; dy: number }, taken: readonly Box[], w: number, h: number): { x: number; y: number } | null {
   const within = (v: number): number => Math.max(EDGE, Math.min(w - EDGE - tag.w, v)), far = (a: number, b: number): number => Math.abs(a - x) * 1.6 + Math.abs(b - y);
-  const xs = [x, x + tag.dx, ...taken.flatMap((t) => [t.left - GAP - tag.w, t.right + GAP])].map(within), ys = [y, y + tag.dy, ...taken.flatMap((t) => [t.top - GAP - tag.h, t.bottom + GAP])];
+  const xs = [x, x + tag.dx, EDGE, w - EDGE - tag.w, ...taken.flatMap((t) => [t.left - GAP - tag.w, t.right + GAP])].map(within), ys = [y, y + tag.dy, ...taken.flatMap((t) => [t.top - GAP - tag.h, t.bottom + GAP])].filter((b) => b >= 0 && b + tag.h <= h);
   let best: { x: number; y: number } | null = null, least = Infinity;
   for (const a of xs) for (const b of ys) {
     const cost = far(a, b) - (Math.abs(a - within(x + tag.dx)) + Math.abs(b - y - tag.dy) < 1 ? 14 : 0);
@@ -329,10 +329,11 @@ export class Stage {
     if (!this.visionGoal) return;
     this.clearPins();
     const who = FLOWS[s.city];
-    for (const id of Object.keys(who) as FlowId[]) if (sums[id] !== 0) this.pin(`flow:${id}`, id === 'kept' ? V(8, 9, 8) : V(...stop[id]), `${pic(who[id].pic(s), 'face')}<span>${who[id].label}<b>${usd(sums[id])}</b></span>`, `flow ${id === 'customers' || (id === 'kept' && sums.kept > 0) ? 'in' : 'out'} ${id === this.followed ? 'on' : ''}`);
+    // What you keep sits in the middle, so it takes whatever room the others leave.
+    for (const id of (Object.keys(who) as FlowId[]).sort((a, b) => Number(a === 'kept') - Number(b === 'kept'))) if (sums[id] !== 0) this.pin(`flow:${id}`, id === 'kept' ? V(8, 9, 8) : V(...stop[id]), `${pic(who[id].pic(s), 'face')}<span>${who[id].label}<b>${usd(sums[id])}</b></span>`, `flow ${id === 'customers' || (id === 'kept' && sums.kept > 0) ? 'in' : 'out'} ${id === this.followed ? 'on' : ''}`);
   }
-  /** Picks one payment out of the crowd. */
-  follow(id: FlowId | null, s: State): void { this.followed = id; this.drawFlows(s); }
+  /** Picks one payment out of the crowd. The lines and faces stay exactly where they are. */
+  follow(id: FlowId | null): void { this.followed = id; for (const p of this.pins) p.el.classList.toggle('on', p.id === `flow:${id}`); }
   private arc(id: FlowId, a: THREE.Vector3, b: THREE.Vector3, amount: number, biggest: number): void {
     if (amount <= 0) return; const mid = a.clone().add(b).multiplyScalar(0.5); mid.y += 3 + a.distanceTo(b) * 0.3;
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(id === 'customers' ? 0x6affc4 : id === 'living' ? 0xffb84a : 0xff6a4a) }, t: { value: 0 }, a: { value: 0 }, n: { value: Math.max(2, Math.round(a.distanceTo(b) * 0.28)) } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 c; uniform float t,a,n; varying vec2 u; void main(){ float p=fract(u.x*n-t*1.1); float b=smoothstep(.55,1.,p)*smoothstep(1.,.96,p); gl_FragColor=vec4(c*(.42+b*4.2)*a*smoothstep(0.,.04,u.x)*smoothstep(1.,.96,u.x),1.); }' });
@@ -547,7 +548,7 @@ export class Stage {
     const wind = (o: THREE.BufferGeometry, step: number, fall: number, high: number) => { const a = o.attributes['position'] as THREE.BufferAttribute; for (let i = 0; i < a.count; i += step) { let y = a.getY(i) - fall * dt; if (y < 0) y += high; a.setY(i, y); if (step === 2) a.setY(i + 1, y + 1.3); else a.setX(i, a.getX(i) + Math.sin(this.time + i) * dt * 0.35); } a.needsUpdate = true; };
     (this.weather.material as THREE.LineBasicMaterial).opacity = this.wet * 0.36; this.weather.visible = this.wet > 0.02; if (this.weather.visible) wind(this.weather.geometry, 2, 46, 40); (this.snow.material as THREE.PointsMaterial).opacity = this.snowing * 0.8 * (1 - this.vision); this.snow.visible = this.snowing > 0; if (this.snow.visible) wind(this.snow.geometry, 1, 3.2, 40);
     this.weather.position.set(this.shot.at.x, 0, this.shot.at.z); this.snow.position.copy(this.weather.position);
-    this.flows.visible = this.vision > 0.02; for (const { m, id } of this.tubes) { m.uniforms['t']!.value = this.time; m.uniforms['a']!.value = this.vision * (this.followed === null || this.followed === 'kept' || this.followed === id ? 1 : 0.16); }
+    this.flows.visible = this.vision > 0.02; for (const { m, id } of this.tubes) { m.uniforms['t']!.value = this.time; const a = m.uniforms['a']!, goal = this.vision * (this.followed === null || this.followed === 'kept' || this.followed === id ? 1 : 0.16); a.value += (goal - a.value) * (1 - Math.exp(-dt * 9)); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), zero = V(0, 0, 0), one = V(1, 1, 1);
     this.bits.forEach((b, i) => { if (b.alive) { b.life -= dt; b.v.y -= 18 * dt; b.p.addScaledVector(b.v, dt); b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; if (b.p.y < 0.2) { b.p.y = 0.2; b.v.multiplyScalar(0.45); b.v.y = Math.abs(b.v.y); } if (b.life < 0) b.alive = false; } const coin = b.kind === 'coins' || b.kind === 'jackpot'; m4.compose(b.p, q.setFromEuler(b.r), b.alive && coin ? one : zero); this.coins.setMatrixAt(i, m4); m4.compose(b.p, q, b.alive && !coin ? one : zero); this.specks.setMatrixAt(i, m4); }); this.coins.instanceMatrix.needsUpdate = this.specks.instanceMatrix.needsUpdate = true;
     if (this.drifting) this.shot.turn += dt * 0.022;
@@ -559,7 +560,7 @@ export class Stage {
     for (const p of this.pins) if (p.w === 0) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; } // all measured before any is moved, so the page settles once
     const taken: Box[] = [{ left: 0, right: w, top: 0, bottom: this.roof }, this.rail, { left: 0, right: w, top: this.floor, bottom: h }];
     for (const p of this.pins) {
-      const v = p.at.clone().project(this.cam), x = ((v.x + 1) / 2) * w - p.w / 2, y = ((1 - v.y) / 2) * h - p.h / 2, spot = nearest(x, y, p, taken, w);
+      const v = p.at.clone().project(this.cam), x = ((v.x + 1) / 2) * w - p.w / 2, y = ((1 - v.y) / 2) * h - p.h / 2, spot = nearest(x, y, p, taken, w, h);
       if (spot) { taken.push({ left: spot.x, right: spot.x + p.w, top: spot.y, bottom: spot.y + p.h }); p.dx = spot.x - x; p.dy = spot.y - y; p.el.style.transform = `translate(${spot.x}px, ${spot.y}px)`; }
       const seen = p.id || (Math.abs(v.x) < 1 && y > this.roof && y + p.h < this.floor); // a sign without a button is only there for what you are looking at
       p.el.style.visibility = v.z > 1 || !spot || !seen ? 'hidden' : 'visible';

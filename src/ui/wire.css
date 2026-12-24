@@ -20,9 +20,13 @@
 .calm .screen p { animation: none !important; } .calm .screen span + span { display: none; }
 
 /* What a goal is for folds out of it, and folds back in by itself. */
-.fold { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s cubic-bezier(.3, .8, .25, 1); } .goal.open .fold { grid-template-rows: 1fr; }
+.fold { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s cubic-bezier(.3, .8, .25, 1); } .goal.open .fold { grid-template-rows: 1fr; } .goal.open { animation: puffed .56s; } @keyframes puffed { 30% { transform: scale(1.022, 1.03); } 58% { transform: scale(.994, .985); } 82% { transform: scale(1.004); } }
+/* A new goal doesn't open itself. Light runs over it, and a tag slides out from underneath, waits, and slips back in. */
+.top > .nudge { z-index: -1; justify-self: center; height: 0; pointer-events: none; } .nudge b { display: block; translate: 0 calc(-1 * var(--s2) - 6px); padding: 14px var(--m) 9px; border-radius: 0 0 14px 14px; font: 400 var(--t2)/1 var(--show); color: #4a2a00; background: linear-gradient(#e8a010, #ffd45a 60%, var(--yolk)); box-shadow: inset 0 -3px 0 var(--yolk-lip), 0 6px 18px #ffb71c80; animation: peek 5.4s .5s both; }
+@keyframes peek { from, to { transform: translateY(-110%); visibility: hidden; animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 1% { visibility: visible; } 7% { transform: translateY(12%); } 10% { transform: translateY(-6%); } 13%, 88% { transform: none; visibility: visible; animation-timing-function: ease-in-out; } 91% { transform: translateY(8%); animation-timing-function: cubic-bezier(.5, 0, .8, .5); } }
+.goal.new { position: relative; overflow: hidden; } .goal.new::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#ffffff66, #ffe9a84d); opacity: 0; animation: glint .9s cubic-bezier(.4, 0, .3, 1) .9s 2 backwards; }
 .fold > .hint { min-height: 0; overflow: hidden; margin: 0; padding-block: 0; border: 0; opacity: 0; transition: opacity .2s; } .goal.open .hint { opacity: 1; transition: opacity .3s .12s; }
 .hint > :first-child { margin-top: var(--s2); padding-top: var(--s3); border-top: 2px dotted #ffffff40; }
-.fuse { display: block; height: 3px; border-radius: 2px; background: #ffffff80; transform-origin: 50% 0; animation: fuse 8s linear forwards; } @keyframes fuse { to { transform: scaleX(0); } }
+
 /* While something else is open, the goal is gone. Not half gone. */
 .top > .goal { transition: opacity .14s, transform .3s var(--ease), background .5s; } .away .top > .goal, .playing .top > .goal { opacity: 0; transform: translateY(-14px); pointer-events: none; }
