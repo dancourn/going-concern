@@ -51,14 +51,17 @@ export class Sound {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.nextBar = c.currentTime + 0.1;
     this.arrive();
-    this.fade(1, 0.08);
+    this.fade(this.full, 0.08);
     this.compose();
     this.beat = window.setInterval(() => { this.dead = c.currentTime === this.last; this.last = c.currentTime; this.compose(); }, 300);
   }
   /** Applies the volumes from Settings. */
   level(): void { if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(settings.effects * 0.7, t, 0.03); this.music.gain.setTargetAtTime(settings.music * 0.3, t, 0.05); }
   hush(): void { this.fade(0, 0.12); }
-  swell(): void { this.fade(1, 0.5); }
+  swell(): void { this.fade(this.full, 0.5); }
+  /** How loud the music gets. It stays low while somebody tells a story. */
+  private full = 1;
+  under(story: boolean): void { this.full = story ? 0.4 : 1; }
   private fade(to: number, pace: number): void { if (this.ctx) this.fader.gain.setTargetAtTime(to, this.ctx.currentTime, pace); }
   /** Goes quiet while the game is in the background. The speakers are given back, because the ones you left behind can't be trusted when you return. */
   sleep(): void { this.stop(); }
@@ -236,7 +239,7 @@ export class Sound {
     this.hush();
     this.bar = 0;
     this.nextBar = this.ctx.currentTime + 1.5;
-    this.fader.gain.setTargetAtTime(1, this.ctx.currentTime + 1.4, 0.3);
+    this.fader.gain.setTargetAtTime(this.full, this.ctx.currentTime + 1.4, 0.3);
     this.hall.gain.setTargetAtTime(STYLES[chapter]!.hall, this.ctx.currentTime + 1, 0.2);
   }
 }

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SITES } from '../content/sites';
 import type { Shop, SiteId } from '../sim/types';
 import { fullMonth } from '../ui/format';
-import { canvas, lettering, texture, wood } from './textures';
+import { canvas, glow, lettering, texture, wood } from './textures';
 
 /** Every shop stands on the front corner of its own block, where the camera can see it. */
 export const SPOT: Record<SiteId, { x: number; z: number; face: number }> = {
@@ -51,7 +51,14 @@ export class Stall {
   dispose(): void {
     this.root.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } });
   }
-  setLamps(on: number): void { for (const m of this.glowing) m.emissiveIntensity = (0.25 + on * 0.95) * (m.userData['power'] as number); }
+  private dark = false; private pool: THREE.Mesh | null = null;
+  /** Turns everything electric on or off. A stand with its lights on lights up the pavement too. */
+  power(on: boolean): void {
+    this.dark = !on;
+    if (!this.pool) { this.pool = this.add(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texture(glow(), true), color: 0xff9c40, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.05, 1); this.pool.castShadow = false; }
+    this.pool.visible = on;
+  }
+  setLamps(on: number): void { for (const m of this.glowing) m.emissiveIntensity = (this.dark ? 0 : 0.25 + on * 0.95) * (m.userData['power'] as number); }
 }
 
 export const stripes = (a: string, b: string, n: number): THREE.CanvasTexture => texture(canvas(512, 256, (c, w, h) => { for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? b : a; c.fillRect((i * w) / n, 0, w / n + 1, h); } const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,.2)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,20,10,.28)'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 1600; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }), true);
