@@ -7,6 +7,8 @@ export const EDITIONS: [Edition, ...Edition[]] = [
     version: '0.12.0', lead: 'Local business owner told failure is now an option', pic: 'crash',
     body: 'Until today you could owe everybody everything and still be open on Monday. **That is over.** You can lose now.',
     fresh: [
+      ['sign', 'A story of your own', 'Once your uncle\'s five shops are back, the story is about **you**: your name on the sign, a magazine cover, new friends, and big choices that last.'],
+      ['handshake', 'People grow older, and change jobs', 'Dale wants to study, Marge might retire, and Chip needs a job. When you come back from a long trip, the city has something to say about it.'],
       ['cash', 'A daily chest', 'Once a day, something falls off a truck. It is legal. Mostly.'],
     ],
     fixed: [

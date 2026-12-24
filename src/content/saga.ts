@@ -60,7 +60,7 @@ export const LATER_ON: GameEvent[] = [
   },
   {
     id: 'saga-priya', needs: 'hotel', who: 'priya', followUp: true, title: 'Bea offered Priya a job', when: (s) => did('with-bea')(s) || did('raced-bea')(s),
-    text: (s) => `"Bea Solano wants me to run all eleven of her ice cream shops. The pay is good." ${did('with-bea')(s) ? '"She says it is fine, because you two are partners."' : '"She says that you two are competing, so she is allowed to ask."'} Priya loves numbers, so she has made a chart. "${isHired(s, 'priya') ? 'I like it here. But her offer is better by four percent. Can you do anything about that?' : 'I would rather work for you. But you never asked me. Would you like to ask me now?'}"`,
+    text: (s) => `"Bea Solano wants me to run her eleven ice cream shops. ${did('with-bea')(s) ? 'She says it is fine, because you two are partners.' : 'You two are rivals, so she is allowed to ask.'}" Priya has made a chart. "${isHired(s, 'priya') ? 'I like it here, but her offer is four percent better. Can you beat it?' : 'I would rather work for you, but you never asked me. Would you like to ask me now?'}"`,
     choices: [
       { label: 'Put her in charge of all your numbers', hint: 'Food 3% cheaper, wages 3% higher, for good', run: (s) => { lean(s, 'builder', 2); remember(s, 'priya-chief'); return 'She says yes before you finish the sentence. On her first day she finds out where all the missing mustard has been going. It was Dale.'; } },
       { label: 'Tell her to take the better job', hint: 'Reputation up 9', run: (s) => { lean(s, 'champion', 2); rep(s, 9); return isHired(s, 'priya') ? 'She looks at you for a long time. "Nobody has ever told me that before," she says. Then she tears up the chart, and stays.' : 'She takes it, and she\'s very happy there. Every December she mails you a list of things you could do better. She\'s always right.'; } },
@@ -78,7 +78,7 @@ export const LATER_ON: GameEvent[] = [
   },
   {
     id: 'saga-chip', needs: 'board', who: 'chip', followUp: true, title: 'Chip wants a job', when: (s) => s.stake >= 40,
-    text: (s) => `Chip Worthington used to be your biggest rival. Now he's at your door with an apron, and he has ironed it. "Dad's company is almost yours. So I need a job. ${did('told-truth')(s) ? 'You were honest with me once, when you didn\'t have to be. So I came here first.' : 'I know we fought a lot. I\'m sorry about the free hot dogs.'}" He looks at his shoes. "I've never had to work before. Can you teach me?"`,
+    text: (s) => `Your old rival is at the door with an apron, and he has ironed it. "Dad's company is almost yours, so I need a job. ${did('told-truth')(s) ? 'You were honest with me once, so I came here first.' : 'I\'m sorry I tried to put you out of business.'} I've never had to work before. Can you teach me?"`,
     choices: [
       { label: 'Start him on the onions', hint: 'Crews serve 3% more, for good', run: (s) => { lean(s, 'champion', 2); remember(s, 'hired-chip'); s.rival.grudge = 0; return 'He cuts forty pounds of onions, and he cries the whole time. At the end of the day he asks if he can come back tomorrow.'; } },
       { label: 'Put him out front so people can stare', hint: '12% more people for a year. Reputation down 5', run: (s) => { lean(s, 'shark'); rep(s, -5); spell(s, 'A Worthington serves the food', true, 12, { passers: 1.12 }); return 'People come from all over the city to see a rich kid hand out napkins. He thinks they like him. By spring, some of them do.'; } },

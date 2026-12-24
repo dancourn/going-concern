@@ -176,9 +176,9 @@ export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'yo
     wear: (kit) => { const f = flower(kit, kit.head, 0.062, ['#a01838', '#ff6a5a', '#ffb09a']); f.position.set(0.139, 0.274, 0.163); f.rotation.set(-0.12, 0.72, 0.3); },
   },
   bea: {
-    head: 'lorraine', mane: 'kiki', body: 'delphine', fit: 0.94, skull: [1.03, 0.98, 1], nose: 1.1, smirk: 0.12, droop: 0.06, cock: 0.1,
-    look: { skin: '#c07a4c', hair: '#8c8f98', iris: '#5a3a1e', curve: 0.85, open: 0.12, brow: 0.95, tilt: 0.1, lips: '#d23a4c' },
-    hair: { shades: ['#4a4d58', '#a2a6b0', '#eef0f4'], range: [0.2, 0.7] },
+    head: 'lorraine', mane: 'priya', body: 'delphine', fit: 0.94, skull: [1.03, 0.98, 1], nose: 1.1, smirk: 0.12, droop: 0.06, cock: 0.1,
+    look: { skin: '#c07a4c', hair: '#5a2a1c', iris: '#5a3a1e', curve: 0.85, open: 0.12, brow: 0.95, tilt: 0.1, lips: '#d23a4c' },
+    hair: { shades: ['#4a1e14', '#8a4228', '#c97a4c'], range: [0.08, 0.34] },
     cloth: { shades: ['#a83a4e', '#f0788a', '#ffb4b4'], range: [0.2, 0.4], print: (g, W) => { block(g, W, '#fff6e4', SHIRT); block(g, W, '#fff6e4', TIE); button(g, W, '#fff0a8', '#c98a18'); } },
     marks: age(0.6),
     wear: (kit) => { const f = flower(kit, kit.head, 0.05, ['#c8860a', '#ffc531', '#fff0b0']); f.position.set(-0.139, 0.274, 0.163); f.rotation.set(-0.12, -0.72, -0.3); },
