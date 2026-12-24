@@ -1,4 +1,6 @@
 import type { Part } from './assembly';
+import { dressRoof, dressWalls } from './dressing';
+import { KINDS, carShapes, personShape } from './bodies';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildFields, type Fields } from './fields';
@@ -59,7 +61,7 @@ export const buildCity = (): CityModel => atOnce(buildCitySlowly());
 
 /** Builds Lowside a little at a time, so a ship can sail while it does. */
 export function* buildCitySlowly(): Generator<void, CityModel> {
-  const root = new THREE.Group(), rnd = seeded(77), tiles: Tile[] = [];
+  const root = new THREE.Group(), rnd = seeded(77), odds = seeded(91), tiles: Tile[] = [];
   for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) { const t = { i, j, root: new THREE.Group() }; t.root.visible = false; tiles.push(t); root.add(t.root); }
   const tileAt = (x: number, z: number): THREE.Group => { const i = Math.round(x / PITCH), j = Math.round(z / PITCH), t = tiles.find((o) => o.i === i && o.j === j); if (!t) throw new Error(`Nothing can stand at ${x}, ${z}`); return t.root; };
   const windows: THREE.MeshStandardMaterial[] = [], signs: THREE.MeshStandardMaterial[] = [], halos: THREE.SpriteMaterial[] = [], lamps: THREE.PointLight[] = [];
@@ -67,29 +69,33 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   const lit = (o: THREE.MeshStandardMaterialParameters, power: number): THREE.MeshStandardMaterial => { const m = std(o); m.userData = { power }; signs.push(m); return m; };
   const M = {
     kerb: std({ color: 0xc9c3b6, roughness: 0.85 }), trim: std({ color: 0xf1e6d2, roughness: 0.7 }), roof: std({ color: 0x6d6a70, roughness: 0.95 }), roofWarm: std({ color: 0x9a7d6a, roughness: 0.95 }), steel: std({ color: 0xaab4bc, roughness: 0.35, metalness: 0.8 }), iron: std({ color: 0x242832, roughness: 0.55, metalness: 0.5 }),
-    timber: std({ color: 0x9a6236, roughness: 0.8 }), grass: std({ color: 0x6fa544, roughness: 0.95 }), paint: std({ color: 0xf4efe0, roughness: 0.75 }), yellow: std({ color: 0xf2b52c, roughness: 0.7 }), red: std({ color: 0xd8402e, roughness: 0.5 }), teal: std({ color: 0x1f8f8a, roughness: 0.5 }), stone: std({ color: 0xe6dcc8, roughness: 0.75 }), gold: std({ color: 0xf0b848, roughness: 0.24, metalness: 0.95 }), bark: std({ color: 0x6b4a30, roughness: 1 }), copper: std({ color: 0x5fae98, roughness: 0.55, metalness: 0.2 }),
+    timber: std({ color: 0x9a6236, roughness: 0.8 }), grass: std({ color: 0x6fa544, roughness: 0.95 }), paint: std({ color: 0xf4efe0, roughness: 0.75 }), line: std({ color: 0xc4beb0, roughness: 0.85 }), dash: std({ color: 0xd09a26, roughness: 0.85 }), tar: std({ color: 0x2c2c33, roughness: 0.9 }), yellow: std({ color: 0xf2b52c, roughness: 0.7 }), red: std({ color: 0xd8402e, roughness: 0.5 }), teal: std({ color: 0x1f8f8a, roughness: 0.5 }), stone: std({ color: 0xe6dcc8, roughness: 0.75 }), gold: std({ color: 0xf0b848, roughness: 0.24, metalness: 0.95 }), bark: std({ color: 0x6b4a30, roughness: 1 }), copper: std({ color: 0x5fae98, roughness: 0.55, metalness: 0.2 }),
   };
   const glass = std({ color: 0x7fc4dc, roughness: 0.08, metalness: 0.55 });
   const pond = std({ color: 0x2f9fc0, roughness: 0.06, metalness: 0.3 });
 
   // Ground
-  const a = asphalt(); yield; const p = paving(); yield;
-  const road = std({ color: 0xb8bcc8, map: texture(a.map, true, 26, 26), roughnessMap: texture(a.rough, false, 12, 12), normalMap: texture(a.normal, false, 26, 26) });
+  const a = asphalt(true); yield; const p = paving(); yield;
+  const road = std({ color: 0xb8bcc8, map: texture(a.map, true, 30, 30), roughnessMap: texture(a.rough, false, 30, 30), normalMap: texture(a.normal, false, 180, 180), normalScale: new THREE.Vector2(0.5, 0.5) });
   const walk = std({ map: texture(p.map, true, 0.2, 0.2), roughnessMap: texture(p.rough, false, 0.2, 0.2), normalMap: texture(p.normal, false, 0.2, 0.2) });
   const soil = std({ color: 0xb98d62, roughness: 0.95 });
   const street = (x: number, z: number): void => {
     const top = new THREE.PlaneGeometry(PITCH, PITCH).rotateX(-Math.PI / 2), uv = top.attributes['uv']!, at = top.attributes['position']!; for (let n = 0; n < uv.count; n++) uv.setXY(n, (at.getX(n) + x) / 900 + 0.5, (at.getZ(n) + z) / 900 + 0.5);
     put(top, road, x, 0, z, 0, false); put(box(PITCH, 1.5, PITCH), soil, x, -0.77, z);
     const mark = (w: number, d: number, m: THREE.Material, mx: number, mz: number) => put(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), m, x + mx, 0.02, z + mz, 0, false);
-    for (const e of [-1, 1]) for (let s = -7; s <= 7; s += 3.5) { mark(0.12, 1.8, M.yellow, e * (PITCH / 2 - 0.08), s); mark(1.8, 0.12, M.yellow, s, e * (PITCH / 2 - 0.08)); }
-    for (const e of [-1, 1]) for (const f of [-1, 1]) for (const q of [0.6, 1.75, 2.9]) { mark(0.6, 2, M.paint, e * (PITCH / 2 - q), f * (HALF - 0.9)); mark(2, 0.6, M.paint, f * (HALF - 0.9), e * (PITCH / 2 - q)); }
+    for (const e of [-1, 1]) for (let s = -7; s <= 7; s += 3.5) { mark(0.12, 1.8, M.dash, e * (PITCH / 2 - 0.08), s); mark(1.8, 0.12, M.dash, s, e * (PITCH / 2 - 0.08)); }
+    for (const e of [-1, 1]) for (const f of [-1, 1]) for (const q of [0.6, 1.75, 2.9]) { mark(0.6, 2, M.line, e * (PITCH / 2 - q), f * (HALF - 0.9)); mark(2, 0.6, M.line, f * (HALF - 0.9), e * (PITCH / 2 - q)); }
+    // A drain at every corner, a manhole or two, and a line to stop at.
+    for (const e of [-1, 1]) for (const f of [-1, 1]) { mark(0.42, 1.1, M.iron, e * (HALF + 0.52), f * 6.4); mark(1.1, 0.42, M.iron, f * 6.4, e * (HALF + 0.52)); mark(0.28, 3.6, M.line, f * (HALF - 3), e * (PITCH / 2 - 2.1)); mark(3.6, 0.28, M.line, e * (PITCH / 2 - 2.1), f * (HALF - 3)); }
+    for (const [mx, mz] of [[12.6, odds() * 10 - 5], [odds() * 10 - 5, -12.8]] as const) { put(new THREE.CircleGeometry(0.56, 20).rotateX(-Math.PI / 2), M.tar, x + mx, 0.012, z + mz, 0, false); put(new THREE.CircleGeometry(0.46, 20).rotateX(-Math.PI / 2), M.iron, x + mx, 0.022, z + mz, 0, false); }
   };
 
   // Buildings
   const skins = new Map<string, THREE.MeshStandardMaterial>();
   const skin = (wall: Wall, color: string): THREE.MeshStandardMaterial => { const key = wall + color, had = skins.get(key); if (had) return had; const f = facade(wall, color, skins.size * 7 + 5), orm = texture(f.orm, false), m = std({ map: texture(f.map, true), roughnessMap: orm, metalnessMap: orm, normalMap: texture(f.normal, false), emissiveMap: texture(f.lit, true, 0.5, 0.5), emissive: 0xffffff, emissiveIntensity: 0, roughness: 1, metalness: 1 }); skins.set(key, m); windows.push(m); return m; };
-  const leafAt = new Map<THREE.Group, THREE.Matrix4[]>(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  const bush = (x: number, y: number, z: number, r: number, n: number) => { const tile = tileAt(x, z), list = leafAt.get(tile) ?? []; leafAt.set(tile, list); for (let i = 0; i < n; i++) { const u = rnd() * 6.283, v = Math.acos(1 - 2 * rnd()), s = r * Math.cbrt(0.35 + rnd() * 0.65); list.push(new THREE.Matrix4().compose(new THREE.Vector3(x + Math.sin(v) * Math.cos(u) * s, y + Math.cos(v) * s * 0.92, z + Math.sin(v) * Math.sin(u) * s), q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6)), new THREE.Vector3(1, 1, 1).multiplyScalar(0.75 + rnd() * 0.7))); } };
+  const leafAt = new Map<THREE.Group, { m: THREE.Matrix4; shade: number }[]>(), q = new THREE.Quaternion(), e = new THREE.Euler(), out = new THREE.Vector3(), front3 = new THREE.Vector3(0, 0, 1), twist = new THREE.Quaternion();
+  /** Every leaf faces away from the middle of its tree, and the ones deep inside or underneath are darker, so the light goes round it as round one big soft shape. */
+  const bush = (x: number, y: number, z: number, r: number, n: number) => { const tile = tileAt(x, z), list = leafAt.get(tile) ?? []; leafAt.set(tile, list); for (let i = 0; i < n; i++) { const u = rnd() * 6.283, v = Math.acos(1 - 2 * rnd()), deep = Math.cbrt(0.35 + rnd() * 0.65), s = r * deep; out.set(Math.sin(v) * Math.cos(u), Math.cos(v), Math.sin(v) * Math.sin(u)); q.setFromUnitVectors(front3, out).multiply(twist.setFromEuler(e.set((rnd() - 0.5) * 1.1, (rnd() - 0.5) * 1.1, rnd() * 6))); list.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x + out.x * s, y + out.y * s * 0.92, z + out.z * s), q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.75)), shade: (0.5 + 0.62 * (deep - 0.7) / 0.3) * (0.78 + 0.3 * out.y) + 0.12 + odds() * 0.18 }); } };
   const tree = (x: number, z: number, s = 1, y = 0.2) => { put(cyl(0.13 * s, 0.24 * s, 2.2 * s, 9), M.bark, x, y + 1.1 * s, z); bush(x, y + 3.2 * s, z, 1.5 * s, Math.round(150 * s)); bush(x + 0.7 * s, y + 2.7 * s, z + 0.5 * s, 0.95 * s, Math.round(60 * s)); };
   const awning = (x: number, y: number, z: number, w: number, ry: number, tone: string) => { const g = new THREE.CylinderGeometry(1.5, 1.5, w, 14, 1, true, 0, Math.PI / 2).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).scale(1, 0.72, 1).applyMatrix4(new THREE.Matrix4().makeRotationY(ry)); put(g, cloth(tone), x, y, z); };
   const crown = (l: Lot, y: number) => {
@@ -118,6 +124,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
     if (l.wall !== 'glass') for (let k = floor * 2; k < l.h - 1; k += floor * 2) put(slab(l.w * (1 + (0.03 * k) / l.h) + 0.24, l.d * (1 + (0.03 * k) / l.h) + 0.24, 0.16, r), M.trim, l.x, y + k, l.z);
     const k = l.wall === 'glass' ? 0.95 : 1.03, top = y + l.h; put(slab(l.w * k + 0.7, l.d * k + 0.7, 0.5, r + 0.3), M.trim, l.x, top, l.z); put(slab(l.w * k - 0.1, l.d * k - 0.1, 0.06, r), rnd() < 0.5 ? M.roof : M.roofWarm, l.x, top + 0.5, l.z);
     for (const [bw, bd, bx, bz] of [[l.w * k + 0.6, 0.35, 0, 1], [l.w * k + 0.6, 0.35, 0, -1], [0.35, l.d * k + 0.6, 1, 0], [0.35, l.d * k + 0.6, -1, 0]] as const) put(box(bw - 0.6, 0.55, bd - (bz ? 0 : 0.6)), M.trim, l.x + bx * ((l.w * k) / 2 + 0.12), top + 0.75, l.z + bz * ((l.d * k) / 2 + 0.12));
+    dressWalls({ ...l, y, r, bay, floor, flare: l.wall === 'glass' ? -0.05 : 0.03 }, M, put, odds); dressRoof({ x: l.x, z: l.z, w: l.w * k, d: l.d * k }, top + 0.56, l.top !== 'plain' && l.top !== 'board' && l.top !== 'tank', M, put, odds);
     crown(l, top + 0.55);
   };
 
@@ -138,7 +145,10 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   // Plaza: a fountain in front of glass towers.
   { const x = -PITCH, z = 0; put(cyl(2.7, 2.9, 0.6, 40), M.stone, x + 3.4, 0.5, z + 3.4); put(cyl(2.4, 2.4, 0.1, 40), pond, x + 3.4, 0.79, z + 3.4); put(cyl(0.35, 0.6, 1.8, 20), M.stone, x + 3.4, 1.4, z + 3.4); put(cyl(1.15, 0.5, 0.35, 26), M.stone, x + 3.4, 2.3, z + 3.4); put(new THREE.SphereGeometry(0.42, 20, 14), M.gold, x + 3.4, 2.8, z + 3.4); for (const [tx, tz] of [[8.4, -3], [8.4, -7], [-6, 8.6], [-2, 8.6]] as const) tree(x + tx, z + tz, 0.95); }
   yield; // Stadium
-  { const x = -PITCH, z = -PITCH, bowl = new THREE.LatheGeometry([[5.2, 0.4], [6.2, 0.7], [8.6, 5.4], [9.3, 5.6], [9.6, 5.2], [9.9, 0]].map(([r, y]) => new THREE.Vector2(r!, y!)), 60), seats = std({ map: texture(canvas(1024, 256, (c) => { const r = seeded(3); c.fillStyle = '#d94f34'; c.fillRect(0, 0, 1024, 256); for (let i = 0; i < 5200; i++) { c.fillStyle = `hsl(${r() * 360},${40 + r() * 50}%,${40 + r() * 40}%)`; c.fillRect(Math.floor(r() * 170) * 6, Math.floor(r() * 42) * 6, 4, 5); } }), true, 3, 1), roughness: 0.9, side: THREE.DoubleSide }); put(bowl, seats, x, 0.2, z); put(cyl(10, 10.1, 5.2, 60), std({ color: 0xf3e3c4, roughness: 0.7 }), x, 0.25 - 2.6 + 0.2, z); put(cyl(5.4, 5.4, 0.2, 50), M.grass, x, 0.55, z); put(new THREE.TorusGeometry(1.4, 0.07, 6, 40).rotateX(Math.PI / 2), M.paint, x, 0.68, z); put(box(0.14, 0.05, 9.6), M.paint, x, 0.67, z); for (let k = 0; k < 26; k++) { const a0 = (k / 26) * 6.283; put(box(0.35, 5.6, 0.5), M.red, x + Math.cos(a0) * 9.95, 2.9, z + Math.sin(a0) * 9.95, -a0); }
+  { const x = -PITCH, z = -PITCH, bowl = new THREE.LatheGeometry([[5.2, 0.4], [6.2, 0.7], [8.6, 5.4], [8.9, 5.5]].map(([r, y]) => new THREE.Vector2(r!, y!)), 60), seats = std({ map: texture(canvas(1024, 256, (c) => { const r = seeded(3); c.fillStyle = '#d94f34'; c.fillRect(0, 0, 1024, 256); for (let i = 0; i < 5200; i++) { c.fillStyle = `hsl(${r() * 360},${40 + r() * 50}%,${40 + r() * 40}%)`; c.fillRect(Math.floor(r() * 170) * 6, Math.floor(r() * 42) * 6, 4, 5); } }), true, 3, 1), roughness: 0.9, side: THREE.DoubleSide }); put(bowl, seats, x, 0.2, z);
+    // Outside: a wall with arches, a white rim, and a flag for every fan who turned up.
+    put(new THREE.LatheGeometry([[8.9, 5.5], [9.6, 5.6], [9.7, 5.1], [9.5, 5], [9.6, 0]].map(([r, y]) => new THREE.Vector2(r!, y!)), 60), M.trim, x, 0.2, z); for (let i = 0; i < 26; i++) { const t = (i / 26) * Math.PI * 2, c = Math.sin(t), s = Math.cos(t); put(box(0.34, 5, 0.4), M.stone, x + c * 9.66, 2.7, z + s * 9.66, t); const m = t + Math.PI / 26, cm = Math.sin(m), sm = Math.cos(m); put(box(1.3, 2.4, 0.1), M.iron, x + cm * 9.62, 1.5, z + sm * 9.62, m, false); put(cyl(0.65, 0.65, 0.1, 14).rotateX(Math.PI / 2), M.iron, x + cm * 9.62, 2.7, z + sm * 9.62, m, false); put(box(1.5, 0.5, 0.12), M.red, x + cm * 9.62, 4.3, z + sm * 9.62, m, false); put(cyl(0.03, 0.03, 1.5, 5), M.steel, x + c * 9.3, 6.5, z + s * 9.3); put(box(0.85, 0.42, 0.03), [M.red, M.yellow, M.teal, M.paint][i % 4]!, x + c * 9.3 + 0.44, 7, z + s * 9.3, 0, false); }
+    put(cyl(10, 10.1, 5.2, 60), std({ color: 0xf3e3c4, roughness: 0.7 }), x, 0.25 - 2.6 + 0.2, z); put(cyl(5.4, 5.4, 0.2, 50), M.grass, x, 0.55, z); put(new THREE.TorusGeometry(1.4, 0.07, 6, 40).rotateX(Math.PI / 2), M.paint, x, 0.68, z); put(box(0.14, 0.05, 9.6), M.paint, x, 0.67, z); for (let k = 0; k < 26; k++) { const a0 = (k / 26) * 6.283; put(box(0.35, 5.6, 0.5), M.red, x + Math.cos(a0) * 9.95, 2.9, z + Math.sin(a0) * 9.95, -a0); }
     const bulbs = lit({ color: 0xffffff, emissive: 0xe8f2ff, emissiveIntensity: 1 }, 5); for (const [sx, sz] of [[-7.6, -7.6], [7.6, -7.6], [-7.6, 7.6]] as const) { put(cyl(0.18, 0.28, 13, 10), M.steel, x + sx, 6.5, z + sz); const ry = Math.atan2(-sx, -sz); put(box(3.4, 1.7, 0.3), M.iron, x + sx, 13.2, z + sz, ry); put(box(3.1, 1.4, 0.05), bulbs, x + sx - Math.sign(sx) * 0.14, 13.2, z + sz - Math.sign(sz) * 0.14, ry, false); } }
   yield; // Bank: columns, a pediment and a dome.
   { const x = PITCH, z = -PITCH; put(slab(17, 17, 0.7, 1), M.stone, x - 1, 0.2, z - 1); put(slab(15.6, 15.6, 0.7, 1), M.stone, x - 1, 0.9, z - 1); put(slab(12.4, 12.4, 7.4, 0.4), skin('stone', '#e4dccb'), x - 1.8, 1.5, z - 1.8); for (const f of [0, 1]) for (let k = 0; k < 6; k++) { const t = -6.8 + k * 2.4, px = f ? 5.2 : t, pz = f ? t : 5.2; put(cyl(0.42, 0.52, 6.2, 22), M.trim, x - 0.6 + px, 5.1, z - 0.6 + pz); put(box(1.2, 0.35, 1.2), M.trim, x - 0.6 + px, 8.2, z - 0.6 + pz); put(box(1.2, 0.35, 1.2), M.trim, x - 0.6 + px, 1.95, z - 0.6 + pz); } put(slab(15.2, 15.2, 1.3, 0.4), M.trim, x - 1, 8.4, z - 1); put(slab(16, 16, 0.4, 0.5), M.stone, x - 1, 9.7, z - 1); put(cyl(4.6, 4.9, 1.6, 48), M.trim, x - 1.4, 10.9, z - 1.4); put(new THREE.SphereGeometry(4.5, 48, 24, 0, 6.3, 0, Math.PI / 2), M.copper, x - 1.4, 11.6, z - 1.4); put(cyl(0.7, 0.8, 1.2, 20), M.trim, x - 1.4, 16.5, z - 1.4); put(new THREE.SphereGeometry(0.75, 24, 16), M.gold, x - 1.4, 17.7, z - 1.4);
@@ -160,7 +170,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   for (const [x, z, t] of [[4, 7.4, 0], [1.4, 7.6, 1], [-22, 0.4, 2], [-1, 21.8, 1]] as const) { put(cyl(0.6, 0.6, 0.07, 22), M.trim, x, 0.98, z); put(cyl(0.05, 0.07, 0.8, 8), M.iron, x, 0.58, z); put(cyl(0.03, 0.03, 1.6, 6), M.iron, x, 1.8, z); put(new THREE.ConeGeometry(1.05, 0.5, 12), [M.red, M.teal, M.yellow][t]!, x, 2.75, z); }
 
   const leaves = std({ color: 0x5f9a3a, roughness: 0.8, side: THREE.DoubleSide }), leafShape = new THREE.CircleGeometry(0.26, 4), tint = new THREE.Color();
-  for (const [tile, list] of leafAt) { const leaf = new THREE.InstancedMesh(leafShape, leaves, list.length); list.forEach((m, n) => { leaf.setMatrixAt(n, m); leaf.setColorAt(n, tint.setScalar(0.72 + rnd() * 0.56)); }); leaf.castShadow = leaf.receiveShadow = true; tile.add(leaf); }
+  for (const [tile, list] of leafAt) { const leaf = new THREE.InstancedMesh(leafShape, leaves, list.length); list.forEach(({ m, shade }, n) => { leaf.setMatrixAt(n, m); leaf.setColorAt(n, tint.setRGB(shade * 1.04, shade, shade * 0.86)); }); leaf.castShadow = leaf.receiveShadow = true; tile.add(leaf); }
 
   const steam: THREE.Sprite[] = [], pm = texture(puff(), true);
   for (const [x, z] of [[15, 5], [-15, -14], [20, -15.6]] as const) { put(cyl(0.6, 0.6, 0.04, 20), M.iron, x, 0.03, z, 0, false); for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: pm, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { x, z, t: i / 7 }; tileAt(x, z).add(s); steam.push(s); } }
@@ -235,12 +245,10 @@ export class Traffic {
   private readonly under = feet(48, 3.4, 5.6);
   private clock = 0;
   constructor() {
-    const count = 48, rnd = seeded(9), side = (pts: [number, number][], w: number, b = 0.16) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: w - b * 2, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 1 }).translate(0, 0, -w / 2 + b).rotateY(-Math.PI / 2);
-    const body = side([[-1.75, 0.5], [1.75, 0.5], [1.8, 0.85], [1.55, 1.08], [0.9, 1.16], [-1.55, 1.18], [-1.8, 0.95]], 1.9), cabin = side([[-1.2, 1.2], [0.75, 1.2], [0.3, 1.72], [-0.95, 1.74]], 1.6, 0.12), roof = side([[-0.92, 1.8], [0.26, 1.79], [0.2, 1.86], [-0.86, 1.88]], 1.56, 0.1);
-    const wheel = mergeGeometries([-1.12, 1.12].map((z) => new THREE.CylinderGeometry(0.44, 0.44, 2.0, 14).rotateZ(Math.PI / 2).translate(0, 0.44, z))), hub = mergeGeometries([-1.12, 1.12].map((z) => new THREE.CylinderGeometry(0.22, 0.22, 2.06, 10).rotateZ(Math.PI / 2).translate(0, 0.44, z))), pair = (z: number) => mergeGeometries([-0.62, 0.62].map((x) => new THREE.SphereGeometry(0.17, 10, 7).scale(1.25, 1, 0.5).translate(x, 0.88, z)));
-    const paint = new THREE.MeshPhysicalMaterial({ roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08 }), head = new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), tail = new THREE.MeshBasicMaterial({ color: 0xff2412 }), sign = new THREE.MeshBasicMaterial({ color: 0xffd860 }); this.glow = [head, tail, sign];
+    const count = 48, rnd = seeded(9), shape = carShapes();
+    const paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 }), head = new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), tail = new THREE.MeshBasicMaterial({ color: 0xff2412 }), sign = new THREE.MeshBasicMaterial({ color: 0xffd860 }); this.glow = [head, tail, sign];
     const tones = [0xf5b51e, 0xe8483a, 0x2f9fb0, 0xf2ead8, 0xf5b51e, 0x3f6fd0, 0x7fbf5a, 0x343a4a]; const colors = Array.from({ length: count }, (_, i) => new THREE.Color(tones[(i * 5 + (i >> 2)) % 8]!));
-    for (const [g, m, taxi] of [[body, paint, false], [roof, paint, false], [cabin, std({ color: 0x223844, roughness: 0.07, metalness: 0.7 }), false], [wheel, std({ color: 0x1b1c22, roughness: 0.85 }), false], [hub, std({ color: 0xd8dce0, roughness: 0.3, metalness: 0.8 }), false], [pair(1.92), head, false], [pair(-1.92), tail, false], [new THREE.BoxGeometry(0.75, 0.26, 0.34).translate(0, 2.08, -0.3), sign, true]] as const) { const o = new THREE.InstancedMesh(g, m, count); o.receiveShadow = true; o.frustumCulled = false; if (m === paint) colors.forEach((c, i) => o.setColorAt(i, c)); this.parts.push({ mesh: o, taxi }); this.root.add(o); }
+    for (const [g, m, taxi] of [[shape.paint, paint, false], [shape.glass, std({ color: 0x2c4450, roughness: 0.06, metalness: 0.75 }), false], [shape.trim, std({ vertexColors: true, roughness: 0.45, metalness: 0.15 }), false], [shape.heads, head, false], [shape.tails, tail, false], [shape.sign, sign, true]] as const) { const o = new THREE.InstancedMesh(g, m, count); o.receiveShadow = true; o.frustumCulled = false; if (m === paint) colors.forEach((c, i) => o.setColorAt(i, c)); this.parts.push({ mesh: o, taxi }); this.root.add(o); }
     for (let i = 0; i < count; i++) { const road = (i % 4) - 2 + 0.5; this.cars.push({ road: road * PITCH, along: i % 8 < 4 ? 'x' : 'z', dir: Math.floor(i / 8) % 2 ? 1 : -1, s: -72 + ((i * 61) % 144), v: 5, top: 7 + rnd() * 4, taxi: i % 4 === 0, size: 0.95 + rnd() * 0.12, k: 0 }); }
     this.root.add(this.under);
   }
@@ -265,7 +273,8 @@ export class Traffic {
 /** Little people with big heads. Legs and arms swing in the vertex shader. */
 export class Crowd {
   readonly root = new THREE.Group();
-  private readonly layers: THREE.InstancedMesh[] = []; private readonly time = { value: 0 }; private readonly stride: THREE.InstancedBufferAttribute;
+  /** One mesh for each kind of person, and what they look like from close up and from far away. */
+  private readonly kinds: { mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; stride: THREE.InstancedBufferAttribute }[]; private readonly time = { value: 0 };
   private readonly people: { bx: number; bz: number; s: number; v: number; h: number; r: number }[] = [];
   private queue: { x: number; z: number; face: number; phase: number }[] = [];
   static readonly WALKERS = 72; static readonly QUEUE = 48; static readonly MAX = 180;
@@ -274,31 +283,32 @@ export class Crowd {
   setRushers(spots: { x: number; z: number; n: number }[]): void { this.rushers = spots.flatMap((s) => Array.from({ length: s.n }, (_, i) => ({ x: s.x, z: s.z, along: i % 2 ? 'x' as const : 'z' as const, lane: 1.4 + (i % 3) * 0.55, k: (i * 0.382) % 1, v: 0.3 + (i % 5) * 0.035 }))).slice(0, Crowd.MAX - Crowd.WALKERS - Crowd.QUEUE); }
   private readonly under = feet(Crowd.MAX, 1.15, 1.15); private readonly known: { bx: number; bz: number; s: number; v: number; h: number; r: number }[] = [];
   constructor() {
-    const rnd = seeded(6), n = Crowd.MAX; this.stride = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
-    const tag = (g: THREE.BufferGeometry, swing: number, pivot: number) => { const c = g.attributes['position']!.count, a = new Float32Array(c * 2); for (let i = 0; i < c; i++) { a[i * 2] = swing; a[i * 2 + 1] = pivot; } g.setAttribute('swing', new THREE.BufferAttribute(a, 2)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
-    const cap = (r: number, l: number, x: number, y: number, s: number, p: number, z = 0) => tag(new THREE.CapsuleGeometry(r, l, 2, 6).translate(x, y, z), s, p), ball = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, s = 0, p = 0) => tag(new THREE.SphereGeometry(r, r > 0.2 ? 12 : 6, r > 0.2 ? 9 : 4).scale(sx, sy, sz).translate(x, y, z), s, p);
-    const coat = mergeGeometries([tag(new THREE.CapsuleGeometry(0.24, 0.3, 3, 10).scale(1.05, 1, 0.8).translate(0, 0.98, 0), 0, 0), tag(new THREE.CylinderGeometry(0.24, 0.32, 0.36, 10).scale(1, 1, 0.82).translate(0, 0.76, 0), 0, 0), cap(0.075, 0.36, 0.31, 0.98, -0.8, 1.22), cap(0.075, 0.36, -0.31, 0.98, 0.8, 1.22)])!;
-    const legs = mergeGeometries([cap(0.095, 0.4, 0.12, 0.36, 1, 0.66), cap(0.095, 0.4, -0.12, 0.36, -1, 0.66), ball(0.12, 0.12, 0.07, 0.05, 1, 0.6, 1.5, 1, 0.66), ball(0.12, -0.12, 0.07, 0.05, 1, 0.6, 1.5, -1, 0.66)])!;
-    const skin = mergeGeometries([ball(0.27, 0, 1.68, 0, 0.94, 1, 0.95), ball(0.055, 0, 1.63, 0.26), ball(0.085, 0.31, 0.72, 0.02, 1, 1, 1, -0.8, 1.22), ball(0.085, -0.31, 0.72, 0.02, 1, 1, 1, 0.8, 1.22)])!;
-    const hair = mergeGeometries([tag(new THREE.SphereGeometry(0.3, 14, 7, 0, 6.3, 0, 1.5).scale(0.97, 1, 1).rotateX(-0.35).translate(0, 1.72, -0.02), 0, 0), ball(0.032, 0.1, 1.72, 0.245, 1, 1.5, 0.6), ball(0.032, -0.1, 1.72, 0.245, 1, 1.5, 0.6)])!;
-    const tones = { coat: [0xe8573e, 0x2f8f9a, 0xf2b63a, 0x4a5fb0, 0x6fa84a, 0xf0e2c8, 0x9a4f8f, 0x39404f], legs: [0x2f3a56, 0x4a3f3a, 0x23262f, 0x6a7a8a], skin: [0xf0b890, 0x9a6040, 0xffd0ac, 0x6b4028, 0xc88a60], hair: [0x2a1a14, 0x6a3f20, 0xc8883a, 0xb8b0a8, 0x1a1416, 0x9a3a1c] };
-    for (const [k, g] of Object.entries({ coat, legs, skin, hair }) as [keyof typeof tones, THREE.BufferGeometry][]) {
-      const m = std({ roughness: k === 'skin' ? 0.55 : 0.8 });
-      m.onBeforeCompile = (s) => { s.uniforms['clock'] = this.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 swing; attribute vec2 stride; uniform float clock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph=clock*stride.y+stride.x, go=step(.1,stride.y), ang=sin(ph)*.6*swing.x*go, ry=transformed.y-swing.y, cz=transformed.z; if(swing.x!=0.){ transformed.y=swing.y+ry*cos(ang)-cz*sin(ang); transformed.z=ry*sin(ang)+cz*cos(ang); } transformed.y+=abs(cos(ph))*.06*go+(1.-go)*sin(clock*2.4+stride.x)*.012*transformed.y;'); };
-      g.setAttribute('stride', this.stride); const o = new THREE.InstancedMesh(g, m, n); o.receiveShadow = true; o.frustumCulled = false; for (let i = 0; i < n; i++) o.setColorAt(i, new THREE.Color(tones[k][(i * 5 + Math.floor(i / 7) * 3 + (k === 'coat' ? 0 : i % 3)) % tones[k].length]!)); this.layers.push(o); this.root.add(o);
-    }
+    const rnd = seeded(6), n = Math.ceil(Crowd.MAX / KINDS), ink = new THREE.Color();
+    const tones = { coat: [0xe8573e, 0x2f8f9a, 0xf2b63a, 0x4a5fb0, 0x7fae5a, 0xf0e2c8, 0xa85a98, 0x39404f, 0xf08a5a, 0x8fc4d0], legs: [0x2f3a56, 0x5a4a40, 0x23262f, 0x6a7a8a, 0x8a7a5a], skin: [0xf0b890, 0x9a6040, 0xffd0ac, 0x6b4028, 0xc88a60], hair: [0x2a1a14, 0x6a3f20, 0xc8883a, 0xb8b0a8, 0x1a1416, 0x9a3a1c] };
+    const m = std({ vertexColors: true, roughness: 0.72 });
+    m.onBeforeCompile = (s) => {
+      s.uniforms['clock'] = this.time;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 gait, stride; attribute vec3 coat, legs, skin, hair; attribute float slot; uniform float clock;').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= slot < .5 ? vec3( 1. ) : slot < 1.5 ? coat : slot < 2.5 ? legs : slot < 3.5 ? skin : hair;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph=clock*stride.y+stride.x, go=step(.1,stride.y), ang=sin(ph)*.6*gait.x*go, ry=transformed.y-gait.y, cz=transformed.z; if(gait.x!=0.){ transformed.y=gait.y+ry*cos(ang)-cz*sin(ang); transformed.z=ry*sin(ang)+cz*cos(ang); } else { float tw=sin(ph)*.09*go; transformed.xz=mat2(cos(tw),sin(tw),-sin(tw),cos(tw))*transformed.xz; } transformed.y+=abs(cos(ph))*.06*go+(1.-go)*sin(clock*2.4+stride.x)*.012*transformed.y;');
+    };
+    this.kinds = Array.from({ length: KINDS }, (_, kind) => {
+      const near = personShape(kind, true), far = personShape(kind, false), stride = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2), wear = Object.entries(tones).map(([k, list]) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); for (let i = 0; i < n; i++) ink.setHex(list[(i * 3 + kind * 7 + (k === 'coat' ? 0 : i % 3)) % list.length]!).toArray(a.array, i * 3); return [k, a] as const; });
+      for (const g of [near, far]) for (const [k, a] of [['stride', stride] as const, ...wear]) g.setAttribute(k, a);
+      const mesh = new THREE.InstancedMesh(near, m, n); mesh.receiveShadow = true; mesh.frustumCulled = false; this.root.add(mesh); return { mesh, near, far, stride };
+    });
     for (let i = 0; i < Crowd.WALKERS; i++) { this.people.push({ bx: 0, bz: 0, s: rnd() * 72, v: (1.3 + rnd() * 0.9) * (rnd() < 0.5 ? 1 : -1), h: 1.02 + rnd() * 0.22, r: 8.4 + rnd() * 1.1 }); }
     this.root.add(this.under);
   }
   /** Gives everybody a block to walk around, and lets them out on the ones that exist. */
   settle(homes: [number, number][], built: Built): void { this.people.forEach((p, i) => { const [a, b] = homes[i % homes.length]!; p.bx = a * PITCH; p.bz = b * PITCH; }); this.known.splice(0, Infinity, ...this.people.filter((p) => built(p.bx, p.bz))); }
   setQueues(spots: { x: number; z: number; dx: number; dz: number; n: number }[]): void { this.queue = spots.flatMap((s) => Array.from({ length: s.n }, (_, i) => ({ x: s.x + s.dx * (i + 1) * 1.05 + Math.sin(i * 2.3) * 0.16, z: s.z + s.dz * (i + 1) * 1.05 + Math.cos(i * 1.7) * 0.16, face: Math.atan2(-s.dx, -s.dz), phase: i * 1.7 }))).slice(0, Crowd.QUEUE); }
-  tick(dt: number, rush: number): void {
+  /** `close` is whether the camera is near enough to see faces. */
+  tick(dt: number, rush: number, close: boolean): void {
     this.time.value += dt * (rush > 1 ? 1.7 : 1); const at = new THREE.Vector3(), size = new THREE.Vector3(); let n = 0;
-    const place = (x: number, z: number, face: number, h: number, pace: number, phase: number) => { Q.setFromAxisAngle(UP, face); M4.compose(at.set(x, 0.2, z), Q, size.setScalar(h)); for (const l of this.layers) l.setMatrixAt(n, M4); this.under.setMatrixAt(n, M4.setPosition(x, 0.225, z)); this.stride.setXY(n, phase, pace); n++; };
+    const place = (x: number, z: number, face: number, h: number, pace: number, phase: number) => { Q.setFromAxisAngle(UP, face); M4.compose(at.set(x, 0.2, z), Q, size.setScalar(h)); const who = this.kinds[(n * 5) % KINDS]!, i = Math.floor(n / KINDS); who.mesh.setMatrixAt(i, M4); who.stride.setXY(i, phase, pace); this.under.setMatrixAt(n, M4.setPosition(x, 0.225, z)); n++; };
     this.known.forEach((p, i) => { const L = p.r * 2; p.s = (p.s + p.v * rush * dt + L * 40) % (L * 4); const side = Math.floor(p.s / L), t = p.s - side * L - p.r, [x, z, f] = side === 0 ? [t, p.r, Math.PI / 2] : side === 1 ? [p.r, -t, Math.PI] : side === 2 ? [-t, -p.r, -Math.PI / 2] : [-p.r, t, 0]; place(p.bx + x, p.bz + z, f + (p.v < 0 ? Math.PI : 0), p.h, Math.abs(p.v) * 5, i * 1.3); });
     this.queue.forEach((p, i) => place(p.x, p.z, p.face + Math.sin(this.time.value * 0.5 + p.phase) * 0.35, 1.05 + (i % 4) * 0.06, 0, p.phase));
     this.rushers.forEach((p, i) => { p.k = (p.k + p.v * dt) % 1; const away = (1 - p.k) * 17 + 1.5, size = Math.min(1, p.k * 9, (1 - p.k) * 9) * (1 + (i % 4) * 0.06); if (p.along === 'x') place(p.x - away, p.z + p.lane, Math.PI / 2, size, 15, i * 1.9); else place(p.x + p.lane, p.z - away, 0, size, 15, i * 1.9); });
-    for (const l of [...this.layers, this.under]) { l.count = n; l.instanceMatrix.needsUpdate = true; } this.stride.needsUpdate = true;
+    this.under.count = n; this.under.instanceMatrix.needsUpdate = true; this.kinds.forEach(({ mesh, near, far, stride }, k) => { mesh.geometry = close ? near : far; mesh.count = Math.floor(n / KINDS) + ((k * 5) % KINDS < n % KINDS ? 1 : 0); mesh.instanceMatrix.needsUpdate = stride.needsUpdate = true; });
   }
 }

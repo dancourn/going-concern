@@ -64,9 +64,9 @@ export function facade(wall: Wall, color: string, seed: number): FacadeMaps {
     stains(c, N, N, rnd, 14, wall === 'glass' ? 0.03 : 0.07);
     each((x, y, w, h) => {
       if (wall !== 'glass') { c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(x - 3, y - 3, w + 6, h + 8); c.fillStyle = wall === 'brick' ? '#b9aa94' : '#cfc5b4'; c.fillRect(x - 7, y + h, w + 14, 7); if (wall === 'brick') c.fillRect(x - 5, y - 9, w + 10, 8); const g = c.createLinearGradient(0, y + h + 7, 0, y + h + 40); g.addColorStop(0, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - 5, y + h + 7, w + 10, 33); }
-      const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#8fc4d8'); g.addColorStop(0.5, '#3f6c84'); g.addColorStop(1, '#6ba6be'); c.fillStyle = g; c.fillRect(x, y, w, h);
+      const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#a8dcea'); g.addColorStop(0.42, '#4f8aa4'); g.addColorStop(0.5, '#7ab8cc'); g.addColorStop(0.62, '#3c6a84'); g.addColorStop(1, '#5e9cb6'); c.fillStyle = g; c.fillRect(x, y, w, h); if (wall !== 'glass' && rnd() < 0.5) { c.fillStyle = `hsla(${rnd() * 50 + 10},${30 + rnd() * 40}%,72%,.55)`; for (const s of [0, 1]) { c.beginPath(); c.moveTo(x + s * w, y); c.lineTo(x + s * w + (s ? -1 : 1) * w * 0.42, y); c.quadraticCurveTo(x + s * w + (s ? -1 : 1) * w * 0.36, y + h * 0.6, x + s * w + (s ? -1 : 1) * w * 0.12, y + h); c.lineTo(x + s * w, y + h); c.fill(); } }
       if (rnd() < 0.55 && wall !== 'glass') { c.fillStyle = `rgba(226,214,190,${0.35 + rnd() * 0.4})`; c.fillRect(x, y, w, h * (0.15 + rnd() * 0.5)); }
-      c.fillStyle = wall === 'glass' ? '#30383c' : '#2c2723'; if (wall === 'glass') { c.fillRect(x + w / 2 - 1.5, y, 3, h); } else { c.fillRect(x, y + h / 2 - 2, w, 4); if (wall === 'concrete') for (const k of [0.33, 0.66]) c.fillRect(x + w * k - 2, y, 4, h); }
+      c.fillStyle = wall === 'glass' ? '#30383c' : '#efe4cf'; if (wall === 'glass') { c.fillRect(x + w / 2 - 1.5, y, 3, h); c.fillStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.moveTo(x + w * 0.15, y); c.lineTo(x + w * 0.4, y); c.lineTo(x + w * 0.12, y + h); c.lineTo(x, y + h); c.lineTo(x, y + h * 0.5); c.fill(); } else { c.strokeStyle = '#efe4cf'; c.lineWidth = 5; c.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); c.fillRect(x, y + h / 2 - 2, w, 4); if (wall !== 'concrete') c.fillRect(x + w / 2 - 1.5, y, 3, h); if (wall === 'concrete') for (const k of [0.33, 0.66]) c.fillRect(x + w * k - 2, y, 4, h); }
     });
   });
   const orm = canvas(N, N, (c) => { c.fillStyle = `rgb(0,${wall === 'glass' ? 90 : 225},${wall === 'glass' ? 150 : 0})`; c.fillRect(0, 0, N, N); each((x, y, w, h) => { c.fillStyle = 'rgb(0,22,205)'; c.fillRect(x, y, w, h); }); });
@@ -81,20 +81,30 @@ export function facade(wall: Wall, color: string, seed: number): FacadeMaps {
     c.fillStyle = '#000'; c.fillRect(0, 0, N, N);
     for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
       if (rnd() > (wall === 'glass' ? 0.5 : 0.42)) continue;
-      const q = N / 8, x = (i + win.x) * q, y = (j + win.y) * q, w = win.w * q, h = win.h * q, warm = rnd();
+      const q = N / 8, rim = wall === 'glass' ? 0 : 2.6, x = (i + win.x) * q + rim, y = (j + win.y) * q + rim, w = win.w * q - rim * 2, h = win.h * q - rim * 2, warm = rnd();
       const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, warm < 0.72 ? '#ffd49a' : '#cfe4ff'); g.addColorStop(1, warm < 0.72 ? '#a8602a' : '#6b87a8'); c.fillStyle = g; c.globalAlpha = 0.35 + rnd() * 0.65; c.fillRect(x, y, w, h);
-      c.globalAlpha = 1; if (rnd() < 0.4) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x + rnd() * w * 0.6, y + h * 0.45, w * 0.3, h * 0.55); }
+      c.globalAlpha = 1; if (rnd() < 0.4) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x + rnd() * w * 0.6, y + h * 0.45, w * 0.3, h * 0.55); } if (rim) { c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(x, y + h / 2 - 1, w, 2); }
     }
   });
   return { map, orm, normal, lit };
 }
 
 export interface SurfaceMaps { map: HTMLCanvasElement; rough: HTMLCanvasElement; normal: HTMLCanvasElement }
-export function asphalt(): SurfaceMaps {
-  const rnd = seeded(3);
-  const map = canvas(N, N, (c) => { c.fillStyle = '#3a3a3c'; c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 26000, 1.8, 0.4, 0.16); stains(c, N, N, rnd, 16, 0.4); c.strokeStyle = 'rgba(12,12,14,.75)'; c.lineWidth = 1.6; for (let i = 0; i < 6; i++) { let x = rnd() * N, y = rnd() * N; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 14; k++) { x += (rnd() - 0.5) * 46; y += rnd() * 30; c.lineTo(x, y); } c.stroke(); } });
+/** Bare asphalt, or with `streets` one whole block of it, with the streets running round the edge: tires have polished their lanes, dirt has collected in the gutters, and somebody keeps digging it up. */
+export function asphalt(streets = false): SurfaceMaps {
+  const rnd = seeded(3), S = streets ? 1024 : N, u = S / 30;
+  const map = canvas(S, S, (c) => {
+    c.fillStyle = '#3a3a3c'; c.fillRect(0, 0, S, S);
+    if (streets) {
+      const lane = (across: number, wide: number, ink: string): void => { for (const turn of [false, true]) { const x = across * u, g = turn ? c.createLinearGradient(0, x - wide * u, 0, x + wide * u) : c.createLinearGradient(x - wide * u, 0, x + wide * u, 0); g.addColorStop(0, `rgba(${ink},0)`); g.addColorStop(0.5, `rgba(${ink},1)`); g.addColorStop(1, `rgba(${ink},0)`); c.fillStyle = g; if (turn) c.fillRect(0, x - wide * u, S, wide * 2 * u); else c.fillRect(x - wide * u, 0, wide * 2 * u, S); } };
+      c.globalAlpha = 0.3; for (const e of [-1, 1]) for (const t of [1.45, 2.95]) lane(15 + e * t, 0.55, '20,20,26'); for (const e of [-1, 1]) lane(15 + e * 2.2, 0.5, '120,116,112'); c.globalAlpha = 0.5; for (const e of [-1, 1]) lane(15 + e * 4.4, 0.6, '16,14,14'); c.globalAlpha = 1;
+      for (let i = 0; i < 9; i++) { const along = rnd() * S, across = (15 + (rnd() - 0.5) * 7) * u, w = (0.8 + rnd() * 2.4) * u, h = (0.6 + rnd() * 1.2) * u, turn = i % 2 === 0, [x, y, a, b] = turn ? [along, across, w, h] : [across, along, h, w]; c.fillStyle = `rgba(${rnd() < 0.6 ? '22,22,26' : '96,94,94'},.4)`; c.fillRect(x, y, a, b); c.strokeStyle = 'rgba(12,12,14,.6)'; c.lineWidth = 2; c.strokeRect(x, y, a, b); }
+    }
+    speckle(c, S, S, rnd, streets ? 40000 : 26000, streets ? 1.3 : 1.8, 0.4, 0.16); stains(c, S, S, rnd, 16, 0.3);
+    c.strokeStyle = 'rgba(12,12,14,.7)'; c.lineWidth = 1.2; for (let i = 0; i < (streets ? 16 : 6); i++) { let x = rnd() * S, y = rnd() * S; const dx = rnd() < 0.5 ? 1 : 0; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 12; k++) { x += (rnd() - (dx ? 0.1 : 0.5)) * 18; y += (rnd() - (dx ? 0.5 : 0.1)) * 18; c.lineTo(x, y); } c.stroke(); }
+  });
   const rough = canvas(N, N, (c) => { c.fillStyle = grey(205); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 9000, 2, 0.2, 0.2); for (let i = 0; i < 9; i++) { const x = rnd() * N, y = rnd() * N; c.save(); c.translate(x, y); c.scale(1 + rnd() * 1.6, 0.6 + rnd() * 0.6); const g = c.createRadialGradient(0, 0, 0, 0, 0, 58); g.addColorStop(0, grey(18)); g.addColorStop(0.7, grey(34, 0.9)); g.addColorStop(1, grey(120, 0)); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); c.restore(); } });
-  const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(128); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 24000, 2, 0.5, 0.4); }), 1.1);
+  const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(128); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 24000, streets ? 7 : 2, 0.5, 0.4); }), 1.1);
   return { map, rough, normal };
 }
 export function paving(): SurfaceMaps {

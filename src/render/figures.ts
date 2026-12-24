@@ -4,6 +4,7 @@ import type { Outfit } from '../sim/types';
 import { alive } from './cinema';
 import { COUSINS, type Baked, type Cousin, type Dye } from './people/cousins';
 import data from './people/people.json';
+import { seeded } from './textures';
 import packed from './people/people.bin?inline';
 
 const maps = import.meta.glob<string>('./people/*.webp', { eager: true, import: 'default', query: '?inline' });
@@ -69,23 +70,28 @@ function redye(from: THREE.Texture, { shades, range: [lo, hi], print }: Dye): TH
 }
 function material(p: Part): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ roughness: 0.8, ...(p.map ? { map: p.dye ? redye(pictures.get(p.map)!, p.dye) : pictures.get(p.map)! } : {}) });
-  if (p.kind === 'skin' || p.kind === 'face') { m.roughness = 0.5; m.sheen = 0.4; m.sheenColor.set(0xffb090); m.sheenRoughness = 0.4; }
+  if (p.kind === 'skin' || p.kind === 'face') { m.roughness = 0.58; m.sheen = 0.25; m.sheenColor.set(0xffd8c8); m.sheenRoughness = 0.5; }
   if (p.kind === 'cloth') { m.roughness = 0.82; m.sheen = 0.35; m.sheenRoughness = 0.6; if (p.two) m.side = THREE.DoubleSide; if (p.mask) m.alphaTest = 0.5; }
-  if (p.kind === 'hair') { m.roughness = 0.46; m.side = THREE.DoubleSide; m.sheen = 0.5; m.sheenRoughness = 0.35; if (p.mask) { m.alphaTest = 0.32; m.alphaToCoverage = true; } }
-  alive(m, SCATTER[p.kind]);
+  if (p.kind === 'hair') { m.roughness = 0.46; m.side = THREE.DoubleSide; m.sheen = 0.5; m.sheenRoughness = 0.35; if (p.mask) { m.alphaTest = 0.45; m.alphaToCoverage = true; } }
+  alive(m, SCATTER[p.kind], p.kind === 'hair' && m.map !== null);
   return m;
 }
 /** How far light travels inside each material: red, green, blue. */
-const SCATTER: Record<Kind, [number, number, number]> = { skin: [0.42, 0.17, 0.09], face: [0.42, 0.17, 0.09], cloth: [0.12, 0.12, 0.12], hair: [0.26, 0.2, 0.15] };
+const SCATTER: Record<Kind, [number, number, number]> = { skin: [0.3, 0.17, 0.12], face: [0.3, 0.17, 0.12], cloth: [0.12, 0.12, 0.12], hair: [0.26, 0.2, 0.15] };
 
 /** Paints blush, lips and the inside of the mouth straight into the skin, so the face is one piece. */
 function paintFace(look: Look, at: Face, marks: Cousin['marks']): THREE.Texture {
   const c = document.createElement('canvas'), W = 768, wide = at.hi[0]! - at.lo[0]!, H = Math.round((W * (at.hi[1]! - at.lo[1]!)) / wide), k = W / wide; c.width = W; c.height = H;
-  const g = c.getContext('2d')!, X = (x: number) => (x - at.lo[0]!) * k, Y = (y: number) => H - (y - at.lo[1]!) * k, G = at.gap * k, base = new THREE.Color(look.skin), warm = '#' + base.clone().lerp(new THREE.Color(0xf04a38), 0.42).getHexString(), deep = '#' + base.clone().multiplyScalar(0.42).getHexString();
+  const g = c.getContext('2d')!, X = (x: number) => (x - at.lo[0]!) * k, Y = (y: number) => H - (y - at.lo[1]!) * k, G = at.gap * k, base = new THREE.Color(look.skin), warm = '#' + base.clone().lerp(new THREE.Color(0xe8504a), 0.34).getHexString(), deep = '#' + base.clone().multiplyScalar(0.42).getHexString();
   g.fillStyle = look.skin; g.fillRect(0, 0, W, H);
   const glow = (x: number, y: number, r: number, a: number) => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, warm); f.addColorStop(1, warm + '00'); g.globalAlpha = a; g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
   for (const s of [-1, 1]) { glow(X(s * at.gap * 0.8), Y(at.ey - at.drop * 0.4), G * 0.52, 0.75); glow(X(s * at.eye[0]), Y(at.ey + at.r[1] * 0.9), G * 0.42, look.lash ? 0.6 : 0.3); glow(X(s * wide * 0.5), Y(at.ey - at.drop * 0.2), G * 0.6, 0.55); }
-  glow(X(0), Y(at.ey - at.drop * 0.36), G * 0.3, 0.6);
+  glow(X(0), Y(at.ey - at.drop * 0.36), G * 0.3, 0.45);
+  // Skin is never one color: cooler shade in the sockets, under the nose and under the lip, a lighter brow and chin, and a few faint freckles.
+  const tone = (x: number, y: number, r: number, flat: number, color: string, a: number) => { g.save(); g.translate(x, y); g.scale(1, flat); const f = g.createRadialGradient(0, 0, 0, 0, 0, r); f.addColorStop(0, color); f.addColorStop(1, color + '00'); g.globalAlpha = a; g.fillStyle = f; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); }, shade = '#' + base.clone().lerp(new THREE.Color(0x6a4070), 0.42).getHexString(), light = '#' + base.clone().lerp(new THREE.Color(0xfff2e0), 0.5).getHexString(), low = at.under[8]![1];
+  for (const s of [-1, 1]) { tone(X(s * at.eye[0]), Y(at.ey), G * 0.46, 0.82, shade, 0.5); tone(X(s * at.gap * 0.85), Y(at.ey - at.drop * 0.16), G * 0.34, 0.45, light, 0.4); }
+  tone(X(0), Y(at.ey - at.drop * 0.47), G * 0.24, 0.42, shade, 0.5); tone(X(0), Y(low - at.gap * 0.17), G * 0.32, 0.32, shade, 0.42); tone(X(0), Y(low - at.gap * 0.42), G * 0.34, 0.6, light, 0.35); tone(X(0), Y(at.ey + at.gap * 0.75), G * 0.8, 0.55, light, 0.4); tone(X(0), Y(at.ey - at.drop * 0.12), G * 0.1, 2.6, light, 0.45);
+  const rnd = seeded(look.skin.length + Math.round(at.gap * 1e4)); g.fillStyle = deep; for (let i = 0; i < 46; i++) { const s = rnd() < 0.5 ? -1 : 1; g.globalAlpha = 0.05 + rnd() * 0.1; g.beginPath(); g.arc(X(s * at.gap * (0.3 + rnd() * 0.85)), Y(at.ey - at.drop * (0.18 + rnd() * 0.3)), G * (0.006 + rnd() * 0.008), 0, 7); g.fill(); } g.globalAlpha = 1;
   const trace = (points: Spot[], first = true) => points.forEach(([x, y], i) => (i || !first ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.lineJoin = g.lineCap = 'round';
   if (look.open) { g.beginPath(); trace(at.lips); trace([...at.under].reverse(), false); g.closePath(); g.strokeStyle = look.lips ?? warm; g.globalAlpha = look.lips ? 1 : 0.6; g.lineWidth = G * (look.lips ? 0.17 : 0.1); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#4a0f1a'; g.fill(); }
   else { if (look.lips) { g.strokeStyle = look.lips; g.lineWidth = G * 0.13; g.beginPath(); trace(at.lips); g.stroke(); } g.strokeStyle = look.lips ? '#5a1420' : deep; g.lineWidth = G * 0.034; g.beginPath(); trace(at.lips); g.stroke(); }
@@ -123,12 +129,12 @@ export function figure(id: Living): Figure {
     if (p.kind === 'hair' && p.mask) m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: paint.map!, alphaTest: 0.32 });
   }
   const ray = new THREE.Raycaster(), solid = new THREE.Mesh(face.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), surface = (x: number, y: number): number => { ray.set(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1)); const hit = ray.intersectObject(solid)[0]; if (!hit) throw new Error(`${id} has no face at ${x}, ${y}`); return hit.point.z; };
-  const rest = own?.droop ?? 0, lids: THREE.Object3D[] = [], brows: { o: THREE.Object3D; y: number }[] = [], ink = gloss(0x1a1016, 0.08), white = gloss(0xffffff, 0.2), hairy = new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.55 }), lidSkin = material({ kind: 'skin' } as Part); lidSkin.color.set(look.skin).lerp(new THREE.Color(0xf04a38), look.lash ? 0.22 : 0.1); lidSkin.side = THREE.DoubleSide;
+  const rest = Math.max(own?.droop ?? 0, 0.13), lids: THREE.Object3D[] = [], brows: { o: THREE.Object3D; y: number }[] = [], ink = gloss(0x1a1016, 0.08), white = gloss(0xf3eee9, 0.2), hairy = new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.55 }), lidSkin = material({ kind: 'skin' } as Part); lidSkin.color.set(look.skin).lerp(new THREE.Color(0xf04a38), look.lash ? 0.22 : 0.1); lidSkin.side = THREE.DoubleSide;
   for (const s of [-1, 1]) {
     const [ex, , ez] = at.eye, eye = new THREE.Group(), R = at.r[0]; eye.position.copy(local([s * ex, at.ey, ez])); eye.scale.set(1, at.r[1] / R, at.r[2] / R); head.add(eye);
     add(new THREE.SphereGeometry(R, 40, 30), white, 0, 0, 0, eye); const cap = (a: number, m: THREE.Material, k: number) => { add(new THREE.SphereGeometry(R * k, 36, 14, 0, Math.PI * 2, 0, a).rotateX(Math.PI / 2), m, 0, 0, 0, eye).rotation.y = -s * 0.12; }; cap(0.7, gloss(look.iris, 0.25), 1.006); cap(0.42, ink, 1.012);
     const shine = new THREE.MeshBasicMaterial({ color: 0xffffff }); add(new THREE.SphereGeometry(R * 0.14, 16, 10).scale(1, 1, 0.12), shine, R * 0.2, R * (0.3 - rest), R * Math.sqrt(0.955 - (0.3 - rest) ** 2), eye).castShadow = false; add(new THREE.SphereGeometry(R * 0.07, 12, 8).scale(1, 1, 0.12), shine, -R * 0.24, -R * 0.24, R * 0.94, eye).castShadow = false;
-    const lid = add(new THREE.SphereGeometry(R * (rest ? 1.05 : 1.022), 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), lidSkin, 0, 0, 0, eye); lids.push(lid); if (rest) add(new THREE.TorusGeometry(R * 1.045, R * 0.038, 8, 48).rotateX(Math.PI / 2), ink, 0, 0, 0, lid);
+    const lid = add(new THREE.SphereGeometry(R * 1.05, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), lidSkin, 0, 0, 0, eye); lids.push(lid); add(new THREE.TorusGeometry(R * 1.045, R * (own?.droop ? 0.038 : 0.03), 8, 48).rotateX(Math.PI / 2), ink, 0, 0, 0, lid); add(new THREE.SphereGeometry(R * 1.045, 36, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lidSkin, 0, 0, 0, eye).rotation.x = 0.86;
     if (look.lash) { const rim = at.rim.map(([x, y, z]) => local([s * x, y, z], gap * 0.012)); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim), 30, gap * 0.022, 8), ink, 0, 0, 0); for (const i of [9, 10, 11]) { const p = rim[i]!, flick = new THREE.QuadraticBezierCurve3(p, p.clone().add(new THREE.Vector3(s * gap * 0.06, gap * 0.03, gap * 0.05)), p.clone().add(new THREE.Vector3(s * gap * 0.13, gap * 0.12, gap * 0.05))); add(new THREE.TubeGeometry(flick, 8, gap * 0.014, 6), ink, 0, 0, 0); } }
     const by = at.ey + at.r[1] * 1.85 + (own && s > 0 ? own.cock * gap * 0.3 : 0), bx = s * gap * 0.5, path = Array.from({ length: 9 }, (_, i) => { const u = i / 4 - 1, x = bx + s * u * gap * 0.29, y = by + gap * (0.07 - 0.13 * u * u) - u * gap * 0.33 * look.tilt; return local([x, y, surface(x, y)], gap * 0.006); }); brows.push({ o: add(hairline(path, (u) => gap * 0.075 * look.brow * Math.sin(Math.PI * Math.min(1, 0.14 + u * 0.8)) ** 0.7), hairy, 0, 0, 0), y: 0 });
   }

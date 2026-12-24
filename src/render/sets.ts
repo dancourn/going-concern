@@ -120,7 +120,7 @@ export class StageSet {
       box(0.9, 0.5, 0.75, std({ color: 0x5a1a20, roughness: 0.4 }), 0, 0.42, -0.2); box(0.95, 1.05, 0.18, std({ color: 0x5a1a20, roughness: 0.4 }), 0, 0.92, -0.56); add(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 36), brass, 0.85, 0.66, 0.35); add(new THREE.CylinderGeometry(0.03, 0.03, 0.64, 12), brass, 0.85, 0.34, 0.35); add(new THREE.CylinderGeometry(0.045, 0.036, 0.12, 22), std({ color: 0x8fd0ff, roughness: 0.05, transparent: true, opacity: 0.6 }), 0.85, 0.74, 0.35);
       spot(0xa8c8ff, 230, [-2.4, 5.2, -2.6], [0, 1.3, 0], 0.36, 0.7, true); orbs(14, [0x3a84ff, 0xff3a6a, 0xffd8a0], -3.6, 9, 3, 0.4, 0.6); env0 = 0.22;
     } else {
-      const a = asphalt(); floor(std({ map: texture(a.map, true, 6, 6), roughnessMap: texture(a.rough, false, 3, 3), normalMap: texture(a.normal, false, 6, 6), roughness: 0.8 }));
+      const a = asphalt(); floor(std({ map: texture(a.map, true, 6, 6), roughnessMap: texture(a.rough, false, 3, 3), normalMap: texture(a.normal, false, 6, 6), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 1 }));
       const alley = id === 'alley'; orbs(46, alley ? [0xff5a3a, 0x5a9cff, 0xffb060, 0x6affc8] : [0xffb060, 0xffd8a0, 0xff6a3a, 0xa8c8ff], -7, 11, 4.4, 0.85, 0.3);
       if (alley) { const brick = std({ color: 0x3c241c, roughness: 0.95 }); for (const x of [-2.6, 2.6]) { box(0.6, 7, 8, brick, x, 3.5, -2.5); for (let i = 0; i < 4; i++) box(0.12, 0.05, 1.4, black, x - Math.sign(x) * 0.36, 1.6 + i * 1.1, -2.2); } box(0.9, 1, 0.7, std({ color: 0x23423a, roughness: 0.6, metalness: 0.4 }), 1.75, 0.5, -1.3, 0.2); add(new THREE.CylinderGeometry(0.3, 0.27, 0.8, 22), std({ color: 0x5a5e60, roughness: 0.4, metalness: 0.8 }), -1.6, 0.4, -0.9); }
       else { const red = std({ color: 0x9c2a1e, roughness: 0.34 }), steel = std({ color: 0xb8bcbe, roughness: 0.25, metalness: 0.95 }); box(3.2, 0.95, 0.5, red, 0, 0.47, 1.15); box(3.4, 0.05, 0.72, steel, 0, 0.98, 1.15); const meat = std({ color: 0x7a2c18, roughness: 0.3 }); box(0.95, 0.07, 0.44, black, 0.85, 1.03, 1.12); for (let i = 0; i < 8; i++) add(new THREE.CapsuleGeometry(0.032, 0.26, 6, 14), meat, 0.5 + i * 0.1, 1.095, 1.12, Math.PI / 2); for (const [x, c] of [[-0.9, 0xc8861a], [-0.76, 0x9c2016]] as const) { add(new THREE.CylinderGeometry(0.036, 0.04, 0.18, 16), std({ color: c, roughness: 0.28 }), x, 1.1, 1.1); add(new THREE.ConeGeometry(0.018, 0.08, 12), std({ color: c, roughness: 0.28 }), x, 1.23, 1.1); }
@@ -131,10 +131,10 @@ export class StageSet {
     }
     // One strong lamp shapes the face, the room's own bounced light fills it, and two lights behind draw the edge.
     const mood = MOOD[id]; let key: THREE.SpotLight | null = null;
-    for (const o of s.children) if (o instanceof THREE.SpotLight) { if (o.castShadow) key ??= o; o.intensity = Math.min(o.castShadow ? 52 : 18, o.intensity * 0.3); o.color.lerp(new THREE.Color(0xffffff), 0.55); }
+    for (const o of s.children) if (o instanceof THREE.SpotLight) { if (o.castShadow) key ??= o; o.intensity = Math.min(o.castShadow ? 34 : 13, o.intensity * 0.22); o.color.lerp(new THREE.Color(0xffffff), 0.7); } else if (o instanceof THREE.PointLight) { o.intensity *= 0.45; o.color.lerp(new THREE.Color(0xffffff), 0.35); }
     if (!key) throw new Error(`The ${id} has no main light`);
-    const front = new THREE.DirectionalLight(0xfff4ea, 2.5); front.position.set(1.4, 2.7, 3.8); front.target.position.set(0, 1.4, 0); s.add(front, front.target, new THREE.HemisphereLight(0xe4ecff, 0x8a7468, 0.8));
-    setRims(mood.left, mood.right, 1);
+    const front = new THREE.DirectionalLight(0xfff4ea, 2.35); front.position.set(2.3, 2.9, 3.1); front.target.position.set(0, 1.4, 0); s.add(front, front.target, new THREE.HemisphereLight(0xe4ecff, 0x8a7468, 0.8));
+    setRims(mood.left, mood.right, 0.7);
     this.air = { light: key, beam: new THREE.Color(mood.beam).multiplyScalar(1.5), shade: new THREE.Color(mood.shade), density: mood.air * 0.42, height: 4, patch: 1.1, reach: 0.3, strength: 1.1 };
     s.environmentIntensity = env0; s.background = new THREE.Color(0x06080a); this.exposure = expo * 1.05;
     this.person = who === 'morty' ? null : figure(who); if (this.person) { this.person.root.rotation.y = id === 'penthouse' ? 0.5 : 0.22; this.person.root.updateMatrixWorld(true); this.neck = this.person.head.position.y; this.eyes = new THREE.Vector3().setFromMatrixPosition(this.person.head.matrixWorld).y + 0.13; this.tall = 0.62; if (isSeaside(id)) { this.person.root.position.y = EYES - this.eyes; this.eyes = EYES; } }
@@ -145,7 +145,7 @@ export class StageSet {
   photograph(renderer: THREE.WebGLRenderer): void {
     this.bounced = roomLight(renderer, this.scene, 1.4);
     if (this.person) this.scene.add(this.person.root);
-    this.scene.environment = this.bounced.texture; this.scene.environmentIntensity = 1.5;
+    this.scene.environment = this.bounced.texture; this.scene.environmentIntensity = 1.15;
   }
 
   /** `room` is how far down the screen stays clear of the speech bubble. The face is framed inside it. */
