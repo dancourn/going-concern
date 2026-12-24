@@ -24,7 +24,7 @@
 /* One of the five is back */
 .first.regained { background: radial-gradient(circle at 50% 38%, #ffb71c, #d8500f 46%, #6b1505); } .regained h2 { font-size: var(--t6); line-height: 1; text-shadow: 0 3px 0 #6b1505, 0 6px 0 #6b150580; } .regained .quest { width: 100%; max-width: 380px; padding: var(--m); border-radius: var(--r); background: linear-gradient(#333b66, var(--ink)); box-shadow: 0 14px 30px #0006; } .regained .col > p { max-width: 340px; font-size: var(--t3); line-height: 1.45; text-wrap: balance; } .regained .col > .count { font: 400 var(--t4)/1.2 var(--show); }
 .regained .quest i { height: 48px; } .regained .fresh i { animation: lightup .8s .62s backwards; } @keyframes lightup { from { filter: grayscale(1) brightness(.25); transform: none; } 18% { filter: brightness(1.8); } 26% { filter: grayscale(1) brightness(.3); } 40% { filter: brightness(2); transform: scale(1.3) translateY(-6px); } }
-@keyframes thud { from { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; transform: scale(.94); } }
-.regained h2 { animation: thud .5s .9s backwards; } .regained .col > p { animation: rise .3s var(--ease) 1.2s backwards; } .regained .go { animation: rise .3s var(--ease) 1.4s backwards; }
+@keyframes homecoming { from { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; transform: scale(.94); } }
+.regained h2 { animation: homecoming .5s .9s backwards; } .regained .col > p { animation: rise .3s var(--ease) 1.2s backwards; } .regained .go { animation: rise .3s var(--ease) 1.4s backwards; }
 @container (max-height: 680px) { .snap.large { width: min(60cqw, 34cqh); } .first.chapter > .col { gap: var(--s3); } }
 .regained em { color: #fff0b0; }
