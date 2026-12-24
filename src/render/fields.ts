@@ -76,13 +76,14 @@ function land(shape: THREE.Shape, y: number, m: THREE.Material): THREE.Mesh {
 }
 
 /** Open country around Lowside, or dunes in Costa Plenty. Each plot steps aside when its street arrives. */
-export function buildFields(blocks: readonly Block[], kind: 'meadow' | 'dunes', leaves: THREE.Material): Fields {
+export function* buildFields(blocks: readonly Block[], kind: 'meadow' | 'dunes', leaves: THREE.Material): Generator<void, Fields> {
   const root = new THREE.Group(), rnd = seeded(kind === 'meadow' ? 19 : 23), plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), lawn = new THREE.MeshStandardMaterial({ map: texture(turf(), true), roughness: 1 }), sand = new THREE.MeshStandardMaterial({ color: 0xf0d9a4, roughness: 1 }), paint = new THREE.MeshStandardMaterial({ map: texture(boards(), true), roughness: 0.7 });
   const crowns = (spots: { x: number; z: number; s: number }[]): THREE.Mesh => { const gs = spots.flatMap(({ x, z, s }) => [[0, 3, 0, 1.5], [0.9, 2.5, 0.5, 1.05], [-0.8, 2.6, -0.4, 1.1], [0.1, 4, -0.1, 0.95]].map(([a, y, b, r]) => new THREE.IcosahedronGeometry(r! * s, 2).translate(x + a! * s, LAND + y! * s, z + b! * s))), o = new THREE.Mesh(mergeGeometries(gs), leaves); o.castShadow = o.receiveShadow = true; return o; };
   const trunk = (h: Heap, x: number, z: number, s: number): void => h.add(rod(0.2 * s, 2.4 * s, 7), 0x7d5434, x, LAND + 1.2 * s, z);
 
-  const plots = blocks.map(([i, j], n): Tile => {
-    const t = { i, j, root: new THREE.Group() }, x = i * PITCH, z = j * PITCH, h = new Heap(), spin = Math.PI / 4;
+  const plots: Tile[] = []; for (const [n, [i, j]] of blocks.entries()) {
+    yield;
+    const t: Tile = { i, j, root: new THREE.Group() }, x = i * PITCH, z = j * PITCH, h = new Heap(), spin = Math.PI / 4;
     survey(h, x, z);
     // The sign faces the camera, near the front corner.
     const sx = x + 5.2, sz = z + 6.4, sign = new THREE.PlaneGeometry(6.4, 1.6), uv = sign.attributes['uv']!, row = n % SIGNS.length; for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (row + 1 - uv.getY(k)) / SIGNS.length);
@@ -98,8 +99,9 @@ export function buildFields(blocks: readonly Block[], kind: 'meadow' | 'dunes', 
       for (let k = 0; k < 46; k++) { const a = rnd() * 6.28, r = 5 + rnd() * 8.4, g = new THREE.ConeGeometry(0.1, 1 + rnd() * 0.7, 3); h.add(g, rnd() < 0.5 ? 0xb9b35a : 0x93a24e, x + Math.cos(a) * r, LAND + 0.5, z + Math.sin(a) * r, rnd() * 3, (rnd() - 0.5) * 0.7); }
       if (n % 2) boat(h, x - 4, z - 3); else for (const [a, b, c] of [[-5, -3, 0xf0452e], [-1.4, -5, 0x2f8fb0]] as const) { h.add(box(1.5, 0.12, 3), c, x + a, LAND + 0.2, z + b, 0.4); h.add(ball(0.42), WHITE, x + a + 1.8, LAND + 0.45, z + b); }
     }
-    t.root.add(h.mesh(plain)); root.add(t.root); return t;
-  });
+    t.root.add(h.mesh(plain)); root.add(t.root); plots.push(t);
+  }
+  yield;
 
   if (kind === 'meadow') {
     // The land itself runs far past the last street, and ends in a beach just before the jetty.

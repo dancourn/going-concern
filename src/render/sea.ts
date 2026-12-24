@@ -68,6 +68,10 @@ export class Sea {
     this.mesh = new THREE.Mesh(new THREE.CircleGeometry(880, 72).rotateX(-Math.PI / 2), m); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.position.y = LEVEL;
   }
 
-  tick(time: number, at: THREE.Vector3): void { this.clock.value = time; this.mesh.position.x = at.x; this.mesh.position.z = at.z; }
+  /** What everything afloat moves by. A frame that took too long never makes the waves jump. */
+  get time(): number { return this.clock.value; }
+  tick(dt: number): void { this.clock.value += Math.min(dt, 0.05); }
+  /** Goes where the camera goes, in the same frame. */
+  follow(at: THREE.Vector3): void { this.mesh.position.x = at.x; this.mesh.position.z = at.z; }
   dispose(): void { this.map.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

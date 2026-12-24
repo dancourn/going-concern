@@ -90,21 +90,23 @@ export function facade(wall: Wall, color: string, seed: number): FacadeMaps {
 }
 
 export interface SurfaceMaps { map: HTMLCanvasElement; rough: HTMLCanvasElement; normal: HTMLCanvasElement }
-export function asphalt(): SurfaceMaps {
+/** Painted once, because both cities are paved with it. */
+const once = <T>(make: () => T): (() => T) => { let had: T | null = null; return () => (had ??= make()); };
+export const asphalt = once((): SurfaceMaps => {
   const rnd = seeded(3);
   const map = canvas(N, N, (c) => { c.fillStyle = '#3a3a3c'; c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 26000, 1.8, 0.4, 0.16); stains(c, N, N, rnd, 16, 0.4); c.strokeStyle = 'rgba(12,12,14,.75)'; c.lineWidth = 1.6; for (let i = 0; i < 6; i++) { let x = rnd() * N, y = rnd() * N; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 14; k++) { x += (rnd() - 0.5) * 46; y += rnd() * 30; c.lineTo(x, y); } c.stroke(); } });
   const rough = canvas(N, N, (c) => { c.fillStyle = grey(205); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 9000, 2, 0.2, 0.2); for (let i = 0; i < 9; i++) { const x = rnd() * N, y = rnd() * N; c.save(); c.translate(x, y); c.scale(1 + rnd() * 1.6, 0.6 + rnd() * 0.6); const g = c.createRadialGradient(0, 0, 0, 0, 0, 58); g.addColorStop(0, grey(18)); g.addColorStop(0.7, grey(34, 0.9)); g.addColorStop(1, grey(120, 0)); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); c.restore(); } });
   const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(128); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 24000, 2, 0.5, 0.4); }), 1.1);
   return { map, rough, normal };
-}
-export function paving(): SurfaceMaps {
+});
+export const paving = once((): SurfaceMaps => {
   const rnd = seeded(8), k = N / 4;
   const slabs = (c: Ctx, base: number, vary: number, joint: string, jw: number) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.fillStyle = grey(base + (rnd() - 0.5) * vary); c.fillRect(i * k, j * k, k, k); } c.fillStyle = joint; for (let i = 0; i < 4; i++) { c.fillRect(i * k, 0, jw, N); c.fillRect(0, i * k, N, jw); } };
   const map = canvas(N, N, (c) => { slabs(c, 136, 20, '#3d3a37', 3); c.fillStyle = 'rgba(150,120,80,.10)'; c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 15000, 2, 0.22, 0.12); stains(c, N, N, rnd, 18, 0.25); for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(30,28,28,.5)'; c.beginPath(); c.ellipse(rnd() * N, rnd() * N, 3 + rnd() * 3, 2 + rnd() * 3, 0, 0, 7); c.fill(); } });
   const rough = canvas(N, N, (c) => { c.fillStyle = grey(200); c.fillRect(0, 0, N, N); stains(c, N, N, rnd, 12, 0.7); });
   const normal = relief(canvas(N, N, (c) => { slabs(c, 175, 6, grey(70), 5); speckle(c, N, N, rnd, 9000, 2, 0.14, 0.12); }), 1.8);
   return { map, rough, normal };
-}
+});
 
 export function wood(dark: string, light: string, seed: number): HTMLCanvasElement {
   const rnd = seeded(seed);

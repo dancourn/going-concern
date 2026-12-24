@@ -6,6 +6,7 @@ import type { CityId, Outfit } from '../sim/types';
 import { setRims } from './cinema';
 import { figure, type Figure } from './figures';
 import { LEVEL, type Sea } from './sea';
+import { BERTH } from './shore';
 import { canvas, texture } from './textures';
 
 export type Style = 0 | 1 | 2;
@@ -170,38 +171,36 @@ function passenger(outfit: Outfit): Figure {
 // ---- the film ----
 /** The camera orbits a point. `lift` pushes the subject up the screen. */
 export interface Shot { at: THREE.Vector3; turn: number; pitch: number; dist: number; fov: number; lift: number }
-/** A crossing: who sails where, dressed how, and in what style: 0 ferry, 1 liner, 2 yacht. */
-export interface Passage { from: CityId; to: CityId; outfit: Outfit; style: Style }
+/** A crossing: who sails where, dressed how, and in what style: 0 ferry, 1 liner, 2 yacht. `known`: you have been there before. `docked`: your ship is already lying at the quay. */
+export interface Passage { from: CityId; to: CityId; outfit: Outfit; style: Style; known: boolean; docked: boolean }
 /** What the stage lends the voyage. */
 export interface Helm {
   /** Looks from here until the next call. */
   look(shot: Shot): void;
   /** Where the camera is now, and where it rests in the city that is standing now. */
   now(): Shot; rest(): Shot;
-  /** Takes the old city away and puts the new one up. Called once, in the middle of the open sea. Resolves when the new city is ready to be seen. */
-  swap(): Promise<void>;
-  /** Runs `step` with 0 to 1 for this many seconds, and never finishes before the next frame. A tap makes the whole voyage hurry. */
-  tween(seconds: number, step: (k: number) => void): Promise<void>;
-  /** The time of day, 0 to 24. */
-  hour(h: number): void;
-  /** Fits the shadows to this spot, or to the whole city again. */
-  shade(spot: { x: number; z: number; radius: number } | null): void;
+  /** Takes the old city away and puts the new one up, in one go. Called once, in the middle of the open sea. */
+  swap(): void;
+  /** Runs `step` with 0 to 1 for this many seconds. A tap makes the last step come early, and the picture melts into it. */
+  roll(seconds: number, step: (k: number) => void): Promise<void>;
+  /** The time of day, 0 to 24, and what it is when you leave and when you arrive. */
+  hour(h: number): void; hours: [leaving: number, arriving: number];
+  /** Fits the shadows to the city and, for a share of `both`, to the ship as well. Or to the ship alone. */
+  shade(ship: { x: number; z: number }, both: number): void; alone(ship: { x: number; z: number }): void;
   /** How much of the street's drifting haze there is, 0 to 1. Out at sea there is none. */
   haze(k: number): void;
   cue(sound: 'horn' | 'gull' | 'splash' | 'bell' | 'anchor'): void;
 }
 
-/** Where your ship ties up in Lowside. In Costa it is the shore's BERTH, and the basin below ends exactly there. */
+/** Where your ship ties up in Lowside. In Costa it is the shore's BERTH. */
 const JETTY = { x: 30, z: 82 };
 type Lane = [x: number, z: number][];
 /** The way out of each city and the way in. At sea the bow always points a little north of west, so the two halves fit together. */
 const COURSE = -Math.PI / 2 - 0.09;
-const OUT: Record<CityId, Lane> = { lowside: [[30, 82], [0, 83], [-50, 94], [-110, 102], [-400, 75.9]], costa: [[40, 66], [-20, 68], [-80, 66], [-140, 61], [-430, 34.8]] };
-const IN: Record<CityId, Lane> = { lowside: [[250, 104], [160, 93], [80, 83], [30, 82]], costa: [[100, 130], [50, 92], [0, 70], [-60, 64]] };
-/** Costa's basin has streets all around it once the port opens. So nobody ever sees the way in: the ship slips between the quay and the open sea while neither is in the picture. To get out of it, the ship falls LAG metres behind the camera. */
-const BASIN: Lane = [[-36, -31], [-27.5, -31]], CREEP = 8.5, SLIP_OUT = 2.4, LAG = 66, SLIP_IN = 3.3;
-/** Seconds: when the world is swapped, and how long the arrival takes. Going home takes less, because everybody already knows the way. */
-const NIGHT = 7, DAWN = 5.6, BRISK = 0.62, CRUISE = 28, FAR = 640;
+const OUT: Record<CityId, Lane> = { lowside: [[30, 82], [0, 83], [-50, 94], [-110, 102], [-400, 75.9]], costa: [[56, 84], [16, 85], [-40, 94], [-100, 101], [-400, 74]] };
+const IN: Record<CityId, Lane> = { lowside: [[250, 104], [160, 93], [80, 83], [30, 82]], costa: [[250, 122], [165, 108], [100, 98], [62, 92]] };
+/** Seconds: when the world is swapped, and how long the arrival takes. Everything goes faster once you know the way. */
+const NIGHT = 6.6, DAWN = 5.8, BRISK = 0.7, CRUISE = 28, FAR = 640;
 
 /** A smooth line through these keys, standing still at both ends. */
 const line = (keys: [number, number][]): ((t: number) => number) => {
@@ -213,11 +212,13 @@ const smooth = (a: number, b: number, t: number): number => { const k = Math.min
 type Look = [t: number, turn: number, pitch: number, dist: number, fov: number];
 const track = (keys: Look[]): ((t: number) => [number, number, number, number]) => { const [turn, pitch, dist, fov] = [1, 2, 3, 4].map((i) => line(keys.map((k) => [k[0], i === 3 ? Math.log(k[3]) : k[i]!]))) as [(t: number) => number, (t: number) => number, (t: number) => number, (t: number) => number]; return (t) => [turn(t), pitch(t), Math.exp(dist(t)), fov(t)]; };
 
-const DUSK = line([[0, 14.4], [2.2, 16.4], [3.6, 17.9], [4.8, 19.1], [5.8, 19.8], [NIGHT, 21.6]]), DAY = line([[0, 21.6], [0.7, 27.8], [1.5, 30.8], [2.8, 33], [DAWN, 38.4]]);
+const DUSK = line([[0, 14.4], [2.1, 16.4], [3.5, 17.9], [4.6, 19.1], [5.5, 19.8], [NIGHT, 21.6]]), DAY = line([[0, 21.6], [0.7, 27.8], [1.5, 30.8], [2.8, 33], [DAWN, 38.4]]);
 const AT_SEA: [number, number, number, number] = [2.2, 0.085, 34, 48];
 type Sight = 'whale' | 'fish' | 'duck';
 const SIGHTS: Sight[] = ['whale', 'fish', 'duck'];
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), LEAP = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), PUFFS = 44, GULLS = 6;
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), LEAP = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), PUFFS = 44, GULLS = 6, VIEW = new THREE.Frustum(), HULL = new THREE.Sphere();
+/** The moments the sun is too low to throw a shadow (sky.ts). */
+const SUNSET = 20, SUNRISE = 29.6;
 
 /** The whole crossing, from one street to the other, without a cut. */
 export class Voyage {
@@ -229,10 +230,12 @@ export class Voyage {
   private readonly pace: number; private readonly shot: Shot = { at: V(0, 0, 0), turn: 0, pitch: 0, dist: 1, fov: 24, lift: 0 };
   /** How far the world has been slid along with the ship, on top of what the ship really sailed. */
   private readonly slide = new THREE.Vector2(); private readonly shift0: THREE.Vector2;
-  private hourNow = 14.4; private push = 0; private rough = 0; private loaded = 0; private clock = -9; private heard = 0;
+  private hourNow = 14.4; private push = 0; private rough = 0; private loaded: number; private clock = -9; private heard = 0;
+  /** Your ship lies at Costa's quay, which has streets all around it. It gets in and out while neither end of that trip is on screen. */
+  private moored: boolean; private berthed: boolean;
 
   constructor(private readonly p: Passage, private readonly sea: Sea) {
-    this.pace = p.to === 'lowside' ? BRISK : 1; this.shift0 = sea.shift.clone(); this.boat = ship(p.style); this.you = passenger(p.outfit); setRims(0xffd0a0, 0xa8c4ff, 0.3);
+    this.pace = p.known ? BRISK : 0.92; this.moored = this.berthed = p.from === 'costa' && p.docked; this.loaded = p.from === 'lowside' ? 0 : 9; this.shift0 = sea.shift.clone(); this.boat = ship(p.style); this.you = passenger(p.outfit);
     const { fit } = this.boat, { tones, bags } = LUGGAGE[p.outfit], { w, h, d } = bags[0]!, add = (o: THREE.Object3D, to: THREE.Object3D = this.root) => { o.frustumCulled = false; to.add(o); return o; };
     this.you.root.scale.multiplyScalar(1.22); this.you.root.position.copy(fit.stand); this.you.root.rotation.y = Math.PI - 0.5; this.you.head.rotation.y = 0.25; this.boat.root.add(this.you.root); this.afloat.add(this.boat.root); this.root.add(this.afloat, this.jetty);
     const one = (k: Kit): THREE.BufferGeometry => { const g = new THREE.Group(); k.build(this.stuff, g); return (g.children[0] as THREE.Mesh).geometry; }, many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, shadow: boolean): THREE.InstancedMesh => { const o = new THREE.InstancedMesh(g, m, n); o.castShadow = shadow; o.receiveShadow = true; o.frustumCulled = false; return o; };
@@ -247,7 +250,7 @@ export class Voyage {
     // The jetty lies along Lowside's south edge, and the gangway reaches over the side of the ship.
     const j = new Kit(), at = JETTY; j.add('paint', box(24, 0.35, 3.9, 0.08), TEAK, at.x + 2, -0.1, 77); for (let i = 0; i < 23; i++) j.add('paint', box(0.07, 0.02, 3.8, 0.01), 0x8a5a30, at.x - 9 + i, 0.085, 77); for (let i = 0; i < 5; i++) { const x = at.x - 9 + i * 5.5; j.add('paint', rod(0.26, 3.4, 10), 0x7a5236, x, -0.5, 78.8).add('paint', rod(0.3, 0.22, 10), CREAM, x, 1.25, 78.8); }
     const hold = at.x - fit.hold.z; j.add('paint', box(1.5, 0.12, 3.3, 0.05), YELLOW, hold, 0.9, 79.2, -0.18); for (const x of [-0.75, 0.75]) j.add('paint', box(0.08, 0.5, 3.3, 0.04), RED, hold + x, 1.15, 79.2, -0.18); j.build(this.stuff, this.jetty); this.jetty.visible = p.from === 'lowside';
-    if (p.from === 'costa') this.pose(this.lane(BASIN), CREEP, 1); else this.pose(this.lane(OUT.lowside), 0, 1); this.tick(0, 0);
+    this.pose(this.lane(OUT[p.from]), 0, 1);
   }
 
   /** The surprise of the night. */
@@ -264,60 +267,72 @@ export class Voyage {
     const curve = new THREE.CatmullRomCurve3(spots.map(([x, z]) => V(x, 0, z)), false, 'centripetal'), long = curve.getLength(), a = V(0, 0, 0), d = V(0, 0, 0);
     return (far, out) => { const u = Math.min(1, Math.max(0, far / long)); curve.getPointAt(u, a); curve.getTangentAt(u, d); out.set(a.x, a.z, Math.atan2(d.x, d.z), long); };
   }
-  /** What the camera follows: the ship, or where it would be while it hides in the basin. */
-  private readonly mark = new THREE.Vector3(); private readonly spot = new THREE.Vector4();
+  private readonly spot = new THREE.Vector4();
+  /** Where the ship is in the film, and where its bow points. */
+  private readonly at = new THREE.Vector3(); private face = COURSE;
   /** Puts the ship `far` down a lane. `steer` is how much it follows the lane, out of 1. The rest is the open sea's straight course. */
-  private pose(lane: (far: number, out: THREE.Vector4) => void, far: number, steer: number): void { lane(far, this.spot); this.afloat.position.set(this.spot.x + this.slide.x, LEVEL, this.spot.y + this.slide.y); const off = this.spot.z - COURSE; this.afloat.rotation.y = COURSE + Math.atan2(Math.sin(off), Math.cos(off)) * steer; this.sea.shift.addVectors(this.shift0, this.slide); }
+  private pose(lane: (far: number, out: THREE.Vector4) => void, far: number, steer: number): void { lane(far, this.spot); this.at.set(this.spot.x + this.slide.x, LEVEL, this.spot.y + this.slide.y); const off = this.spot.z - COURSE; this.face = COURSE + Math.atan2(Math.sin(off), Math.cos(off)) * steer; this.sea.shift.addVectors(this.shift0, this.slide); }
   /** Points the camera at the ship, and by `free` lets go of it. */
   private film(helm: Helm, look: [number, number, number, number], free: number, to: Shot, hour: number): void {
-    const s = this.shot, [turn, pitch, dist, fov] = look, a = this.mark; s.at.set(a.x, 2.2, a.z).lerp(to.at, free); s.turn = turn; s.pitch = pitch; s.dist = dist; s.fov = fov; s.lift = mix(-0.03, to.lift, free);
+    const s = this.shot, [turn, pitch, dist, fov] = look, a = this.at; s.at.set(a.x, 2.2, a.z).lerp(to.at, free); s.turn = turn; s.pitch = pitch; s.dist = dist; s.fov = fov; s.lift = mix(-0.03, to.lift, free);
     this.hourNow = hour % 24; helm.hour(this.hourNow); helm.look(s);
   }
   /** Plays a sound when the film passes it. In a hurry only the last one is heard. */
   private hear(helm: Helm, t: number, cues: [number, Parameters<Helm['cue']>[0]][]): void { const due = cues.filter(([at]) => at > this.heard && at <= t).at(-1); this.heard = t; if (due) helm.cue(due[1]); }
 
+  /** One long shot. Every picture follows from the clock alone, so a slow phone can't lose a part of it, and it can end early. */
   async sail(helm: Helm): Promise<void> {
-    if (settings.calm) return this.glance(helm);
-    const { from, to } = this.p, { pace, sea, slide } = this, out = this.lane(OUT[from]), start = helm.now(), first = { ...start, at: start.at.clone() }, high = from === 'costa' ? 1 : 0, along = V(Math.sin(COURSE), 0, Math.cos(COURSE)), sound = (t: number, cues: [number, Parameters<Helm['cue']>[0]][]): void => this.hear(helm, t, cues);
-    const cam = track([[0, first.turn, first.pitch, first.dist, first.fov], [1, mix(first.turn, 1.36, 0.45), mix(first.pitch, 0.5, 0.5), Math.max(first.dist * 0.86, 110), 30], [2.3, 1.36, 0.3 + high * 0.3, 40 + high * 24, 42], [3.6, 1.5, 0.16 + high * 0.14, 29 + high * 8, 46], [5, 1.85, 0.085, 30, 48], [NIGHT, ...AT_SEA]]);
-    // How far the ship has sailed: it leans on its engine at 2 seconds.
-    const sailed = (t: number): number => { if (from === 'costa') return CRUISE * pace * Math.max(0, t - 1.2); const s = Math.max(0, t - 2); return CRUISE * pace * (s - 0.9 * (1 - Math.exp(-s / 0.9))); }, basin = this.lane(BASIN);
-    await helm.tween(NIGHT * pace, (k) => {
-      const t = k * NIGHT, away = Math.max(0, (t - 4.9) / (NIGHT - 4.9)) ** 2; slide.set(along.x, along.z).multiplyScalar(FAR * away); this.pose(out, sailed(t), 1 - smooth(5, 6.6, t)); this.mark.copy(this.afloat.position); if (from === 'costa' && t < SLIP_OUT) this.pose(basin, CREEP * (1 - 0.6 * smooth(0.4, SLIP_OUT, t)), 1); else if (from === 'costa') { const late = LAG * Math.max(0, 1 - (t - SLIP_OUT) / 2.4) ** 2, { x, z } = this.afloat.position, a = this.spot.z; this.afloat.position.set(x - Math.sin(a) * late, LEVEL, z - Math.cos(a) * late); } this.push = from === 'costa' ? (t < SLIP_OUT ? 0 : 1) : smooth(2, 3.8, t); this.rough = smooth(3, 6, t); this.loaded = t; this.clock = t - NIGHT; sea.wake.y = sailed(t);
-      this.film(helm, cam(t), 1 - smooth(0.2, 2.2, t), first, DUSK(t)); helm.haze(1 - smooth(4, 5.6, t)); if (t > 5.4) helm.shade({ x: this.afloat.position.x, z: this.afloat.position.z, radius: 24 }); sound(t, [[1.8, 'horn'], [3.6, 'gull'], [NIGHT - 0.4, 'splash']]);
+    setRims(0xffd0a0, 0xa8c4ff, 0.3); this.moored = false;
+    const [until, total] = settings.calm ? [1.2, 2.7] : [NIGHT, NIGHT + DAWN], out = settings.calm ? this.lookUp(helm) : this.leave(helm); let into: ((t: number) => void) | null = null;
+    await helm.roll(total * (settings.calm ? 1 : this.pace), (k) => {
+      const t = k * total; if (t < until) return out(t);
+      if (!into) { out(until); helm.swap(); this.jetty.visible = this.p.to === 'lowside'; this.heard = 0; into = settings.calm ? this.lookDown(helm) : this.arrive(helm); }
+      into(t - until);
     });
-
-    // The middle of the open sea. The world is moved in the same breath as the old city goes, and the night lasts until the new one is ready.
-    const way = this.lane(IN[to]), was = this.afloat.position.clone(), old = sea.shift.clone(); this.jetty.visible = to === 'lowside'; let ready = false; this.heard = 0;
-    const swapped = helm.swap(); void swapped.then(() => { ready = true; }, () => { ready = true; });
-    way(0, this.spot); const rest = helm.rest(), long = this.spot.w, far = new THREE.Vector2(this.spot.x, this.spot.y).setLength(FAR); slide.copy(far); this.pose(way, 0, 0); const base = new THREE.Vector2(old.x + this.afloat.position.x - was.x - slide.x, old.y + this.afloat.position.z - was.z - slide.y);
-    // While it waits, the ship stays where it is and the sea runs past underneath.
-    const night = (gone: number): void => { this.shift0.set(base.x - along.x * gone, base.y - along.z * gone); this.pose(way, 0, 0); this.mark.copy(this.afloat.position); this.clock = gone / CRUISE; this.film(helm, AT_SEA, 0, rest, DUSK(NIGHT)); helm.shade({ x: this.afloat.position.x, z: this.afloat.position.z, radius: 24 }); };
-    night(0); for (let gone = 0; !ready; gone += CRUISE / 4) await helm.tween(0.25, (k) => night(gone + (CRUISE / 4) * k));
-    await swapped;
-
-    const aim = Math.atan2(far.x, far.y), home = track([[0, ...AT_SEA], [1.4, mix(aim, rest.turn, 0.1), 0.1, 44, 48], [2.4, mix(aim, rest.turn, 0.35), 0.17, 66, 46], [3.7, mix(aim, rest.turn, 0.75), 0.42, 142, 33], [DAWN, rest.turn, rest.pitch, rest.dist, rest.fov]]), stop = DAWN - 0.5, quiet = this.clock;
+    this.sea.wake.set(0, 0, 0, 0); this.push = this.rough = 0; this.moored = this.p.to === 'costa'; helm.haze(1);
+  }
+  /** The bags hop aboard, the horn sounds, and the city sinks into the sunset behind you. */
+  private leave(helm: Helm): (t: number) => void {
+    const { from } = this.p, { pace, sea, slide } = this, out = this.lane(OUT[from]), start = helm.now(), first = { ...start, at: start.at.clone() }, along = V(Math.sin(COURSE), 0, Math.cos(COURSE)), [h0] = helm.hours;
+    const cam = track([[0, first.turn, first.pitch, first.dist, first.fov], [1, mix(first.turn, 1.36, 0.45), mix(first.pitch, 0.5, 0.5), Math.max(first.dist * 0.86, 110), 30], [2.2, 1.36, 0.3, 40, 42], [3.5, 1.5, 0.16, 29, 46], [4.8, 1.85, 0.085, 30, 48], [NIGHT, ...AT_SEA]]);
+    // How far the ship has sailed: it leans on its engine at 1.9 seconds.
+    const sailed = (t: number): number => { const s = Math.max(0, t - 1.9); return CRUISE * pace * (s - 0.9 * (1 - Math.exp(-s / 0.9))); };
+    return (t) => {
+      const away = Math.max(0, (t - 4.6) / (NIGHT - 4.6)) ** 2, hour = h0 + ((21.6 - h0) * (DUSK(t) - 14.4)) / 7.2; slide.set(along.x, along.z).multiplyScalar(FAR * away); this.pose(out, sailed(t), 1 - smooth(4.7, 6.2, t));
+      this.push = smooth(1.9, 3.7, t); this.rough = smooth(3, 5.8, t); if (from === 'lowside') this.loaded = t; this.clock = t - NIGHT; sea.wake.y = sailed(t);
+      this.film(helm, cam(t), 1 - smooth(0.2, 2.1, t), first, hour); helm.haze(1 - smooth(3.8, 5.4, t));
+      if (hour < SUNSET) helm.shade(this.at, smooth(0, 1.6, t)); else helm.alone(this.at); // nothing has a shadow at that moment, so nobody sees them change
+      this.hear(helm, t, [[1.7, 'horn'], [3.5, 'gull'], [NIGHT - 0.5, 'splash']]);
+    };
+  }
+  /** Land rises out of the haze with the sun. The camera climbs over the ship and stops exactly where it always is. */
+  private arrive(helm: Helm): (t: number) => void {
+    const way = this.lane(IN[this.p.to]), { pace, sea, slide } = this, was = this.at.clone(), old = sea.shift.clone(), rest = helm.rest(), [, h1] = helm.hours;
+    // The world has moved, and the waves have moved with it.
+    way(0, this.spot); const long = this.spot.w, far = new THREE.Vector2(this.spot.x, this.spot.y).setLength(FAR); slide.copy(far); this.pose(way, 0, 0); this.shift0.set(old.x + this.at.x - was.x - slide.x, old.y + this.at.z - was.z - slide.y);
+    const aim = Math.atan2(far.x, far.y), home = track([[0, ...AT_SEA], [1.5, mix(aim, rest.turn, 0.1), 0.1, 44, 48], [2.6, mix(aim, rest.turn, 0.35), 0.17, 66, 46], [3.9, mix(aim, rest.turn, 0.75), 0.42, 142, 33], [DAWN, rest.turn, rest.pitch, rest.dist, rest.fov]]), stop = DAWN - 0.5, sailed = sea.wake.y;
     // Sails in at cruising speed, hurries where nobody is looking, and stops exactly at the quay.
     const nearer = (t: number): number => { const k = Math.min(1, t / stop), v = CRUISE * pace * stop; return v * (k ** 3 - 2 * k * k + k) + long * (3 * k * k - 2 * k ** 3); };
-    await helm.tween(DAWN * pace, (k) => {
-      const t = k * DAWN; slide.copy(far).multiplyScalar((1 - Math.min(1, t / 3)) ** 3); const slip = to === 'costa' && t > SLIP_IN; this.pose(way, nearer(t), smooth(0, 1.2, t)); this.mark.copy(this.afloat.position); if (to === 'costa') this.pose(way, nearer(t) - LAG * smooth(0.9, SLIP_IN, t), smooth(0, 1.2, t)); if (slip) this.pose(basin, CREEP * smooth(SLIP_IN - 1.5, stop, t), 1); this.push = (slip ? 0.35 : 1) * (1 - smooth(stop - 1.8, stop - 0.2, t)); this.rough = 1 - smooth(1.5, 4, t); this.clock = quiet + t; sea.wake.y = slip ? 6 : 200;
-      this.film(helm, home(t), smooth(1.7, DAWN - 0.6, t), rest, DAY(t)); helm.haze(smooth(2, 4, t)); helm.shade(t < 2 ? { x: this.afloat.position.x, z: this.afloat.position.z, radius: 24 } : null); sound(t, [[2.4, 'gull'], [3.7, 'bell'], [stop - 0.1, 'anchor']]);
-    });
-    this.end(helm, rest);
+    return (t) => {
+      const hour = 21.6 + ((2.4 + h1) * (DAY(t) - 21.6)) / 16.8; slide.copy(far).multiplyScalar((1 - Math.min(1, t / 3.1)) ** 3); this.pose(way, nearer(t), smooth(0, 1.2, t));
+      this.push = 1 - smooth(stop - 1.8, stop - 0.2, t); this.rough = 1 - smooth(1.5, 4, t); this.clock = t; sea.wake.y = sailed + nearer(t);
+      this.film(helm, home(t), smooth(1.8, DAWN - 0.6, t), rest, hour); helm.haze(smooth(2, 4, t));
+      if (hour > SUNRISE) helm.shade(this.at, 1 - smooth(3.6, DAWN, t)); else helm.alone(this.at);
+      this.hear(helm, t, [[2.2, 'gull'], [3.7, 'bell'], [stop - 0.1, 'anchor']]);
+    };
   }
   /** Less motion: the camera looks up, the sky goes round once, and it looks down on the other city. */
-  private async glance(helm: Helm): Promise<void> {
-    const from = helm.now(), a = { ...from, at: from.at.clone() }, s = this.shot, blend = (b: Shot, sky: boolean, k: number): void => { const e = k * k * (3 - 2 * k), up = sky ? e : 1 - e; s.at.copy(b.at); s.at.y += 260 * up; s.turn = b.turn; s.pitch = mix(b.pitch, -0.5, up); s.dist = b.dist; s.fov = b.fov; s.lift = b.lift; helm.look(s); };
-    const hour = (h: number): void => { this.hourNow = h % 24; helm.hour(this.hourNow); }; this.afloat.visible = this.jetty.visible = false;
-    await helm.tween(1.2, (k) => { blend(a, true, k); hour(mix(14.4, 21.6, k)); });
-    let ready = false; const swapped = helm.swap(); void swapped.then(() => { ready = true; }, () => { ready = true; }); while (!ready) await helm.tween(0.25, () => {}); await swapped;
-    const rest = helm.rest(); await helm.tween(1.5, (k) => { blend(rest, false, k); hour(mix(21.6, 38.4, k)); }); this.end(helm, rest);
-  }
-  private end(helm: Helm, rest: Shot): void { this.sea.wake.set(0, 0, 0, 0); helm.haze(1); helm.shade(null); helm.hour(14.4); helm.look(rest); }
+  private glance(helm: Helm, b: Shot, up: number, hour: number): void { const s = this.shot; s.at.copy(b.at); s.at.y += 260 * up; s.turn = b.turn; s.pitch = mix(b.pitch, -0.5, up); s.dist = b.dist; s.fov = b.fov; s.lift = b.lift; this.hourNow = hour % 24; helm.hour(this.hourNow); helm.look(s); }
+  private lookUp(helm: Helm): (t: number) => void { const start = helm.now(), from = { ...start, at: start.at.clone() }, [h0] = helm.hours; this.afloat.visible = false; return (t) => this.glance(helm, from, smooth(0, 1.2, t), mix(h0, 21.6, t / 1.2)); }
+  private lookDown(helm: Helm): (t: number) => void { const rest = helm.rest(), [, h1] = helm.hours; return (t) => { this.glance(helm, rest, 1 - smooth(0, 1.5, t), mix(21.6, 24 + h1, t / 1.5)); this.afloat.visible = t >= 1.5; }; }
 
+  /** Whether the camera can see a ship here. */
+  private seen(cam: THREE.Camera, x: number, z: number): boolean { VIEW.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); return VIEW.intersectsSphere(HULL.set(P.set(x, 4, z), 13)); }
   /** Everything that moves by itself: the swell, smoke, spray, gulls, bags, the moon and the surprise. */
-  tick(time: number, _dt: number): void {
-    const { afloat, boat, push, rough, clock } = this, h = this.hourNow, dark = Math.max(smooth(18.2, 19.3, h), 1 - smooth(5.6, 7, h)), { fit } = boat, a = afloat.position, turn = afloat.rotation.y; boat.tick(time, dark);
+  tick(cam: THREE.Camera): void {
+    if (this.berthed !== this.moored && !this.seen(cam, BERTH.x, BERTH.z) && !this.seen(cam, this.at.x, this.at.z)) this.berthed = this.moored;
+    if (this.berthed) { this.afloat.position.set(BERTH.x, LEVEL, BERTH.z); this.afloat.rotation.y = BERTH.face; } else { this.afloat.position.copy(this.at); this.afloat.rotation.y = this.face; }
+    const time = this.sea.time, { afloat, boat, push, rough, clock } = this, h = this.hourNow, dark = Math.max(smooth(18.2, 19.3, h), 1 - smooth(5.6, 7, h)), { fit } = boat, a = afloat.position, turn = afloat.rotation.y; boat.tick(time, dark);
     boat.root.position.y = Math.sin(time * 1.3) * (0.05 + rough * 0.13); boat.root.rotation.set(Math.sin(time * 1.1 + 1) * (0.006 + rough * 0.03) - push * 0.025, 0, Math.sin(time * 0.9) * (0.008 + rough * 0.03));
     this.sea.keel.set(a.x, a.z, Math.sin(turn), Math.cos(turn)); this.sea.wake.x = push;
     this.you.head.rotation.x = Math.sin(time * 0.8) * 0.05; this.you.chest.rotation.z = Math.sin(time * 0.9) * -0.02 * rough;

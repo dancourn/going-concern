@@ -57,7 +57,7 @@ const LETTERS = [...'COSTA PLENTY'];
 const WHEEL_AT = { x: 36.8, y: 11.4, z: 24.2, r: 8.2, n: 12 };
 const PEOPLE = 64, LAZY = 50;
 
-export function buildShore(tileAt: (x: number, z: number) => THREE.Group): Shore {
+export function* buildShore(tileAt: (x: number, z: number) => THREE.Group): Generator<void, Shore> {
   const rnd = seeded(23), any = <T>(of: readonly T[]): T => of[Math.floor(rnd() * of.length)]!;
   const U = { clock: { value: 0 }, busy: { value: 1 }, light: { value: 0 }, wake: { value: -1 }, up: { value: new Float32Array(25) }, ship: { value: new THREE.Vector2(0, 1) }, splash: { value: new THREE.Vector3(0, 0, 9) } };
   const signs: THREE.MeshStandardMaterial[] = [];
@@ -140,6 +140,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .74, .8, .7 ), vec3( 1. ), 
   };
   for (const i of [-1, 0, 1, 2]) beach(i);
 
+  yield;
   // ---- things that stand about ----
   const PLANKS = [0xc98a52, 0xd29860, 0xbf8049, 0xdaa268, 0xc58c58];
   const planks = (p: Pile, x0: number, z0: number, x1: number, z1: number, along: 'x' | 'z', tones: number[], y = DECK, gone: (x: number, z: number) => boolean = () => false): void => { const n = Math.round((along === 'z' ? x1 - x0 : z1 - z0) / 0.6); for (let k = 0; k < n; k++) { const s = along === 'z' ? (x1 - x0) / n : (z1 - z0) / n, x = along === 'z' ? x0 + (k + 0.5) * s : (x0 + x1) / 2, z = along === 'z' ? (z0 + z1) / 2 : z0 + (k + 0.5) * s; if (!gone(x, z)) p.add(along === 'z' ? box(s - 0.06, 0.12, z1 - z0) : box(x1 - x0, 0.12, s - 0.06), any(tones), x, y - 0.06, z); } };
@@ -154,6 +155,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .74, .8, .7 ), vec3( 1. ), 
     for (let k = 0; k < 10; k++) { const pos: number[] = [], idx: number[] = [], len = 2.5 + rnd() * 0.5, w = [0.12, 0.42, 0.5, 0.36, 0.04], drop = 0.8 + rnd() * 0.7; for (let s = 0; s < 5; s++) { const t = s / 4, r = t * len, v = 0.5 * Math.sin(t * 2) - t * t * drop; pos.push(r, v - 0.16 * w[s]! * 2, -w[s]!, r, v, 0, r, v - 0.16 * w[s]! * 2, w[s]!); if (s) { const b = s * 3, q = b - 3; for (const o of [0, 1]) idx.push(q + o, q + o + 1, b + o, b + o, q + o + 1, b + o + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); p.add(both(g), k % 2 ? 0x2f9450 : 0x53b653, tip[0]!, h, tip[2]!, 0, k * 0.628 + rnd() * 0.3, 0); }
   };
 
+  yield;
   // ---- the boardwalk ----
   for (const i of [-1, 0, 1, 2]) for (const j of [0, 1]) { const x = i * PITCH, p = plot(x, j * PITCH).ground.from(), z0 = j ? 15 : 10.5; planks(p, x - 15, z0, x + 15, z0 + 4.5, 'z', PLANKS); p.add(box(30, 0.16, 0.34), C.trim, x, DECK - 0.05, j ? 19.36 : 10.67); if (j) p.add(box(30, 0.7, 0.16), C.dark, x, -0.25, 19.5); }
   const GAPS = [[-32, -29], [-10.6, -7.6], [-1.2, 8.4], [12, 15], [20.6, 27.4], [42, 45], [57, 60]] as const, shutAt = (x: number) => !GAPS.some(([a, b]) => x > a + 0.05 && x < b - 0.05);
@@ -171,6 +173,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .74, .8, .7 ), vec3( 1. ), 
   const board = print(192, 224, (c) => { c.fillStyle = '#3fb8e0'; c.fillRect(0, 0, 192, 224); c.fillStyle = '#ffd98a'; c.fillRect(0, 168, 192, 56); c.fillStyle = '#ffc22e'; c.beginPath(); c.arc(156, 36, 24, 0, 7); c.fill(); c.fillStyle = '#f0b890'; c.beginPath(); c.roundRect(22, 92, 60, 88, 22); c.fill(); c.fillRect(8, 104, 90, 18); c.fillStyle = '#e83a2c'; c.fillRect(22, 146, 60, 30); c.fillStyle = '#ff86ad'; c.beginPath(); c.roundRect(116, 92, 46, 50, 18); c.fill(); c.fillStyle = '#17a69c'; c.beginPath(); c.moveTo(114, 134); c.quadraticCurveTo(120, 200, 170, 196); c.quadraticCurveTo(156, 160, 164, 134); c.fill(); c.fillStyle = '#9a3a1c'; c.beginPath(); c.arc(139, 66, 34, 0, 7); c.fill(); c.fillStyle = '#4a2f24'; for (const x of [52, 139]) { c.beginPath(); c.arc(x, 68, 21, 0, 7); c.fill(); } });
   plot(12.6, 16.6).things.from(12.6, DECK, 16.4, Math.PI / 4).add(box(2.3, 2.6, 0.12), C.white, 0, 1.45, 0).add(card(2.1, 2.4), 0xffffff, 0, 1.45, 0.07, 0, 0, 0, null, board).add(box(0.1, 1.4, 0.9), C.dark, -0.9, 0.7, -0.4).add(box(0.1, 1.4, 0.9), C.dark, 0.9, 0.7, -0.4);
 
+  yield;
   // ---- the sand ----
   // The Sands stands on its own deck, level with the boardwalk, so its queue does too.
   { const { ground: g, things: t } = plot(3, 25); g.from(); planks(g, -1.2, 19.5, 8.4, 28.6, 'x', [0xd8a873, 0xe2b684, 0xcf9c66]); g.add(box(9.6, 0.12, 0.3), C.trim, 3.6, DECK - 0.03, 28.6).add(box(0.3, 0.12, 9.1), C.trim, 8.4, DECK - 0.03, 24.05).add(box(0.14, 0.9, 9.1), C.dark, 8.4, -0.4, 24.05).add(box(9.6, 1, 0.14), C.dark, 3.6, -0.45, 28.6); for (const k of [0, 1, 2]) t.from().add(box(3, 0.16, 0.55), C.trim, 1, DECK - 0.28 - k * 0.24, 28.95 + k * 0.5); }
@@ -200,6 +203,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .74, .8, .7 ), vec3( 1. ), 
   for (const [x, z] of [[9.6, 22], [10.3, 21.8], [-15.6, 22.6], [-16.4, 22.4], [47.6, 22], [48.3, 22.2]] as const) { const tone = any(GAY); keep(summer, x, z, 0.2, (p) => p.add(ball(0.5, 10, 10).scale(0.62, 2.3, 0.14), tone, 0, 0.9, 0, 0.12, 0.6, 0.08).add(ball(0.5, 8, 10).scale(0.14, 2.32, 0.15), C.white, 0, 0.9, 0, 0.12, 0.6, 0.08)); }
   for (const [x, z, r, l] of [[-4, 27.6, 0.5, 3.6], [15.6, 25.4, 1.1, 4.4], [18.4, 28.4, -0.3, 2.6], [30, 26.6, 0.8, 4], [-36, 27.8, 0.4, 4], [-19, 26.6, 1.3, 3], [54, 27.4, 0.6, 4.2], [68, 26.4, 1.2, 3]] as const) keep(winter, x, z, 0.12 + (l - 2.6) * 0.1, (p) => p.add(cyl(0.2, 0.27, l, 8), 0xa8988a, 0, 0.14, 0, 0, r, Math.PI / 2).add(cyl(0.06, 0.1, 1, 6), 0x9a8a7c, 0.4, 0.5, 0, 0.5, r, 0.4).add(boulder(0.4, rnd).scale(1.5, 0.3, 1), 0x4f6a4a, -0.9, 0.04, 0.6));
 
+  yield;
   // ---- the harbour ----
   { const { ground: g, things: p } = port; g.from().add(box(25.5, 0.25, 9), C.stone, -32.25, DECK - 0.125, -24); for (let a = 0; a < 10; a++) for (let b = 0; b < 4; b++) g.add(flat(2.4, 2.1), any([0xf3e2c2, 0xe9d3ac, 0xf6e6cb, 0xe6cfa8]), -43.7 + a * 2.53, DECK + 0.012, -27.3 + b * 2.22); g.add(box(25.5, 0.14, 0.4), C.cream, -32.25, DECK, -28.35);
     const X = -36.4, Z = -24.9; p.from(X, DECK, Z); p.add(box(13.4, 4.4, 5), 0xffd9c0, 0, 2.2, 0).add(box(13.7, 0.35, 5.3), C.white, 0, 4.5, 0).add(box(13.7, 0.16, 5.3), C.teal, 0, 3.55, 0).add(box(13.5, 0.5, 5.1), C.coral, 0, 0.25, 0).add(cyl(2.5, 2.5, 4.4, 24), 0xffd9c0, 6.7, 2.2, 0).add(cyl(2.65, 2.65, 0.35, 24), C.white, 6.7, 4.5, 0).add(cyl(2.65, 2.65, 0.16, 24), C.teal, 6.7, 3.55, 0).add(box(12, 0.16, 1.5), C.white, 0, 2.9, 3.1); for (let k = 0; k < 6; k++) p.add(box(1.5, 1.7, 0.08), 0x2f6a80, -5.4 + k * 2.1, 1.5, 2.5, 0, 0, 0, PANE).add(cyl(0.08, 0.08, 2.9, 7), C.teal, -5.4 + k * 2.1, 1.45, 3.7); for (let k = 0; k < 5; k++) { const a = -0.2 + k * 0.42; p.add(box(0.8, 1.7, 0.08), 0x2f6a80, 6.7 + Math.sin(a) * 2.5, 1.5, Math.cos(a) * 2.5, 0, a, 0, PANE); }
@@ -228,6 +232,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .74, .8, .7 ), vec3( 1. ), 
     const strand = [[-20, 6.2, 0], [-26, top + 1.6, 0], [-33.4, top + 5.2, -0.4], [-40, 8.4, 0], [-48.4, 5.4, 0]].map((a) => new THREE.Vector3(...a)), line = new THREE.CatmullRomCurve3(strand); for (let k = 0; k <= 34; k++) { const a = line.getPoint(k / 34); p.add(new THREE.OctahedronGeometry(0.15), C.white, a.x, a.y, a.z, 0, 0, 0, [GAY[k % 6]!, 5]); }
     const name = words('THE UNSINKABLE II', 768, 96, '#20305a', '#ffffff'); p.add(card(9.4, 1.0), 0xffffff, -26.4, 2.78, 3.77, 0, 0, 0, null, name).add(card(6.4, 0.72), 0xffffff, -19.36, 2.75, 0, 0, Math.PI / 2, 0, null, name); p.add(tube([[-39, 0.6, 9.6], [-41, 0.5, 6.7], [-42.5, 3.2, 3.7]], 0.06, 8, 4), C.rope).add(tube([[-22, 0.6, 9.6], [-21.6, 0.5, 6.7], [-21.4, 2.8, 3.7]], 0.06, 8, 4), C.rope); liner.add(p.mesh(hullPaint, true)); }
 
+  yield;
   // ---- the pier ----
   const GREY = [0x9a8672, 0x8a7664, 0xa8937c, 0x7d6a5a], pier = new Pile(), bulbs: { at: THREE.Vector3; tone: number; on: number; run: number }[] = [], spin: typeof bulbs = [], dot = (x: number, y: number, z: number, tone: number, on: number, run: number): void => { bulbs.push({ at: new THREE.Vector3(x, y, z), tone, on, run }); };
   { const p = pier, holes = [24.6, 28.2, 31.2, 31.8]; planks(p, 21, 19.5, 27, 33.6, 'x', GREY, DECK, (_x, z) => holes.some((h) => Math.abs(h - z) < 0.3)); planks(p, 19.6, 33.6, 28.6, 42.8, 'x', GREY); for (const h of holes) p.add(box(2.6, 0.12, 0.5), any(GREY), 21.9 + rnd(), DECK - 0.2, h, 0.1, 0.12, -0.14); for (const x of [21.1, 26.9]) p.add(box(0.3, 0.4, 14), C.dark, x, -0.1, 26.6); for (const x of [19.7, 28.5]) p.add(box(0.3, 0.4, 9.2), C.dark, x, -0.1, 38.2); p.add(box(9, 0.4, 0.3), C.dark, 24.1, -0.1, 42.8);
@@ -251,6 +256,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .74, .8, .7 ), vec3( 1. ), 
   const sparks = new THREE.BufferGeometry(); { const pos: number[] = [], col: number[] = [], fling: number[] = [], v = new THREE.Vector3(), c = new THREE.Color(); for (let b = 0; b < 11; b++) { const x = 18 + rnd() * 20, y = 22 + rnd() * 9, z = 22 + rnd() * 14 - (x - 24) * 0.5; for (let k = 0; k < 90; k++) { v.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(11 + rnd() * 5); pos.push(x, y, z); fling.push(v.x, v.y, v.z, b * 0.55 + (b > 8 ? 0.4 : 0)); c.set(GAY[(b + (k % 9 ? 0 : 1)) % 6]!); col.push(c.r, c.g, c.b); } } sparks.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sparks.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); sparks.setAttribute('fling', new THREE.Float32BufferAttribute(fling, 4)); }
   const rockets = new THREE.Points(sparks, sky); rockets.frustumCulled = false; rockets.visible = false; front.root.add(rockets);
 
+  yield;
   // ---- people on the beach: one mesh, bent into every pose by the shader ----
   for (const [x, z, f] of [[-12.4, 24, 0.9], [-11, 26.4, 1.9], [-8.4, 23.6, -0.6], [-7.8, 26.6, -2]] as const) person(x, z, 'play', f, 0.45); for (const [x, z, w] of [[12, 31.4, 0.5], [15.4, 32.2, 0.6], [17, 31, 0.75], [-3, 31.2, 0.65], [39, 31.6, 0.7], [-24, 31, 0.6], [58, 31.2, 0.55]] as const) person(x, z, 'stand', rnd() * 6, w);
   bathers.sort((a, b) => a.when - b.when).splice(LAZY - 6); for (let k = 0; k < 6; k++) person([6, -20, 30, 14, 58, -38][k]!, 28.6 + (k % 2) * 0.5, 'walk', 0, 0.3 + k * 0.1); person(12, 27.4, 'hunt', 0, 0); while (bathers.length < PEOPLE) { const k = bathers.length; person([-4, 24, 12, 34, -26, 60, 2, 20, -36, 44, 8, 52, -12, 30][k % 14]!, 12.9 + (k % 4) * 1.15, 'stroll', 0, 0.02 + ((k * 5) % 13) / 15, DECK); }
@@ -269,6 +275,7 @@ if ( limb.z > 4.5 ) transformed = mix( vec3( 0., 1.7, 0. ), transformed, hairTon
   })();
   const under = new THREE.InstancedMesh(flat(1.2, 1.2), new THREE.MeshBasicMaterial({ map: texture(glow(), true), color: 0x2a1408, transparent: true, opacity: 0.5, depthWrite: false }), bathers.length); under.frustumCulled = false; home.root.add(under);
 
+  yield;
   // ---- gulls, buoys, a sail far out and somebody who jumps ----
   const perches: [number, number, number][] = [[-30.2, 1.1, 18.5], [-11.4, 1.1, 18.5], [10.4, 1.1, 18.5], [29.6, 1.1, 18.5], [46, 1.1, 18.5], [-4, 1.34, 19.2], [17.5, 1.34, 19.2], [18.4, 1.34, 19.2], [31, 1.34, 19.2], [36.4, 1.34, 19.2], [-20, 1.34, 19.2], [23, 2.85, 26.2], [28.6, 1.4, 38], [-22, 0.85, -28.1]];
   const gull = new Pile().add(ball(0.2, 8, 6).scale(0.85, 0.85, 1.6), C.white, 0, 0.34, 0).add(ball(0.13, 7, 6), C.white, 0, 0.6, 0.22).add(new THREE.ConeGeometry(0.05, 0.2, 5), 0xff9a20, 0, 0.58, 0.42, Math.PI / 2).add(box(0.24, 0.05, 0.3), C.iron, 0, 0.36, -0.36, 0.2); for (const s of [-1, 1]) gull.add(ball(0.17, 6, 5).scale(0.3, 0.7, 1.7), 0xa8b4c0, s * 0.16, 0.38, -0.06).add(cyl(0.02, 0.02, 0.2, 4), 0xff9a20, s * 0.07, 0.1, 0).add(ball(0.025, 4, 3), C.iron, s * 0.09, 0.64, 0.3);
@@ -278,10 +285,12 @@ if ( limb.z > 4.5 ) transformed = mix( vec3( 0., 1.7, 0. ), transformed, hairTon
   const fish = new Pile().add(ball(0.42, 10, 8).scale(0.9, 0.95, 2.9), (_x, y, _z, c) => c.set(y < -0.12 ? 0xe8f0f4 : 0x5a7fa6)).add(new THREE.ConeGeometry(0.13, 0.6, 6), 0x5a7fa6, 0, -0.03, 1.35, Math.PI / 2).add(new THREE.ConeGeometry(0.2, 0.55, 5).scale(0.4, 1, 1), 0x4f7096, 0, 0.52, -0.15, -0.5).add(box(1, 0.07, 0.34), 0x4f7096, 0, 0.02, -1.35), dolphin = fish.mesh(still, false); dolphin.visible = false; front.root.add(dolphin);
   const detector = new Pile().add(cyl(0.03, 0.03, 1.5, 5), C.steel, 0, 0.7, 0.62, 0.75).add(cyl(0.24, 0.24, 0.06, 12), C.iron, 0, 0.12, 1.15).add(box(0.12, 0.16, 0.2), C.red, 0, 1.2, 0.1).mesh(still, false); detector.frustumCulled = false; home.root.add(detector);
 
+  yield;
   // ---- pour everything ----
   const halo = new THREE.MeshBasicMaterial({ map: texture(glow(), true), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); halo.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 corner;').replace('#include <project_vertex>', 'transformed.xz += corner.xy * corner.z;\n#include <project_vertex>\nif ( corner.z < .5 ) { mvPosition.xy += corner.xy; gl_Position = projectionMatrix * mvPosition; }'); };
   const seasonal: { mesh: THREE.Mesh; winter: number[]; summer: number[]; starts: number[] }[] = [];
   for (const p of plots.values()) {
+    yield;
     p.root.add(p.ground.mesh(earth, false)); if (p.things.size) p.root.add(p.things.mesh(still, true));
     if (p.glows.length) { const pos: number[] = [], corner: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = []; for (const [x, y, z, floor] of p.glows) for (const low of [0, 1]) { const b = pos.length / 3, r = low ? 5.5 : 2.2, c = new THREE.Color(low ? 0xff9c40 : 0xffb860); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { pos.push(x, low ? floor : y, z); corner.push(u * r, v * r, low); uv.push((u + 1) / 2, (v + 1) / 2); col.push(c.r, c.g, c.b); } if (low) idx.push(b, b + 2, b + 1, b, b + 3, b + 2); else idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', pos, 3], ['corner', corner, 3], ['uv', uv, 2], ['color', col, 3]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(idx); const o = new THREE.Mesh(g, halo); o.frustumCulled = false; p.root.add(o); }
     // Winter things first, then summer things in the order they arrive, so one stretch of the mesh is always what should be there.
