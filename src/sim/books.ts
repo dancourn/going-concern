@@ -58,6 +58,11 @@ export function addLoan(s: State, loan: Loan, why: string): void {
   post(s, { label: `Borrowed: ${loan.label}`, cash: loan.balance, why, group: 'finance' });
 }
 
+/** Every lender wants more, over the same four years. */
+export function addToRates(s: State, more: number): void {
+  s.loans = s.loans.map((l) => ({ ...l, rate: l.rate + more, payment: Math.max(l.payment, paymentFor(l.balance, l.rate + more, 48)) }));
+}
+
 export function buyHolding(s: State, id: string, label: string, cost: number, why: string): void {
   s.holdings.push({ id, label, book: cost });
   post(s, { label: `Bought ${label}`, cash: -cost, why, group: 'investing' });

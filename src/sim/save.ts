@@ -60,7 +60,7 @@ function fromOneCity(old: OldState): State4 {
 export function openSave(raw: string): State {
   const save = JSON.parse(raw) as State | State6 | State5 | State4 | OldState;
   if (save.version === 7) return save;
-  if (save.version === 6) return { ...save, ...clean(), version: 7 };
+  if (save.version === 6) return { ...save, ...clean(), version: 7, scene: save.scene?.kind === 'repo' ? { ...save.scene, by: null } : save.scene };
   if (save.version === 5) return addPhotographs(save);
   if (save.version === 4) return addMenu(save);
   if (save.version === 3) return addMenu(fromOneCity(save));

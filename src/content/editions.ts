@@ -4,7 +4,7 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
-    version: '0.12.0', lead: 'Local business owner told failure is now an option', pic: 'crash',
+    version: '0.12.0', lead: 'Local business owner told failure is now an option', pic: 'truck',
     body: 'Until today you could owe everybody everything and still be open on Monday. **That is over.** You can lose now.',
     fresh: [
       ['cash', 'A daily chest', 'Once a day, something falls off a truck. It is legal. Mostly.'],

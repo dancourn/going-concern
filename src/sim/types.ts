@@ -151,7 +151,7 @@ export interface PitchScene {
   at: number;
   mood: Record<Shark, number>; caught: boolean; offers: { who: Shark; share: number; out: boolean }[]; pushed: boolean; said: string; deal: Shark | null;
 }
-export interface RepoScene { kind: 'repo'; blocks: number; owed: number; unit: number; offered: string[]; used: string[]; said: string; result: 'saved' | 'towed' | null }
+export interface RepoScene { kind: 'repo'; blocks: number; owed: number; unit: number; offered: string[]; used: string[]; said: string; result: 'saved' | 'towed' | 'ruined' | null; /** Who turned up when the truck got there. */ by: Trait | null }
 /** The four things you play rather than read. */
 /** What Sterling Worthington hopes you won't read. */
 export type Trap = 'upward' | 'share' | 'sausages' | 'always' | 'guarantee';
@@ -170,7 +170,7 @@ export type Outfit = 'you-wrinkled' | 'you-pressed' | 'you-tailored' | 'you-line
 /** Something that sinks businesses. Marge has a word for each of them. */
 export type WorryId = 'burn' | 'cheap' | 'dear' | 'idle' | 'queue' | 'name' | 'debt' | 'thin' | 'alone' | 'loser';
 /** How it ended. */
-export interface Over { month: number; best: number; sank: WorryId[] }
+export interface Over { month: number; best: number; owed: number; sank: { id: WorryId; months: number; cost: number }[] }
 
 export interface History { month: number; cash: number; profit: number; made: number; netWorth: number }
 
@@ -237,8 +237,8 @@ export interface State {
   flows: Record<FlowId, number> | null;
   report: Report | null;
   history: History[];
-  /** How many months in a row each of these has been wrong. */
-  woes: Partial<Record<WorryId, number>>;
+  /** What has been wrong: how many months in a row, how many in all, and what it has cost. */
+  woes: Partial<Record<WorryId, { row: number; months: number; cost: number }>>;
   /** The month the truck got you. The bank saves you once, and then not again for a year. */
   towed: number | null;
   over: Over | null;

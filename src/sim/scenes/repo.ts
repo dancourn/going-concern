@@ -3,8 +3,9 @@ import { VOUCHED, bound } from '../lease';
 import { SITES } from '../../content/sites';
 import { addLoan, debt, earn, paymentFor, post } from '../books';
 import { clamp } from '../market';
+import { TRAIT_IDS, welcome } from '../standing';
 import { chance, sample } from '../rng';
-import type { RepoScene, Shop, State } from '../types';
+import type { RepoScene, Shop, State, Trait } from '../types';
 
 export const BLOCKS = 5;
 interface Way { id: string; label: string; hint: (s: State, r: RepoScene) => string; can: (s: State) => boolean; run: (s: State, r: RepoScene) => string }
@@ -52,7 +53,7 @@ function sellUp(s: State, shop: Shop): number {
 }
 
 export function startRepo(s: State): RepoScene {
-  const r: RepoScene = { kind: 'repo', blocks: BLOCKS - (s.shops.some((x) => bound(s, x.site, 'guarantee')) ? VOUCHED : 0), owed: -s.cash, unit: Math.max(150, Math.ceil(-s.cash / 5.2 / 50) * 50), offered: [], used: [], said: '', result: null };
+  const r: RepoScene = { kind: 'repo', blocks: BLOCKS - (s.shops.some((x) => bound(s, x.site, 'guarantee')) ? VOUCHED : 0), owed: -s.cash, unit: Math.max(150, Math.ceil(-s.cash / 5.2 / 50) * 50), offered: [], used: [], said: '', result: null, by: null };
   offerWays(s, r);
   return r;
 }
@@ -70,8 +71,29 @@ export function scramble(s: State, id: string): void {
   r.used.push(id);
   r.blocks -= 1;
   if (s.cash >= 0) { r.result = 'saved'; s.credit = clamp(s.credit - 8, 0, 100); remember(s, 'repo-saved'); return; }
-  if (r.blocks === 0) { r.result = 'towed'; restructure(s); return; }
+  if (r.blocks === 0) { if (lastChance(s)) r.result = 'ruined'; else { r.result = 'towed'; r.by = rescue(s); } return; }
   offerWays(s, r);
+}
+
+/** Nobody saves you twice in a year. */
+export const GRACE = 12;
+export const lastChance = (s: State): boolean => s.towed !== null && s.month - s.towed < GRACE;
+
+/** Who turns up when the truck gets there depends on who you have been. */
+const RESCUERS: Record<Trait, (s: State) => void> = {
+  champion: (s) => { const got = 1500 - s.cash; earn(s, 'The street passed a hat', got, 'Goodwill never showed up on your books. It was there anyway, and today it was worth exactly this.'); },
+  shark: (s) => { const n = 2500 - s.cash; addLoan(s, { id: `quiet-${s.month}`, label: 'A man with no card', balance: n, rate: 0.32, payment: paymentFor(n, 0.32, 24) }, 'He admires you, which is why it is only 32%. The people who lend when nobody else will know exactly what that is worth.'); },
+  builder: (s) => { if (s.shops.length > 1) sellUp(s, biggest(s)); const n = 1500 - s.cash; if (n > 0) addLoan(s, { id: `crew-${s.month}`, label: 'What you owe the builders', balance: n, rate: 0.06, payment: paymentFor(n, 0.06, 48) }, 'People who have watched you work will wait for their money. That is what a good credit history is, before anybody writes it down.'); },
+  gambler: (s) => { if (chance(s, 0.5)) earn(s, 'One hand against the truck', 3000 - s.cash, 'It worked. You bet a business on a card, and next time it will still be one in two.'); else restructure(s); },
+};
+/** The people who know you best get there first. If nobody does, the lenders decide. */
+function rescue(s: State): Trait | null {
+  const who = TRAIT_IDS.filter((t) => welcome(s, t, 1)).sort((a, b) => s.traits[b] - s.traits[a])[0] ?? null;
+  if (who) RESCUERS[who](s); else restructure(s);
+  s.towed = s.month;
+  s.credit = Math.min(s.credit, 25);
+  remember(s, 'towed');
+  return who;
 }
 
 /** The truck got there: everything but the first shop in each city goes at half price, then lenders take a loss on the rest. */

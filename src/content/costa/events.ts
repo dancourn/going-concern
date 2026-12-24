@@ -96,7 +96,7 @@ export const COSTA_EVENTS: GameEvent[] = [
     id: 'gil-storm', who: 'gil', title: 'The barometer is falling', when: (s) => during(7, 8, 9)(s) && !s.insured,
     text: '"I came for the *beach*. But look at that sky." Gil Fenwick is holding his hat on with both hands. "I say this as a friend, and also as somebody with a form in his pocket. You are **not insured**."',
     choices: [
-      { label: 'Get insured, today', hint: '$110 a month from now on', run: (s) => { s.insured = true; lean(s, 'builder'); return 'The storm takes the roof off the bandstand and carries it to the mini golf. It takes your sign too. You are paid for the sign by Thursday.'; } },
+      { label: 'Get insured, today', hint: 'A small bill, every month from now on', run: (s) => { s.insured = true; lean(s, 'builder'); return 'The storm takes the roof off the bandstand and carries it to the mini golf. It takes your sign too. You are paid for the sign by Thursday.'; } },
       { label: 'It\'ll blow over', hint: 'Four in ten it doesn\'t', run: (s) => { lean(s, 'gambler', 2); if (!chance(s, 0.4)) return 'It blows over. Gil looks almost disappointed. "Well," he says. "There is always *next* year."'; const bill = surpriseBill(s, 'Storm damage', 14000, 'A big rare bill. Insurance is paying a little every month so that this line never appears.'); return `It does not blow over. It blows *through*. Your awning is found in another postcode, and the repairs cost $${bill.toLocaleString('en-US')}.`; } },
     ],
   },

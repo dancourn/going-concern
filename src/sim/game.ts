@@ -17,9 +17,10 @@ import { hasPartner } from './partners';
 import { startPitch } from './scenes/pitch';
 import { startPoker } from './scenes/poker';
 import { startRepo } from './scenes/repo';
+import { countWoes, premium, sinkers, strike, type Blow } from './worries';
 import { startTax, taxDue } from './scenes/tax';
 import { startContract } from './scenes/contract';
-import { REVIEW, bound } from './lease';
+import { REVIEW, USUAL, bound } from './lease';
 import { movesOf } from './actions';
 import { modsOf } from './mods';
 import { learn, turnCraze } from './menu';
@@ -36,7 +37,6 @@ import { chance, pick } from './rng';
 import { margeSays } from './marge';
 
 export const LIVING = 700;
-export const INSURANCE = 110;
 
 const SITE_IDS = Object.keys(SITES) as SiteId[];
 /** What a game starts with besides the cart. */
@@ -125,7 +125,7 @@ export function endMonth(s: State): Report {
   for (const b of s.branches) runBranch(s, b);
   collectLand(s);
   payDividends(s);
-  if (s.insured) post(s, { label: 'Insurance', cash: -INSURANCE, profit: -INSURANCE, group: 'costs', flow: 'living', why: 'A small certain loss, so you never have a huge surprise one.' });
+  if (s.insured) post(s, { label: 'Insurance', cash: -premium(s), profit: -premium(s), group: 'costs', flow: 'living', why: 'A small certain loss, so you never have a huge surprise one.' });
 
   for (const loan of s.loans) {
     const interest = Math.round((loan.balance * loan.rate) / 12);
@@ -200,13 +200,14 @@ function dressUp(s: State): void {
   s.outfit = OUTFITS[Math.max(now, can)]!.id;
 }
 
-export function nextMonth(s: State): void {
+/** Turns the page. If something was wrong for too long, this is when it lands. */
+export function nextMonth(s: State): Blow | null {
   if (s.phase !== 'report') throw new Error(`Can't start a month during "${s.phase}"`);
   s.month += 1;
   s.moves = movesOf(s);
   s.report = null;
   for (const shop of allShops(s)) if (shop.shut !== null && s.month >= shop.shut) shop.shut = null;
-  if (calendarMonth(s.month) === 0) for (const shop of allShops(s)) if (bound(s, shop.site, 'upward')) shop.rent = Math.round(shop.rent * (1 + REVIEW));
+  if (calendarMonth(s.month) === 0) for (const shop of allShops(s)) shop.rent = Math.round(shop.rent * (1 + (bound(s, shop.site, 'upward') ? REVIEW : USUAL)));
   const broke = s.cash < 0, promoted = !broke && goalMet(s);
   if (promoted) levelUp(s);
   else s.waits = goalMet(s);
@@ -215,12 +216,15 @@ export function nextMonth(s: State): void {
   turnCraze(s);
   turnStocks(s);
   dressUp(s);
+  countWoes(s);
+  const blow = broke ? null : strike(s);
   s.paper = printPaper(s, rivalMove(s));
   s.phase = 'plan';
-  if (promoted) return; // one new thing at a time
+  if (promoted) return blow; // one new thing at a time
   if (broke) startScene(s, 'repo');
   else if (isOpen(s, 'tax') && taxDue(s)) startScene(s, 'tax');
   else callVisitor(s);
+  return blow;
 }
 
 const START = { tax: startTax, poker: startPoker, pitch: startPitch, repo: startRepo, contract: startContract, idea: startIdea, rush: startRush };
@@ -230,8 +234,16 @@ export function startScene(s: State, kind: Scene['kind']): void {
   s.scene = START[kind](s);
   s.phase = 'scene';
 }
+/** There is no month after this one. */
+function closeDown(s: State): void {
+  s.over = { month: s.month, best: Math.max(...s.history.map((h) => h.netWorth)), owed: debt(s) - s.cash, sank: sinkers(s) };
+  s.scene = null;
+  s.phase = 'over';
+  remember(s, 'ruined');
+}
 export function endScene(s: State): void {
   if (s.phase !== 'scene') throw new Error(`No scene to end during "${s.phase}"`);
+  if (s.scene?.kind === 'repo' && s.scene.result === 'ruined') return closeDown(s);
   s.scene = null;
   s.phase = 'plan';
   collectFirsts(s);

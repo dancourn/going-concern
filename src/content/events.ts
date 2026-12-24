@@ -288,7 +288,7 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
     id: 'insurance', needs: 'paper', who: 'gil', title: 'Gil Fenwick has seen things', when: (s) => s.month >= 3 && !s.insured,
     text: '"I\'m not here to scare you. But a man two streets over had a cart just like this. *Had.* For $110 a month, you\'d never have to think about raccoons."',
     choices: [
-      { label: 'Get insured', hint: '$110 every month', run: (s) => { s.insured = true; remember(s, 'insured'); return 'He shakes your hand with both of his. "I hope we never speak again," he says, warmly.'; } },
+      { label: 'Get insured', hint: 'A small bill every month. It grows with you', run: (s) => { s.insured = true; remember(s, 'insured'); return 'He shakes your hand with both of his. "I hope we never speak again," he says, warmly.'; } },
       { label: 'Bet Gil there are no raccoons', hint: 'You get insured, and he pays the first year', only: ['gambler', 1], run: (s) => { s.insured = true; remember(s, 'insured'); lean(s, 'gambler'); earn(s, 'Gil loses a bet', 1320, 'Twelve months of insurance, paid by the man who sold it.'); return 'He has never been offered a bet before. He is delighted. He loses it on purpose.'; } },
       { label: 'Raccoons?', hint: 'No coverage, no cost', run: (s) => { lean(s, 'gambler'); remember(s, 'uninsured'); return '"Raccoons," he confirms, and leaves you a brochure. It is entirely photographs.'; } },
     ],
