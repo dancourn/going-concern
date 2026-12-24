@@ -362,9 +362,10 @@ class Game {
     const el = document.createElement('b'); el.className = 'sealed'; el.textContent = text; el.addEventListener('animationend', () => el.remove());
     $('app').append(el);
   }
+  /** The last month that had a medal. One a month is an occasion, and the first month has enough going on. */
+  private honored = 1;
   private showMedals(): void {
-    const medal = this.s.month > 1 ? this.s.newFirsts.shift() : undefined; // one at a time, and none until you know what you are doing
-    if (medal) { toasts.add(view.medal(medal)); sound.play('first'); }
+    if (this.s.newFirsts.length && this.s.month > this.honored) { this.honored = this.s.month; toasts.add(view.medal(this.s.newFirsts.shift()!)); sound.play('first'); }
     const ranks = newRanks(this.s).filter((x) => !this.cards.some((c) => c.kind === 'rank' && c.trait === x.trait && c.rank === x.rank));
     if (ranks.length) { this.cards.push(...ranks.map((x) => ({ kind: 'rank' as const, ...x }))); this.draw(); }
   }
@@ -382,7 +383,7 @@ class Game {
     this.panel = null;
     sound.play('open');
     void curtain.over(async () => {
-      this.s = s; this.saved = s; this.atTitle = false; this.sheet = null; this.paperRead = 0; this.shown = null;
+      this.s = s; this.saved = s; this.atTitle = false; this.sheet = null; this.paperRead = this.told = 0; this.honored = 1; this.shown = null;
       this.cards = this.cards.filter((c) => c.kind === 'away');
       if (s.event === 'will') this.cards.push({ kind: 'chapter', chapter: 0 });
       this.save();
