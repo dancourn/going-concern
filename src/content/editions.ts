@@ -12,6 +12,7 @@ export const EDITIONS: [Edition, ...Edition[]] = [
     fixed: [
       'The boat to Costa Plenty no longer jumps.',
     ],
+    ad: 'LOU\'S TOWING. We hope we never meet. We usually do.',
   },
   {
     version: '0.11.0', lead: 'City installs red lights, admits it was sloppy', pic: 'eye',
