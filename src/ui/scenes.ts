@@ -5,7 +5,8 @@ import { billSoFar } from '../sim/scenes/tax';
 import { CHIPS, HANDS, MOGULS, betSize, oddsNeeded, stakes, strength, winnings } from '../sim/scenes/poker';
 import { QUESTIONS, implied } from '../sim/scenes/pitch';
 import { BLOCKS, wayBy } from '../sim/scenes/repo';
-import type { Card, PitchScene, PokerScene, RepoScene, State, TaxScene, Trait } from '../sim/types';
+import type { Mood } from '../render/figures';
+import type { Card, Mogul, PitchScene, PokerScene, RepoScene, Scene, State, TaxScene, Trait } from '../sim/types';
 import { money, rich, signed, tone } from './format';
 import { ICON } from './icons';
 import { pic } from './pictures';
@@ -14,6 +15,23 @@ import { bubble, plate, row } from './views';
 const first = (who: keyof typeof CAST): string => CAST[who].name.split(' ')[0]!;
 const button = (act: string, text: string, note = '', cls = '', off = false): string => `<button class="go ${cls}" data-do="${act}" ${off ? 'disabled' : ''}>${text}${note ? `<small>${note}</small>` : ''}</button>`;
 const figures = (...xs: [string, string, string?][]): string => `<div class="stats n${xs.length}">${xs.map(([label, value, cls]) => `<div><small>${label}</small><span class="num ${cls ?? ''}">${value}</span></div>`).join('')}</div>`;
+
+/** What each of them looks like with good cards, and with bad ones. Chip is the one who laughs when he's lying. */
+const TELLS: Record<Mogul, [strong: Mood, weak: Mood]> = { chip: ['cross', 'happy'], lorraine: ['happy', 'worried'], delphine: ['calm', 'worried'], zane: ['happy', 'worried'] };
+/** What the person across from you thinks of how it's going. */
+export function moodOf(x: Scene): Mood {
+  switch (x.kind) {
+    case 'tax': return !x.result ? 'calm' : x.result.fine > 0 ? 'cross' : 'happy';
+    case 'poker': {
+      if (x.step === 'over') return winnings(x) > 0 ? 'cross' : 'happy';
+      if (x.step === 'shown') return x.won === 'you' ? 'cross' : x.won === 'them' ? 'happy' : 'calm';
+      const them = MOGULS[x.who]; return x.tell === them.strong ? TELLS[x.who][0] : x.tell === them.weak ? TELLS[x.who][1] : 'calm';
+    }
+    case 'pitch': return x.deal ? 'happy' : x.caught ? 'cross' : 'calm';
+    case 'contract': return x.result === 'signed' ? 'happy' : x.result ? 'cross' : 'calm';
+    case 'repo': case 'idea': case 'rush': return 'calm';
+  }
+}
 
 /** Every scene opens with who this is and why you've come. The table comes out once you say so. */
 const because = (title: string, text: string): string => `<p class="because"><b>${title}</b>${rich(text)}</p>`;

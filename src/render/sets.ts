@@ -104,6 +104,9 @@ export class StageSet {
     // The room is painted first, and its shadows only once. Then the lamps are handed over to the person.
     const r = this.renderer!; this.behind.draw(r, cam, dist, 0.011); r.shadowMap.needsUpdate = true;
   }
+  /** Shows what they think of what you just said. */
+  feel(mood: Mood): void { this.person?.react(mood); }
+  speak(on: boolean): void { this.person?.talk(on); }
   dispose(): void {
     this.bounced?.dispose(); this.behind.dispose(); this.person?.dispose(); for (const e of this.edges) e.shot?.dispose();
     for (const s of [this.room, this.front]) s.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.LineSegments) o.geometry.dispose(); if ('material' in o) { const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } if (o instanceof THREE.SpotLight || o instanceof THREE.PointLight) o.dispose(); });

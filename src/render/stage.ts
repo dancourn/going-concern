@@ -15,7 +15,7 @@ import { lastFlows } from '../sim/books';
 import { FLOWS } from '../content/flows';
 import { pic } from '../ui/pictures';
 import { calendarMonth, trade } from '../sim/market';
-import { dress } from './figures';
+import { dress, type Mood } from './figures';
 import { AirPass, SmallPass, type Air } from './cinema';
 import { HOME, StageSet, type SetId } from './sets';
 import { MarketWeather } from './weather';
@@ -444,6 +444,8 @@ export class Stage {
   private async furnish(who: CharacterId | Outfit, room: SetId): Promise<StageSet> { if (who !== 'morty') await dress(who); const next = new StageSet(room, who, this.envDay, this.calm); this.renderer.shadowMap.needsUpdate = true; await this.prepare(next.scene); next.photograph(this.renderer); await this.prepare(next.scene); return next; }
   leave(s: State): void { if (!this.set) return; this.cut(); this.set.dispose(); this.set = null; this.stir = 0.3; this.shot = { ...this.wide(), pitch: 0.95, dist: this.wide().dist * 1.35, turn: 0.5 }; void this.back(1.5); this.pinSites(s); }
   get inside(): boolean { return this.set !== null; }
+  feel(mood: Mood): void { this.set?.feel(mood); }
+  speak(on: boolean): void { this.set?.speak(on); }
 
   /** Swoops down to the pavement in front of a shop. */
   focus(site: SiteId): void { const p = SPOT[site], [y, dist, fov] = FORM[site].look; this.clearPins(); this.move({ at: V(p.x, y, p.z), turn: Math.PI / 4 + 0.16, pitch: 0.17, dist, fov, lift: 0.265 }, 1.25); }

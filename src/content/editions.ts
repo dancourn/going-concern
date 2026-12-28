@@ -4,6 +4,19 @@ export interface Edition { version: string; lead: string; body: string; pic: str
 /** Every update prints one, newest first. A test refuses to release a version that has no paper. */
 export const EDITIONS: [Edition, ...Edition[]] = [
   {
+    version: '0.13.0', lead: 'City discovers people live in it', pic: 'june',
+    body: '**Tap the people.** They have opinions about your prices.',
+    fresh: [
+      ['june', 'Meet June', 'She is seventeen and has one cart. Remind you of anybody?'],
+      ['paper', 'Morty\'s list', 'Your uncle never finished his to-do list. Now it\'s yours.'],
+      ['balloon', 'A livelier street', 'Runaway hats, lost balloons, dogs with sausages. Tap them for a reward.'],
+      ['marge', 'Faces that react', 'New rooms, new light, and people who show what they think of your answer. Watch them at poker.'],
+      ['ticket', 'One last film', 'Reach the top and Marge plays you the whole story.'],
+    ],
+    fixed: ['Smoother menus, a better fit on every phone, and a big round of polish.'],
+    ad: 'HATS. Hold on to yours.',
+  },
+  {
     version: '0.12.0', lead: 'Local business owner told failure is now an option', pic: 'truck',
     body: '**You can lose now.** Marge warns you first. Listen to Marge.',
     fresh: [

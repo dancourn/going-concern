@@ -73,7 +73,7 @@ import { Toasts } from './ui/toast';
 import { Street } from './ui/chatter';
 import { Guide } from './ui/guide';
 import { Bursts, type Pop } from './ui/burst';
-import { unpackPeople } from './render/figures';
+import { unpackPeople, type Mood } from './render/figures';
 import type { Menu } from './content/guide';
 import { paperSheet } from './ui/paper';
 import { bet, isBet } from './sim/press';
@@ -105,6 +105,8 @@ const PAYOFF: Record<Payday, { say: string; cue: Parameters<Sound['play']>[0]; s
   good: { say: 'Good month', cue: 'ching', secs: 1.5, coins: 2, rain: 26, feel: 'ching', crowd: 'cheer', fireworks: 0 },
   huge: { say: 'Cha-ching!', cue: 'jackpot', secs: 2.3, coins: 4, rain: 130, feel: 'jackpot', crowd: 'cheer', fireworks: 7 },
 };
+/** How people look at you after an answer like that. */
+const LOOKS: Record<Trait, Mood> = { champion: 'happy', builder: 'happy', shark: 'cross', gambler: 'worried' };
 /** A name tag bobs while its owner talks. */
 const CHAT: Keyframe[] = [{ transform: 'none' }, { transform: 'translateY(-4px) rotate(-2.4deg)' }, { transform: 'none' }];
 const THUMP: Keyframe[] = [{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }];
@@ -554,6 +556,7 @@ class Game {
     sound.play(this.s.cash < cash - 800 ? 'bad' : cue);
     this.save();
     const x = this.s.scene!;
+    this.city.feel(scene.moodOf(x));
     if (x.kind === 'repo') void this.city.chase(x.blocks);
     if (x.kind === 'pitch' && this.shark() !== this.facing) { this.facing = this.shark(); this.turning = true; void this.city.enter(this.facing, 'studio').then(() => { this.turning = false; this.draw(); }); return; }
     this.draw();
@@ -664,6 +667,8 @@ class Game {
     let text = '';
     this.reached = achieve(s, () => { text = choose(s, index); }) || this.reached;
     const chips = (Object.keys(traits) as Trait[]).filter((k) => s.traits[k] > traits[k]).map((k) => `<span style="color:${view.TRAITS[k].color}">${view.TRAITS[k].name} +${s.traits[k] - traits[k]}</span>`);
+    const grew = (Object.keys(traits) as Trait[]).find((k) => s.traits[k] > traits[k]);
+    if (grew) this.city.feel(LOOKS[grew]);
     if (s.cash !== cash) chips.unshift(`<span class="num ${s.cash < cash - 800 ? 'down steep' : s.cash < cash ? 'down' : 'up'}">${signed(s.cash - cash)}</span>`);
     if (Object.keys(s.memories).some((k) => !known.has(k)) && event.who !== 'morty') chips.push(`<span>${CAST[event.who].name.split(' ').at(event.who === 'rudy' ? -1 : 0)!} will remember this</span>`);
     if (isFork(event)) { const c = event.choices[index]!; this.cards.push({ kind: 'verdict', side: index, chips, text, label: c.label, gains: c.side!.gains, loses: c.side!.loses }); this.save(); this.showMedals(); return this.draw(); }
@@ -961,6 +966,7 @@ class Game {
       if (!says || !tag) return;
       this.talker = el;
       const secs = sound.talk(VOICES[says.who], says.letters, 0.55);
+      this.city.speak(true); setTimeout(() => this.city.speak(false), secs * 1000);
       if (!settings.calm) tag.animate(CHAT, { duration: 260, delay: 550, iterations: Math.round((secs * 1000) / 260) });
     });
   }
