@@ -136,7 +136,7 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
 
   for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) {
     yield; const x = i * PITCH, z = j * PITCH, key = `${i},${j}`;
-    street(x, z); furnish(key, x, z, { put, tree: planted }); put(slab(HALF * 2 + 0.5, HALF * 2 + 0.5, 0.16, 2.4), M.kerb, x, 0, z, 0, false); put(slab(HALF * 2, HALF * 2, 0.2, 2.2), walk, x, 0, z, 0, false);
+    street(x, z); put(slab(HALF * 2 + 0.5, HALF * 2 + 0.5, 0.16, 2.4), M.kerb, x, 0, z, 0, false); put(slab(HALF * 2, HALF * 2, 0.2, 2.2), walk, x, 0, z, 0, false);
     const own = LOTS[key]; if (own) { for (const l of own) { yield; raise({ ...l, x: x + l.x, z: z + l.z }); } continue; } if (SPECIAL.has(key)) continue;
     const back = Math.max(0, -(i + j)), front = i + j >= 2;
     const cut = rnd() < 0.5 ? [[-4.2, 0, 6.6, 15], [4, 0, 7.8, 15]] : [[0, -4.2, 15, 6.6], [0, 4, 15, 7.8]];
@@ -167,6 +167,8 @@ export function* buildCitySlowly(): Generator<void, CityModel> {
   { const x = -2 * PITCH, z = -2 * PITCH; let y = 0.2; for (const [w, h] of [[17, 30], [13, 20], [9, 13]] as const) { put(prism(w, w, h, 1.6, 2.2, 2.7), skin('glass', '#4a5a78'), x, y, z); y += h; put(slab(w + 0.8, w + 0.8, 0.8, 1.8), M.gold, x, y, z); y += 0.8; } put(new THREE.ConeGeometry(4.4, 14, 4).rotateY(Math.PI / 4), M.gold, x, y + 7, z); const t = texture(lettering('FRÄNK', 1024, 256, '#ffe2a0', null), true), m = lit({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.6, transparent: true }, 2.4); put(new THREE.PlaneGeometry(12, 3), m, x, 44, z + 6.62, 0, false); put(new THREE.PlaneGeometry(12, 3), m, x + 6.62, 44, z, Math.PI / 2, false); }
 
   yield; // Kerbside
+  // Everything on the pavement comes after the buildings, so in the building show it lands on ground that is already there.
+  for (const { i, j } of tiles) { yield; furnish(`${i},${j}`, i * PITCH, j * PITCH, { put, tree: planted }); }
   const bulb = lit({ color: 0xffffff, emissive: 0xffcf8a, emissiveIntensity: 1 }, 4), halo = glowing();
   for (const { i, j, root: tile } of tiles) { const at = [[HALF - 0.8, -3], [-3, HALF - 0.8]].map(([dx, dz]) => [i * PITCH + dx!, 4.9, j * PITCH + dz!] as const); for (const [x, , z] of at) { put(cyl(0.1, 0.16, 4.4, 10), M.iron, x, 2.4, z); put(cyl(0.3, 0.36, 0.5, 12), M.iron, x, 0.45, z); put(new THREE.SphereGeometry(0.46, 18, 14), bulb, x, 4.9, z, 0, false); put(new THREE.ConeGeometry(0.56, 0.4, 16), M.iron, x, 5.34, z); } tile.add(glows(at, halo)); } halos.push(halo as unknown as THREE.SpriteMaterial);
   for (const [x, z] of [[12, 12], [14, -20], [-16, 13], [42, 12]] as const) { const l = new THREE.PointLight(0xffb878, 0, 24, 1.6); l.position.set(x, 5, z); root.add(l); lamps.push(l); }
