@@ -595,7 +595,8 @@ export class Stage {
   }
   /** Puts words over somebody's head for a while. They follow whoever says them, and give way to everything else. A `calls` bubble stays until it is hushed, and is a button. */
   say(text: string, at: THREE.Vector3, secs: number, calls = false, prize = ''): void {
-    this.hush(calls); const el = document.createElement(calls ? 'button' : 'div'); el.className = `pin chat ${calls ? 'calls' : ''}`; const words = document.createElement('div'); words.textContent = text; el.append(words); if (prize) { const b = document.createElement('b'); b.textContent = prize; words.append(b); } if (calls) el.addEventListener('click', () => this.onTap({ kind: 'moment' }));
+    this.hush(calls); const el = document.createElement(calls ? 'button' : 'div'); el.className = `pin chat ${calls ? 'calls' : ''}`; const words = document.createElement('div'); words.textContent = text; el.style.maxWidth = `${Math.min(214, (text.length > 26 ? Math.ceil(text.length / 2) + 3 : 26) * 7.2 + 28)}px`; el.append(words); // two even lines, with no empty paper beside them
+    if (prize) { const b = document.createElement('b'); b.textContent = prize; words.append(b); } if (calls) el.addEventListener('click', () => this.onTap({ kind: 'moment' }));
     this.labels.append(el); this.pins.push({ id: '', at, el, w: 0, h: 0, dx: 0, dy: 0, bubble: { until: this.time + secs, calls } });
   }
   /** Takes away what somebody said, or what somebody is calling. */

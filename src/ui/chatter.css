@@ -1,5 +1,5 @@
 /* What people in the street say. The tail points at whoever says it. The outer part is moved around by the stage, so only the inner part may move by itself. */
-.pin.chat { width: max-content; max-width: 210px; padding: 0; background: none; box-shadow: none; white-space: normal; pointer-events: none; }
+.pin.chat { width: max-content; padding: 0; background: none; box-shadow: none; white-space: normal; pointer-events: none; }
 .chat > div { position: relative; padding: 7px 12px 8px; border-radius: 14px; background: #fff; color: var(--ink); font: 800 13px/1.25 var(--say); text-wrap: balance; box-shadow: 0 5px 14px #0a0f2a59; transform-origin: var(--tail) 100%; animation: chat-in .26s var(--spring) both; }
 .pin.chat b { color: var(--up); font-size: 17px; }
 .chat > div::after { content: ''; position: absolute; left: calc(var(--tail) - 7px); bottom: -7px; border: 7px solid transparent; border-bottom-width: 0; border-top: 8px solid #fff; }
