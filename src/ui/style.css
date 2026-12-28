@@ -58,6 +58,8 @@ h2, h3, h4 { font: 400 var(--t5)/1.05 var(--show); letter-spacing: .005em; text-
 .tip.map { grid-template-columns: 1fr; min-height: 128px; } .stop { grid-area: 1 / 1; display: grid; grid-template-columns: 56px 1fr; gap: var(--s3); align-items: center; } .tip.map { color: #eafff5; background: linear-gradient(#1f4a4a, #10262e); box-shadow: inset 0 1.5px 0 #ffffff33, inset 0 -4px 0 #0a1a20, 0 0 32px #35e0a040, var(--drop); } .stop > img { width: 56px; height: 56px; } .stop > strong, .tip.map p > strong:first-child { color: #7bffc9; } .tip.map .up { color: #7bffc9; } .tip.map .down { color: #ff9a86; } .tip.map .amt { color: inherit; }
 .face { width: 56px; height: 56px; border-radius: 12px; background: linear-gradient(#8fd0ff, #4f9bf0); box-shadow: 0 2px 6px #0a0f2a40; object-fit: cover; }
 .rail, .deck { transition: opacity .22s, transform .3s var(--ease); } .away .rail, .playing .rail { opacity: 0; pointer-events: none; } .away .deck, .playing .deck { opacity: 0; transform: translateY(24px); } .away .deck > *, .playing .deck > *, .away .rail > *, .playing .rail > * { pointer-events: none; }
+/* On a short phone Marge needs the room, so the side buttons step aside until she has been heard. */
+@container (max-height: 800px) { #ui:has(.deck .tip) .rail { opacity: 0; transform: translateX(70px); } #ui:has(.deck .tip) .rail > * { pointer-events: none; } }
 .moves { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); min-height: 48px; padding: var(--s2) var(--m); border-radius: var(--r); background: #e3f0ff; box-shadow: var(--sunk); font-weight: 700; font-size: var(--t2); } .moves .pips { margin: 0; flex: none; } .moves.none { background: #ffe3dc; }
 
 /* Labels living in the city */

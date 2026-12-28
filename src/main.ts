@@ -450,7 +450,7 @@ class Game {
   /** The last month that had a medal. One a month is an occasion, and the first month has enough going on. */
   private honored = 1;
   private showMedals(): void {
-    if (this.s.newFirsts.length && this.s.month > this.honored) { this.honored = this.s.month; toasts.add(view.medal(this.s.newFirsts.shift()!)); sound.play('first'); }
+    if (this.s.newFirsts.length && this.s.month > this.honored) { this.honored = this.s.month; toasts.add(view.medal(this.s.newFirsts.shift()!), () => sound.play('first')); }
     const ranks = newRanks(this.s).filter((x) => !this.cards.some((c) => c.kind === 'rank' && c.trait === x.trait && c.rank === x.rank));
     if (ranks.length) { this.cards.push(...ranks.map((x) => ({ kind: 'rank' as const, ...x }))); this.draw(); }
   }
@@ -925,6 +925,7 @@ class Game {
     for (const host of [overlay, panels]) for (const el of host.children) this.greet(el);
     if (this.talker && (!this.talker.isConnected || this.talker.hasAttribute('data-leaving'))) { sound.shush(); this.talker = null; }
     this.look();
+    void curtain.lifted.then(() => toasts.room(this.idle && !this.guide.touring));
     if (!this.filming) this.listen();
   }
 
@@ -1013,7 +1014,7 @@ await squeeze(95, 3600, 'Turning on the lights');
 const game = new Game(city);
 if (phone) { phone.onLeave = () => game.away(); phone.onReturn = () => game.back(); }
 await city.ready();
-if (city.unaided) toasts.add(view.slowNote());
+if (city.unaided) toasts.add(view.slowNote(), () => {});
 await shown();
 boot.querySelector('.quip')!.textContent = 'Open for business';
 await fillTo(100, 900);
