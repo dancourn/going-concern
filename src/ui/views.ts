@@ -68,7 +68,7 @@ export class Offers {
 }
 export const row = (o: Choice): string => `<button class="opt ${o.on ? 'on' : ''} ${o.pic ? 'pictured' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}>${o.pic ?? ''}<span><strong>${o.title}</strong><small>${rich(o.note)}</small></span>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
 export const card = (o: Choice): string => `<button class="card ${o.on ? 'on' : ''}" data-do="${o.act}" ${o.off ? 'disabled' : ''}><span class="art">${o.pic ?? ''}</span><strong>${o.title}</strong><small>${rich(o.note)}</small>${o.price ? `<b class="tag">${o.price}</b>` : ''}</button>`;
-export const quote = (who: CharacterId, line: string, note: string): string => `<div class="quote">${face(who)}<p><strong>${line}</strong><small>${note}</small></p></div>`;
+export const quote = (who: CharacterId, line: string, note: string): string => `<div class="quote">${face(who)}<p><strong>${rich(line)}</strong><small>${note}</small></p></div>`;
 
 export function hud(s: State, cash: number, left: string): string {
   const bank = isOpen(s, 'bank');
@@ -179,7 +179,7 @@ export function loanTerms(s: State, amount: number): string {
 function spark(s: State): string {
   const pts = s.history.slice(-36).map((h) => h.netWorth), lo = Math.min(0, ...pts), hi = Math.max(1, ...pts), y = (v: number) => 100 - ((v - lo) / (hi - lo)) * 88, x = (i: number) => 8 + (i / (pts.length - 1)) * 304;
   const line = pts.map((v, i) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('L');
-  return `<svg class="spark" viewBox="0 0 320 110" preserveAspectRatio="none" role="img" aria-label="Net worth from ${money(pts[0]!)} to ${money(pts.at(-1)!)}"><path d="M${line}L312 ${y(0)}L8 ${y(0)}z" fill="#22b07d" opacity=".2"/><path d="M8 ${y(0)}H312" stroke="#23294640" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/><path d="M${line}" fill="none" stroke="#22b07d" stroke-width="4" class="draw" pathLength="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div class="keys"><div class="key"><span>${monthName(s.history[Math.max(0, s.history.length - 36)]!.month)} to ${monthName(s.history.at(-1)!.month)}</span><b class="${tone(pts.at(-1)!)}">${money(pts.at(-1)!)}</b></div></div>`;
+  return `<svg class="spark" viewBox="0 0 320 110" preserveAspectRatio="none" role="img" aria-label="Net worth from ${money(pts[0]!)} to ${money(pts.at(-1)!)}"><path d="M${line}L312 ${y(0)}L8 ${y(0)}z" fill="#22b07d" opacity=".2"/><path d="M8 ${y(0)}H312" stroke="#23294640" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/><path d="M${line}" fill="none" stroke="#22b07d" stroke-width="4" class="draw" pathLength="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div class="keys"><div class="key"><span>${pts.length} months ago: ${money(pts[0]!)}</span><b class="${tone(pts.at(-1)!)}">Last month: ${money(pts.at(-1)!)}</b></div></div>`;
 }
 
 export const TRAITS: Record<Trait, { name: string; note: string; color: string }> = {

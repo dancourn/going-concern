@@ -29,4 +29,4 @@
 .hint > :first-child { margin-top: var(--s2); padding-top: var(--s3); border-top: 2px dotted #ffffff40; }
 
 /* While something else is open, the goal is gone. Not half gone. */
-.top > .goal { transition: opacity .14s, transform .3s var(--ease), background .5s; } .away .top > .goal, .playing .top > .goal { opacity: 0; transform: translateY(-14px); pointer-events: none; }
+.top > .goal { transition: opacity .14s, transform .3s var(--ease), background .5s; } .away .top > .goal, .playing .top > .goal { opacity: 0; transform: translateY(-14px); pointer-events: none; } .top > .nudge { transition: opacity .14s; } .away .top > .nudge, .playing .top > .nudge { opacity: 0; }
