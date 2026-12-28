@@ -100,7 +100,7 @@ export class StageSet {
     for (const f of this.moves) f(t);
     if (!calm) { this.motes.rotation.y = Math.sin(t * 0.05) * 0.2; this.motes.position.y = Math.sin(t * 0.2) * 0.12; }
     const near = dist - 0.8, tall = VIEW * near, wide = tall * cam.aspect, { side, up, back } = this; cam.matrixWorld.extractBasis(side, up, back);
-    for (const { card, how } of this.edges) { const size = how.tall * open * tall, x = how.side * (wide / 2 - size * 0.3), y = how.top ? (0.5 - bar * 0.55) * tall - size * 0.36 : (0.5 - this.free) * tall + size * 0.34; card.scale.setScalar(how.side ? size : wide * 1.04); card.position.copy(eye).addScaledVector(back, -near).addScaledVector(side, x + Math.sin(sway * 0.4 + how.size) * size * 0.012).addScaledVector(up, how.side ? y : (0.5 - bar * 0.5) * tall - wide * 0.06); card.quaternion.copy(cam.quaternion); if (!calm) card.rotateZ(Math.sin(sway * 0.7 + how.side) * 0.012); }
+    for (const { card, how } of this.edges) { const size = Math.min(how.tall * open * tall, wide * 0.42), x = how.side * (wide / 2 - size * 0.3), y = how.top ? (0.5 - bar * 0.55) * tall - size * 0.36 : (0.5 - this.free) * tall + size * 0.34; card.scale.setScalar(how.side ? size : wide * 1.04); card.position.copy(eye).addScaledVector(back, -near).addScaledVector(side, x + Math.sin(sway * 0.4 + how.size) * size * 0.012).addScaledVector(up, how.side ? y : (0.5 - bar * 0.5) * tall - wide * 0.06); card.quaternion.copy(cam.quaternion); if (!calm) card.rotateZ(Math.sin(sway * 0.7 + how.side) * 0.012); }
     // The room is painted first, and its shadows only once. Then the lamps are handed over to the person.
     const r = this.renderer!; this.behind.draw(r, cam, dist, 0.011); r.shadowMap.needsUpdate = true;
   }

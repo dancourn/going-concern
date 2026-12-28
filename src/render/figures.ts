@@ -120,8 +120,9 @@ function paintFace(look: Look, at: Face, marks: Cousin['marks']): THREE.Texture 
   tone(X(0), Y(at.ey - at.drop * 0.47), G * 0.24, 0.42, shade, 0.5); tone(X(0), Y(low - at.gap * 0.17), G * 0.32, 0.32, shade, 0.42); tone(X(0), Y(low - at.gap * 0.42), G * 0.34, 0.6, light, 0.35); tone(X(0), Y(at.ey + at.gap * 0.75), G * 0.8, 0.55, light, 0.4); tone(X(0), Y(at.ey - at.drop * 0.12), G * 0.1, 2.6, light, 0.45);
   const rnd = seeded(look.skin.length + Math.round(at.gap * 1e4)); g.fillStyle = deep; for (let i = 0; i < 46; i++) { const s = rnd() < 0.5 ? -1 : 1; g.globalAlpha = 0.05 + rnd() * 0.1; g.beginPath(); g.arc(X(s * at.gap * (0.3 + rnd() * 0.85)), Y(at.ey - at.drop * (0.18 + rnd() * 0.3)), G * (0.006 + rnd() * 0.008), 0, 7); g.fill(); } g.globalAlpha = 1;
   const trace = (points: Spot[], first = true) => points.forEach(([x, y], i) => (i || !first ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.lineJoin = g.lineCap = 'round';
-  if (look.open) { g.beginPath(); trace(at.lips); trace([...at.under].reverse(), false); g.closePath(); g.strokeStyle = look.lips ?? warm; g.globalAlpha = look.lips ? 1 : 0.6; g.lineWidth = G * (look.lips ? 0.17 : 0.1); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#4a0f1a'; g.fill(); }
-  else { if (look.lips) { g.strokeStyle = look.lips; g.lineWidth = G * 0.13; g.beginPath(); trace(at.lips); g.stroke(); } g.strokeStyle = look.lips ? '#5a1420' : deep; g.lineWidth = G * 0.034; g.beginPath(); trace(at.lips); g.stroke(); }
+  if (look.open) { g.beginPath(); trace(at.lips); trace([...at.under].reverse(), false); g.closePath(); g.strokeStyle = look.lips ?? warm; g.globalAlpha = look.lips ? 1 : 0.6; g.lineWidth = G * (look.lips ? 0.12 : 0.1); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#4a0f1a'; g.fill(); }
+  // Closed lips are full in the middle and run out to nothing at the corners.
+  else { const lip = (up: number, down: number) => { const n = at.lips.length - 1, full = (i: number) => Math.sin((Math.PI * i) / n) ** 0.7; g.beginPath(); trace(at.lips.map(([x, y, z], i): Spot => [x, y + at.gap * up * full(i) * (1 - 0.25 * Math.exp(-(((i / n - 0.5) / 0.07) ** 2))), z])); trace(at.lips.map(([x, y, z], i): Spot => [x, y - at.gap * down * full(i), z]).reverse(), false); g.closePath(); g.fill(); }, line = '#' + new THREE.Color(look.lips ?? look.skin).multiplyScalar(look.lips ? 0.34 : 0.3).getHexString(); g.fillStyle = look.lips ?? warm; g.globalAlpha = look.lips ? 1 : 0.55; lip(0.062, 0.095); g.globalAlpha = 1; g.fillStyle = line; lip(0.013, 0.013); }
   marks?.(g, X, Y, G, at);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -184,7 +185,7 @@ export function figure(id: Living): Figure {
     const mid = at.under[n / 2]!, tongue = local(mid, -gap * 0.17); add(new THREE.SphereGeometry(1, 24, 18).scale(gap * 0.24, gap * 0.13 * look.open, gap * 0.12), gloss(0xe8606a, 0.4), tongue.x, tongue.y + gap * 0.02, tongue.z);
   }
   if (who.glasses) {
-    const R = gap * 0.42, T = R * 0.12, frame = gloss(who.glasses, 0.2), y = at.ey - ny, z = at.eye[2] + at.r[2] * 1.5 - nz, lens = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02 });
+    const R = gap * 0.42, T = R * 0.12, frame = gloss(who.glasses, 0.2), y = at.ey - ny, z = at.eye[2] + at.r[2] * 1.5 - nz, lens = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.05, roughness: 0.02 });
     for (const s of [-1, 1]) { add(new THREE.TorusGeometry(R, T, 14, 48).scale(1.06, 1.08, 1), frame, s * gap * 0.49, y, z); add(new THREE.CircleGeometry(R, 36).scale(1.06, 1.08, 1), lens, s * gap * 0.49, y, z).castShadow = false; add(new THREE.CapsuleGeometry(T * 0.8, gap * 1.5, 4, 10).rotateX(Math.PI / 2), frame, s * gap * 1.2, y + R * 0.2, z - gap * 0.8).rotation.y = -s * 0.2; } add(new THREE.CapsuleGeometry(T * 0.8, gap * 0.1, 4, 10).rotateZ(Math.PI / 2), frame, 0, y + R * 0.1, z);
   }
   // A closed mouth opens onto a dark gap that is only there while somebody talks.
