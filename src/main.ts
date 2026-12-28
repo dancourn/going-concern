@@ -232,7 +232,6 @@ class Game {
     const [verb, ...args] = this.pressed.split(':');
     this.handle(verb!, args);
   }
-  /** Folds the goal back up. Whatever you do next, it is out of the way. */
   /** The goal tucks itself away: a small dip, a stretch, and back in place. */
   private fold(): void {
     clearTimeout(this.folding);
@@ -249,12 +248,13 @@ class Game {
     if (b) this.holding = window.setInterval(() => { if (!b.isConnected) return clearInterval(this.holding); if (++ticks < 4) return; this.repeated = true; this.click(b); }, 100);
   }
   // ---- decisions for life ----
+  private swearing = false;
   private swear(target: Element): void {
-    const b = target.closest<HTMLElement>('[data-swear]'); if (!b || curtain.busy || overlay.querySelector('.held') || b.closest('[data-leaving]')) return; // one hand, one decision
-    b.classList.add('held'); sound.play('heart'); sound.hush();
+    const b = target.closest<HTMLElement>('[data-swear]'); if (!b || curtain.busy || this.swearing || b.closest('[data-leaving]')) return; // one hand, one decision
+    this.swearing = true; b.classList.add('held'); sound.play('heart'); sound.hush();
     const beat = window.setInterval(() => { sound.play('heart'); buzz('heart'); }, 420);
     const done = window.setTimeout(() => { release(); this.city.jolt(); this.choose(Number(b.dataset['swear'])); }, 1250);
-    const release = (): void => { clearInterval(beat); clearTimeout(done); b.classList.remove('held'); sound.swell(); for (const end of LET_GO) window.removeEventListener(end, release); };
+    const release = (): void => { clearInterval(beat); clearTimeout(done); this.swearing = false; b.classList.remove('held'); sound.swell(); for (const end of LET_GO) window.removeEventListener(end, release); };
     for (const end of LET_GO) window.addEventListener(end, release);
   }
   /** Escape closes whatever is on top. */
