@@ -59,6 +59,8 @@ h2, h3, h4 { font: 400 var(--t5)/1.05 var(--show); letter-spacing: .005em; text-
 .face { width: 56px; height: 56px; border-radius: 12px; background: linear-gradient(#8fd0ff, #4f9bf0); box-shadow: 0 2px 6px #0a0f2a40; object-fit: cover; }
 .rail, .deck { transition: opacity .22s, transform .3s var(--ease); } .away .rail, .playing .rail { opacity: 0; pointer-events: none; } .away .deck, .playing .deck { opacity: 0; transform: translateY(24px); } .away .deck > *, .playing .deck > *, .away .rail > *, .playing .rail > * { pointer-events: none; }
 /* On a short phone Marge needs the room, so the side buttons step aside until she has been heard. */
+/* One thing at a time: the tip sits out while the level is unfolded. */
+.deck .tip { transition: opacity .25s, translate .35s cubic-bezier(.3, .8, .25, 1); } #ui:has(.goal.open) .deck .tip { opacity: 0; translate: 0 40px; pointer-events: none; }
 @container (max-height: 800px) { #ui:has(.deck .tip) .rail { opacity: 0; transform: translateX(70px); } #ui:has(.deck .tip) .rail > * { pointer-events: none; } }
 .moves { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); min-height: 48px; padding: var(--s2) var(--m); border-radius: var(--r); background: #e3f0ff; box-shadow: var(--sunk); font-weight: 700; font-size: var(--t2); } .moves .pips { margin: 0; flex: none; } .moves.none { background: #ffe3dc; }
 
