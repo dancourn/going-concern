@@ -9,9 +9,9 @@ export const EDITIONS: [Edition, ...Edition[]] = [
     fresh: [
       ['june', 'Meet June', 'She is seventeen and has one cart. Remind you of anybody?'],
       ['paper', 'Morty\'s list', 'Your uncle never finished his to-do list. Now it\'s yours.'],
-      ['balloon', 'A livelier street', 'Runaway hats, lost balloons, dogs with sausages. Tap them for a reward.'],
+      ['pigeon', 'A livelier street', 'Runaway hats, lost balloons, dogs with sausages. Tap them for a reward.'],
       ['marge', 'Faces that react', 'New rooms, new light, and people who show what they think of your answer. Watch them at poker.'],
-      ['ticket', 'One last film', 'Reach the top and Marge plays you the whole story.'],
+      ['cinema', 'One last film', 'Reach the top and Marge plays you the whole story.'],
     ],
     fixed: ['Smoother menus, a better fit on every phone, and a big round of polish.'],
     ad: 'HATS. Hold on to yours.',
