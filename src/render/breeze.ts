@@ -50,6 +50,11 @@ mvPosition.xyz += ( viewMatrix * vec4( sway, 0. ) ).xyz; gl_Position = projectio
   ['color_fragment', 'diffuseColor.rgb *= mix( vec3( .56, .74, .72 ), vec3( 1.1, 1.06, .9 ), vTop ) * ( .92 + .16 * sin( vTree.x * .7 ) * sin( vTree.y * .9 ) );'],
 ]);
 
+/** Paint for things out in the fields. A corner with a `hop` above zero jumps for joy now and then, each at its own moment. */
+export const lively = (): THREE.MeshStandardMaterial => bend(std({ vertexColors: true, roughness: 0.85 }), 'lively', [
+  ['common', 'uniform vec2 air; attribute float hop;'],
+  ['begin_vertex', 'float leap = fract( air.x * .09 + hop * 7.31 ) * 15.; transformed.y += step( .001, hop ) * step( leap, 2. ) * abs( sin( leap * 3.1416 ) ) * .55;'],
+]);
 /** Cloth on a line. Each corner has a `loose`: how far the wind can carry it. */
 export const washing = (): THREE.MeshStandardMaterial => bend(std({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), 'washing', [
   ['common', 'uniform vec2 air; attribute float loose;'],

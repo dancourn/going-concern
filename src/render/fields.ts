@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { HALF, PITCH, type Tile } from './city';
 import { PLOT_AT } from '../content/land';
 import type { Part } from './assembly';
+import { lively } from './breeze';
 import { canvas, lettering, seeded, texture } from './textures';
 
 type Block = readonly [number, number];
@@ -34,7 +35,10 @@ const turf = (): HTMLCanvasElement => canvas(1024, 1024, (c) => {
   const rnd = seeded(41); c.fillStyle = '#e4e8da'; c.fillRect(0, 0, 1024, 1024);
   const wrapped = (x: number, y: number, r: number, draw: (x: number, y: number) => void): void => { for (const a of [-1024, 0, 1024]) for (const b of [-1024, 0, 1024]) if (x + a > -r && x + a < 1024 + r && y + b > -r && y + b < 1024 + r) draw(x + a, y + b); };
   for (let i = 0; i < 90; i++) { const r = 50 + rnd() * 130, ink = rnd() < 0.5 ? '255,255,236' : '168,186,140', a = 0.16 + rnd() * 0.2; wrapped(rnd() * 1024, rnd() * 1024, r, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${ink},${a})`); g.addColorStop(1, `rgba(${ink},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
+  // Clover, dry corners and a few thousand daisies.
+  for (let i = 0; i < 34; i++) { const r = 60 + rnd() * 120, ink = ['120,190,150', '255,226,120', '150,200,90'][i % 3]!, a = 0.16 + rnd() * 0.16; wrapped(rnd() * 1024, rnd() * 1024, r, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${ink},${a})`); g.addColorStop(0.7, `rgba(${ink},${a * 0.7})`); g.addColorStop(1, `rgba(${ink},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
   c.lineCap = 'round'; for (let i = 0; i < 5200; i++) { const h = 5 + rnd() * 9, lean = (rnd() - 0.5) * 6; c.strokeStyle = rnd() < 0.5 ? '#ffffff55' : '#7f9a5a44'; c.lineWidth = 1.5 + rnd() * 1.6; wrapped(rnd() * 1024, rnd() * 1024, 16, (x, y) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x + lean, y - h); c.stroke(); }); }
+  for (let i = 0; i < 70; i++) { const cx = rnd() * 1024, cy = rnd() * 1024; for (let k = 0; k < 12; k++) { const a = rnd() * 6.28, d = rnd() * 34; wrapped(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 4, (x, y) => { c.fillStyle = '#fffdf4'; c.beginPath(); c.arc(x, y, 2.3, 0, 6.3); c.fill(); c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(x, y, 0.9, 0, 6.3); c.fill(); }); } }
 });
 const SIGNS = ['COMING SOON', 'WATCH THIS SPACE', 'SHEEP, FOR NOW', 'YOURS, ONE DAY'];
 const boards = (): HTMLCanvasElement => canvas(512, 512, (c) => SIGNS.forEach((text, i) => { c.fillStyle = i % 2 ? '#ffc531' : '#f0452e'; c.fillRect(0, i * 128, 512, 128); c.strokeStyle = '#fffaf0'; c.lineWidth = 8; c.strokeRect(12, i * 128 + 12, 488, 104); const w = lettering(text, 420, 74, i % 2 ? '#1d2230' : '#fffaf0', null); c.drawImage(w, 46, i * 128 + 27, 420, 74); }));
@@ -77,21 +81,22 @@ function land(shape: THREE.Shape, y: number, m: THREE.Material): THREE.Mesh {
 
 /** Open country around Lowside, or dunes in Costa Plenty. Each plot steps aside when its street arrives. */
 export function* buildFields(blocks: readonly Block[], kind: 'meadow' | 'dunes', leaves: THREE.Material): Generator<void, Fields> {
-  const root = new THREE.Group(), rnd = seeded(kind === 'meadow' ? 19 : 23), plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), lawn = new THREE.MeshStandardMaterial({ map: texture(turf(), true), roughness: 1 }), sand = new THREE.MeshStandardMaterial({ color: 0xf0d9a4, roughness: 1 }), paint = new THREE.MeshStandardMaterial({ map: texture(boards(), true), roughness: 0.7 });
-  const crowns = (spots: { x: number; z: number; s: number }[]): THREE.Mesh => { const gs = spots.flatMap(({ x, z, s }) => [[0, 3, 0, 1.5], [0.9, 2.5, 0.5, 1.05], [-0.8, 2.6, -0.4, 1.1], [0.1, 4, -0.1, 0.95]].map(([a, y, b, r]) => new THREE.IcosahedronGeometry(r! * s, 2).translate(x + a! * s, LAND + y! * s, z + b! * s))), o = new THREE.Mesh(mergeGeometries(gs), leaves); o.castShadow = o.receiveShadow = true; return o; };
+  const root = new THREE.Group(), rnd = seeded(kind === 'meadow' ? 19 : 23), plain = lively(), lawn = new THREE.MeshStandardMaterial({ map: texture(turf(), true), roughness: 1 }), sand = new THREE.MeshStandardMaterial({ color: 0xf0d9a4, roughness: 1 }), paint = new THREE.MeshStandardMaterial({ map: texture(boards(), true), roughness: 0.7 });
+  const crowns = (spots: { x: number; z: number; s: number }[], round = 2): THREE.Mesh => { const gs = spots.flatMap(({ x, z, s }) => [[0, 3, 0, 1.5], [0.9, 2.5, 0.5, 1.05], [-0.8, 2.6, -0.4, 1.1], [0.1, 4, -0.1, 0.95]].map(([a, y, b, r]) => new THREE.IcosahedronGeometry(r! * s, round).translate(x + a! * s, LAND + y! * s, z + b! * s))), o = new THREE.Mesh(mergeGeometries(gs), leaves); o.castShadow = o.receiveShadow = true; return o; };
   const trunk = (h: Heap, x: number, z: number, s: number): void => h.add(rod(0.2 * s, 2.4 * s, 7), 0x7d5434, x, LAND + 1.2 * s, z);
 
   const plots: Tile[] = []; for (const [n, [i, j]] of blocks.entries()) {
     yield;
-    const t: Tile = { i, j, root: new THREE.Group() }, x = i * PITCH, z = j * PITCH, h = new Heap(), spin = Math.PI / 4;
+    const jumpy: [from: number, to: number, hop: number][] = [], t: Tile = { i, j, root: new THREE.Group() }, x = i * PITCH, z = j * PITCH, h = new Heap(), spin = Math.PI / 4;
     survey(h, x, z);
     // The sign faces the camera, near the front corner.
     const sx = x + 5.2, sz = z + 6.4, sign = new THREE.PlaneGeometry(6.4, 1.6), uv = sign.attributes['uv']!, row = n % SIGNS.length; for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (row + 1 - uv.getY(k)) / SIGNS.length);
     for (const e of [-2.3, 2.3]) h.add(rod(0.13, 3.4), WOOD, sx + e * Math.cos(spin), LAND + 1.7, sz - e * Math.sin(spin)); h.add(box(6.8, 2, 0.16), WOOD, sx, LAND + 2.9, sz, spin);
     const face = new THREE.Mesh(sign, paint); face.position.set(sx + 0.09, LAND + 2.9, sz + 0.09); face.rotation.y = spin; t.root.add(face);
-    for (let k = 0; k < (kind === 'meadow' ? 26 : 6); k++) { const g = new THREE.IcosahedronGeometry(0.17 + rnd() * 0.1, 0); h.add(g, PETALS[Math.floor(rnd() * PETALS.length)]!, x + (rnd() - 0.5) * 26, LAND + 0.22, z + (rnd() - 0.5) * 26); }
+    // Flowers grow in bunches, each bunch of one kind, big enough to see from up here.
+    for (let k = 0; k < (kind === 'meadow' ? 13 : 3); k++) { const fx = x + (rnd() - 0.5) * 26, fz = z + (rnd() - 0.5) * 26, tone = PETALS[Math.floor(rnd() * PETALS.length)]!; h.add(new THREE.IcosahedronGeometry(0.5, 0).scale(1.2, 0.5, 1.2), 0x4f9438, fx, LAND + 0.08, fz, rnd() * 3); for (let q = 0; q < 5; q++) { const a = q * 1.257 + rnd(), d = q ? 0.42 : 0; h.add(new THREE.IcosahedronGeometry(0.2 + rnd() * 0.06, 0), tone, fx + Math.cos(a) * d, LAND + 0.38 + (q ? 0 : 0.14), fz + Math.sin(a) * d); } }
     if (kind === 'meadow') {
-      const what = n % 4; if (what === 0 || what === 2) for (let k = 0; k < 4; k++) sheep(h, x - 6 + (k % 2) * 6 + rnd() * 2, z - 5 + Math.floor(k / 2) * 5 + rnd() * 2, rnd() * 6.28, 1.05 + rnd() * 0.25);
+      const what = n % 4; if (what === 0 || what === 2) for (let k = 0; k < 4; k++) { const from = h.size; sheep(h, x - 6 + (k % 2) * 6 + rnd() * 2, z - 5 + Math.floor(k / 2) * 5 + rnd() * 2, rnd() * 6.28, 1.05 + rnd() * 0.25); jumpy.push([from, h.size, 0.1 + n * 0.37 + k * 0.071]); }
       else if (what === 1) digger(h, x - 4, z - 3); else bales(h, x - 2, z - 3, rnd);
       const spots = [[-12.6, -12.4], [12.4, -12.8], [-12.8, 9 + rnd() * 3]].slice(0, 2 + (n % 2)).map(([a, b]) => ({ x: x + a!, z: z + b!, s: 0.95 + rnd() * 0.45 })); for (const p of spots) trunk(h, p.x, p.z, p.s); t.root.add(crowns(spots));
     } else {
@@ -99,7 +104,8 @@ export function* buildFields(blocks: readonly Block[], kind: 'meadow' | 'dunes',
       for (let k = 0; k < 46; k++) { const a = rnd() * 6.28, r = 5 + rnd() * 8.4, g = new THREE.ConeGeometry(0.1, 1 + rnd() * 0.7, 3); h.add(g, rnd() < 0.5 ? 0xb9b35a : 0x93a24e, x + Math.cos(a) * r, LAND + 0.5, z + Math.sin(a) * r, rnd() * 3, (rnd() - 0.5) * 0.7); }
       if (n % 2) boat(h, x - 4, z - 3); else for (const [a, b, c] of [[-5, -3, 0xf0452e], [-1.4, -5, 0x2f8fb0]] as const) { h.add(box(1.5, 0.12, 3), c, x + a, LAND + 0.2, z + b, 0.4); h.add(ball(0.42), WHITE, x + a + 1.8, LAND + 0.45, z + b); }
     }
-    t.root.add(h.mesh(plain)); root.add(t.root); plots.push(t);
+    const all = h.mesh(plain), hop = new Float32Array(all.geometry.attributes['position']!.count); let corner = 0; (all.userData['parts'] as Part[]).forEach((p, k) => { hop.fill(jumpy.find(([a, b]) => k >= a && k < b)?.[2] ?? 0, corner, corner + p.corners); corner += p.corners; }); all.geometry.setAttribute('hop', new THREE.BufferAttribute(hop, 1));
+    t.root.add(all); root.add(t.root); plots.push(t);
   }
   yield;
 
@@ -107,7 +113,7 @@ export function* buildFields(blocks: readonly Block[], kind: 'meadow' | 'dunes',
     // The land itself runs far past the last street, and ends in a beach just before the jetty.
     const cx = -45, cz = -61; root.add(land(coast(166, 139, cx, cz, 0.05, 160), SAND, sand), land(coast(163, 136.6, cx, cz, 0.05, 160), LAND, lawn));
     const spots: { x: number; z: number; s: number }[] = [], h = new Heap(); while (spots.length < 120) { const x = cx + (rnd() - 0.5) * 290, z = cz + (rnd() - 0.5) * 240; if (Math.max(Math.abs(x), Math.abs(z)) > 82 && !PLOT_AT.some(([a, b]) => Math.hypot(x - a * PITCH, z - b * PITCH) < 19) && Math.sin(x * 0.05) + Math.cos(z * 0.06) > -0.1) spots.push({ x, z, s: 1.1 + rnd() * 0.9 }); }
-    for (const p of spots) trunk(h, p.x, p.z, p.s); for (let k = 0; k < 14; k++) sheep(h, -96 - rnd() * 40, -20 - rnd() * 70, rnd() * 6.28, 1.3); root.add(crowns(spots), h.mesh(plain));
+    for (const p of spots) trunk(h, p.x, p.z, p.s); for (let k = 0; k < 14; k++) sheep(h, -96 - rnd() * 40, -20 - rnd() * 70, rnd() * 6.28, 1.3); root.add(crowns(spots, 1), h.mesh(plain));
   }
   return { root, plots, lawn };
 }
