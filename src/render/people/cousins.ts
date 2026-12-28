@@ -160,7 +160,7 @@ const age = (deep: number): Cousin['marks'] => (g, X, Y, G, { eye, r, ey, lips, 
   g.globalAlpha = 1;
 };
 
-export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'june' | 'you-linen', Cousin> = {
+export const COUSINS: Record<'kiki' | 'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'june' | 'you-linen', Cousin> = {
   nell: {
     head: 'edna', mane: 'lorraine', body: 'delphine', fit: 0.83, skull: [0.98, 1.05, 1], nose: 1.12, smirk: 0.6, droop: 0, cock: 0,
     look: { skin: '#dc9a6c', hair: '#5c606a', iris: '#3f8a84', curve: 0.55, brow: 1.05, tilt: -0.14, lips: '#b85a56' },
@@ -191,6 +191,13 @@ export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'ju
     cloth: { shades: ['#a83a4e', '#f0788a', '#ffb4b4'], range: [0.2, 0.4], print: (g, W) => { block(g, W, '#fff6e4', SHIRT); block(g, W, '#fff6e4', TIE); button(g, W, '#fff0a8', '#c98a18'); } },
     marks: age(0.6),
     wear: (kit) => { const f = flower(kit, kit.head, 0.05, ['#c8860a', '#ffc531', '#fff0b0']); f.position.set(-0.139, 0.274, 0.163); f.rotation.set(-0.12, -0.72, -0.3); },
+  },
+  // Herself, in clothes you can still see when she is standing behind a card.
+  kiki: {
+    head: 'kiki', mane: 'kiki', body: 'toni', fit: 1, skull: [1, 1, 1], nose: 1, smirk: 0, droop: 0, cock: 0,
+    look: {},
+    cloth: { shades: ['#0d5f6e', '#1fb5b8', '#9af0e2'], range: [0.3, 0.85] },
+    wear: () => {},
   },
   june: {
     head: 'priya', mane: 'dale', body: 'toni', fit: 0.98, skull: [1.03, 0.97, 1.01], nose: 0.94, smirk: 0.2, droop: 0, cock: 0.12,
