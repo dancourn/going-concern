@@ -51,7 +51,7 @@ export const LOWSIDE_CALLS: GameEvent[] = [
     text: '"FRÄNK has offered your best cook double. *Double*. I looked at the numbers. We can\'t match it. We could, however, do something he can\'t: **mean it**."',
     choices: [
       { label: 'A bonus, and a card everyone signs', hint: '$2,600', cost: 2600, run: (s) => { spend(s, 'A bonus and a card', 2600, 'Replacing somebody good costs months of their pay. Keeping them costs less, and it is nicer.'); s.traits.champion += 1; return 'Marge writes "Don\'t" on the card. The cook stays. It is the most emotional thing Marge has ever put in writing.'; } },
-      { label: 'Wish them luck', hint: 'Costs you a quarter of Lowside until you go back', run: (s) => { leaveBroken(s, 'lowside', 'Your best cook works for FRÄNK now.', 0.25); return 'The queue follows the cook across the street. Queues do that.'; } },
+      { label: 'Wish them luck', hint: 'Costs you a quarter of Lowside until you go back', run: (s) => { leaveBroken(s, 'lowside', 'Your best cook works for FRÄNK now.', 0.25); return 'Half the line follows the cook across the street. People really like that cook.'; } },
     ],
   },
   {
@@ -67,7 +67,7 @@ export const LOWSIDE_CALLS: GameEvent[] = [
     text: '"I have found a machine that does the work of three people. It costs **nine thousand** and it never blinks. Neither do I. Say *yes*."',
     choices: [
       { label: 'Yes', hint: '$9,000. It works nights', cost: 9000, run: (s) => { spend(s, 'The machine that never blinks', 9000, 'You swapped a cost that comes every month for one that came once.'); s.traits.shark += 1; return 'It makes eleven hundred hot dogs an hour and one very sad noise. The three people now look after the machine. It needs a lot of looking after.'; } },
-      { label: 'No', hint: 'She will be disappointed, loudly', run: (s) => { if (chance(s, 0.7)) return '"Fine." She hangs up. You are still on speaker. You hear applause.'; leaveBroken(s, 'lowside', 'Brenda is doing three jobs, angrily.', 0.2); return 'She lets three people go anyway and does it all herself. The queue is afraid of her.'; } },
+      { label: 'No', hint: 'She will be disappointed, loudly', run: (s) => { if (chance(s, 0.7)) return '"Fine." She hangs up. You are still on speaker. You hear applause.'; leaveBroken(s, 'lowside', 'Brenda is doing three jobs, angrily.', 0.2); return 'She lets three people go anyway and does it all herself. The customers are a little afraid of her.'; } },
     ],
   },
 ];

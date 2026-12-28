@@ -160,7 +160,7 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
     id: 'kiki', who: 'kiki', title: 'Do you know who I am', when: (s) => s.month >= 3,
     text: '"I\'m obsessed with this. It\'s so real. I\'d post it for $450, or for free if you let me rename the hot dog."',
     choices: [
-      { label: 'Pay for the post', hint: '$450. Results vary', cost: 450, run: (s) => { spend(s, 'Sponsored post', 450, 'You bought attention. Attention only pays off if you can serve it.'); const big = chance(s, 0.5); buzz(s, big ? 0.7 : 0.2); return big ? 'It goes everywhere. The queue now has its own queue.' : 'Eleven thousand likes, mostly from a country you don\'t deliver to.'; } },
+      { label: 'Pay for the post', hint: '$450. Results vary', cost: 450, run: (s) => { spend(s, 'Sponsored post', 450, 'You bought attention. Attention only pays off if you can serve it.'); const big = chance(s, 0.5); buzz(s, big ? 0.7 : 0.2); return big ? 'It goes everywhere. The line goes around the corner, and then around the next one.' : 'Eleven thousand likes, mostly from a country you don\'t deliver to.'; } },
       { label: 'Let her rename it "Meat Journey"', hint: 'Free. The regulars will have opinions', run: (s) => { buzz(s, 0.45); rep(s, -6); return 'New customers arrive asking for a Meat Journey. Edna says it once, slowly, and does not order.'; } },
       { label: 'Everyone pays, including you', hint: 'Principles', run: (s) => { lean(s, 'champion'); rep(s, 3); return 'She buys one, eats it off camera, and quietly buys a second. That\'s the best review you\'ll ever get.'; } },
     ],
@@ -188,7 +188,7 @@ export const LOWSIDE_EVENTS: GameEvent[] = [
       { label: 'Pay for the course. And the chair', hint: '$1,000. Better skills last', cost: 1000, run: (s) => { lean(s, 'builder'); spend(s, 'Staff training', 1000, "Training counts as a cost today, though it pays you back for years. The books can't see that. You can."); s.staffSkill *= 1.12; remember(s, 'trained'); return 'He comes back flipping two-handed. Everyone at every shop is now 12% faster. The chair is, he says, "transformative".'; } },
       { label: 'Just the chair', hint: 'He might leave', run: (s) => { if (chance(s, 0.5)) return 'He looks at the chair. He sits in the chair. "Okay," he says. "It\'s a good chair."'; const shop = s.shops.find((x) => x.staff > 0)!; shop.staff -= 1; rep(s, -4); return 'He leaves, and takes the chair. You\'re one person short.'; } },
       { label: 'Draw him a better kitchen', hint: 'He helps you build it', only: ['builder', 1], run: (s) => { s.staffSkill *= 1.14; return 'It starts on a napkin and ends at midnight. There is a ceiling in the drawing. There is a chair, too.'; } },
-      { label: '"There\'s a queue for your job."', hint: 'Is there?', run: (s) => { lean(s, 'shark', 2); s.staffSkill *= 0.93; return 'He stays. He also starts moving at exactly the speed he\'s paid for. So does everyone else.'; } },
+      { label: '"Lots of people want your job."', hint: 'Is there?', run: (s) => { lean(s, 'shark', 2); s.staffSkill *= 0.93; return 'He stays. He also starts moving at exactly the speed he\'s paid for. So does everyone else.'; } },
     ],
   },
   {

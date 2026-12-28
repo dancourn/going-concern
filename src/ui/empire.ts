@@ -29,7 +29,7 @@ export function menuPart(s: State, site: SiteId, offers: Offers): string {
     const c = offers.add({ act: `serve:${id}`, title: x.name, note: '', price: money(x.setup), off }, `${x.blurb} **${known}** ${isOpen(s, 'suppliers') ? `Comes from **${supplierOf({ dish: id, supplier: shop.supplier }).name}**, at ` : ''}$${unitCost(s, { ...shop, dish: id }).toFixed(2)} each. ${weather(id, s)}`);
     return `<button class="dish ${c.on ? 'on' : ''} ${s.craze?.dish === id ? 'craze' : ''}" data-key="${id}" data-do="${c.act}" ${off ? 'disabled' : ''}>${mood(s, site, id)}${x.climate === 'any' ? '' : `<i class="sky ${x.climate} ${right ? 'right' : ''}">${SKY[x.climate]}</i>`}<span class="art">${pic(id)}</span><strong>${x.name}</strong><b class="tag">${c.price}</b></button>`;
   }).join('');
-  const ask = left ? `<div class="opts">${row(offers.add({ act: 'askaround', pic: pic('edna'), title: 'Ask around', note: `Find out what they think of ${Math.min(3, left)} more ${left === 1 ? 'dish' : 'dishes'}` }, 'You stand in your own queue in a hat, and listen.'))}</div>` : '';
+  const ask = left ? `<div class="opts">${row(offers.add({ act: 'askaround', pic: pic('edna'), title: 'Ask around', note: `Find out what they think of ${Math.min(3, left)} more ${left === 1 ? 'dish' : 'dishes'}` }, 'You put on a hat, stand in your own line, and listen.'))}</div>` : '';
   const craze = s.craze && s.craze.dish !== shop.dish && dishesOpen(s).includes(s.craze.dish) ? `<p class="note"><em class="now">Everybody wants ${DISHES[s.craze.dish].name.toLowerCase()} right now.</em></p>` : '';
   return part('Sell something else', `${craze}${ask}<div class="dishes">${cards}</div>`, left ? `${left} untried` : 'You know this street', 'menu');
 }

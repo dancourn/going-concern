@@ -18,9 +18,9 @@ export const COSTA_EVENTS: GameEvent[] = [
   ...HAPPENINGS,
   {
     id: 'nell-welcome', who: 'nell', title: 'The captain wants a word', when: () => true, followUp: true,
-    text: '"I had a ferry. Then I had an argument with a harbor. Now I have *time*." She looks at your queue the way other people look at weather.',
+    text: '"I drove a ferry for forty years. Then I had a fight with my boss. Now I have a lot of *time*." Captain Nell looks at your line of customers. "And I can see three things you\'re doing wrong.',
     choices: [
-      { label: 'Ask her what she sees', hint: 'Free', run: (s) => { rep(s, 6); return '"Two lines, not one. And you, with the tongs: *stop apologizing*." The queue moves twice as fast by lunch. She says she might be free for a job.'; } },
+      { label: 'Ask her what she sees', hint: 'Free', run: (s) => { rep(s, 6); return '"Two lines, not one. And you, with the tongs: *stop apologizing*." The line moves twice as fast by lunch. She says she might be free for a job.'; } },
       { label: 'Buy her a proper breakfast', hint: '$60', cost: 60, run: (s) => { spend(s, 'Breakfast with the captain', 60, 'Some of the best money you spend buys you an hour with somebody who knows the place.'); lean(s, 'champion'); rep(s, 10); return 'By the second coffee you know who owns what in this town. It is mostly one family. "You\'ve met the son," she says.'; } },
     ],
   },
@@ -80,14 +80,14 @@ export const COSTA_EVENTS: GameEvent[] = [
     choices: [
       { label: 'Just for the summer', hint: '$4,500 once. Extra hands while it is busy', cost: 4500, run: (s) => { spend(s, 'Summer students', 4500, 'Dearer by the month, cheaper by the year. You pay for the busy months and nothing for the quiet ones.'); buzz(s, 0.3); rep(s, 4); return 'They are fast, cheerful and gone by September. One leaves you a very moving note about mustard.'; } },
       { label: 'Two of them, for good', hint: 'Two more on the wages, every month', run: (s) => { stand(s).staff += 2; rep(s, 3); return 'They are thrilled. They will be equally thrilled in January, when there is nobody to serve. Watch the *wages* line.'; } },
-      { label: 'You have enough people', hint: 'Free', run: () => '"Your queue disagrees," says Nell, but she salutes.' },
+      { label: 'You have enough people', hint: 'Free', run: () => '"Those people in line don\'t think so," says Nell, but she salutes.' },
     ],
   },
   {
     id: 'winter-heaters', who: 'dev', title: "Dev has a warm idea", when: during(10, 11, 0),
     text: '"My brother says nobody buys lunch outside in winter. But what if outside was, like, *warm*?" Dev has brought one patio heater on the ferry. It had its own seat.',
     choices: [
-      { label: 'Buy a row of them', hint: '$3,500. A warmer queue is a longer one', cost: 3500, run: (s) => { spend(s, 'Patio heaters', 3500, 'You can\'t change the season. You can sometimes rent a small piece of a different one.'); buzz(s, 0.4); rep(s, 4); return 'By Friday, half the town is having lunch at your counter, and the other half is just standing near it. You start charging for *standing*, as a joke. Two people pay.'; } },
+      { label: 'Buy a row of them', hint: '$3,500. People stay longer when they\'re warm', cost: 3500, run: (s) => { spend(s, 'Patio heaters', 3500, 'You can\'t change the season. You can sometimes rent a small piece of a different one.'); buzz(s, 0.4); rep(s, 4); return 'By Friday, half the town is having lunch at your counter, and the other half is just standing near it. You start charging for *standing*, as a joke. Two people pay.'; } },
       { label: 'Sell soup instead', hint: '$400 for a very large pot', cost: 400, run: (s) => { spend(s, 'A very large pot', 400, 'A small bet that costs little if it is wrong.'); buzz(s, 0.18); return 'Hot dog soup. Nobody asks for the recipe. Everybody finishes it.'; } },
       { label: 'Wait for spring', hint: 'Free', run: () => '"Respect," says Dev. He sits under the heater by himself all afternoon. He looks very comfortable.' },
     ],
@@ -119,9 +119,9 @@ export const COSTA_EVENTS: GameEvent[] = [
   },
   {
     id: 'kiki-sister', who: 'kiki', title: 'Kiki films everything', when: during(5, 6, 7, 8),
-    text: '"My sister won\'t be in my videos. *You* will. Three thousand for a whole day at your stand, or I just film the queue and we see what the internet does."',
+    text: '"My sister won\'t be in my videos. *You* will. Three thousand for a whole day at your stand, or I just film the line and we see what the internet does."',
     choices: [
-      { label: 'Pay for the day', hint: '$3,000. She is very good at this', cost: 3000, run: (s) => { spend(s, 'A day with Kiki', 3000, 'Attention rents by the day. It pays if the people it brings come back.'); buzz(s, 0.6); return 'Four million people watch you drop a hot dog. The queue reaches the ferry. Coco pretends not to know either of you.'; } },
+      { label: 'Pay for the day', hint: '$3,000. She is very good at this', cost: 3000, run: (s) => { spend(s, 'A day with Kiki', 3000, 'Attention rents by the day. It pays if the people it brings come back.'); buzz(s, 0.6); return 'Four million people watch you drop a hot dog. The line goes all the way to the ferry. Coco pretends not to know either of you.'; } },
       { label: 'Let the internet decide', hint: 'Free. Half the time it is kind', run: (s) => { if (chance(s, 0.5)) { buzz(s, 0.45); return 'The clip is called "sausage person has kind eyes". You sell out three days running.'; } rep(s, -4); return 'The clip is called "is this a FOOT". It was not a foot. It does not matter now.'; } },
     ],
   },

@@ -68,6 +68,6 @@ describe('the news from the coast', () => {
   });
   it('never shouts in the wrong language', () => {
     const text = JSON.stringify([every.map((e) => [e.title, e.text, e.choices.map((c) => [c.label, c.hint, c.run.toString()])]), COSTA_STORIES, COSTA_LEADS, COSTA_ADS, FIRSTS.map((f) => [f.title, f.story, f.lesson])]);
-    expect(text).not.toMatch(/\u2014/); expect(text).not.toMatch(/\b(colour|neighbour|harbour|favourite|realise|grey hair)\b/);
+    expect(text).not.toMatch(/\u2014/); expect(text).not.toMatch(/\b(colour|neighbour|harbour|favourite|realise|grey hair|[Qq]ueues?)\b/);
   });
 });

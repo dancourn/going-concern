@@ -30,7 +30,7 @@ export const COSTA_CALLS: GameEvent[] = [
     id: 'call-sculpture', who: 'coco', title: 'Coco is calling, very calmly', when: during(5, 6, 7),
     text: '"Somebody has built a sand castle. Around the stand. It has a *moat*. Children are guarding it, and I think one of them has a **lawyer**."',
     choices: [
-      { label: 'Pay the children', hint: '$600 in ice cream. They negotiated', cost: 600, run: (s) => { spend(s, 'Ice cream, for the garrison', 600, 'The other side had all the leverage, and they were seven.'); s.traits.champion += 1; return 'They sign. In crayon. The moat becomes a queue line, and honestly it is a better queue.'; } },
+      { label: 'Pay the children', hint: '$600 in ice cream. They negotiated', cost: 600, run: (s) => { spend(s, 'Ice cream, for the garrison', 600, 'The other side had all the leverage, and they were seven.'); s.traits.champion += 1; return 'They sign. In crayon. People line up along the moat now, and honestly it works better than before.'; } },
       { label: 'Wait for the tide', hint: 'Costs you a fifth of Costa Plenty until you go back', run: (s) => { leaveBroken(s, 'costa', 'There is a moat around the stand.', 0.2); return 'They have built it above the tide line. They planned this. You are a little proud of them.'; } },
     ],
   },

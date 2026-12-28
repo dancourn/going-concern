@@ -42,7 +42,7 @@ import type { Change } from '../sim/changes';
 export const VERSION = EDITIONS[0].version;
 
 /** What the player is weighing up and hasn't done yet. `pick` is a choice that will cost a move once it's locked in; `flow` is the payment they asked about on the money map. */
-export interface Draft { /** The road you are looking down, at a fork. */ side: number | null; borrow: number; helping: boolean; /** Whether the goal is folded out. */ hint: boolean; /** Whether the goal is new, and says so. */ fresh: boolean; /** The month you tapped on the calendar. */ day: number | null; pick: string | null; flow: FlowId | null; /** Which page of a shop is open. */ tab: Tab }
+export interface Draft { /** The road you are looking down, at a fork. */ side: number | null; /** Whether you heard the visitor out, and are choosing what to say. */ answering: boolean; borrow: number; helping: boolean; /** Whether the goal is folded out. */ hint: boolean; /** Whether the goal is new, and says so. */ fresh: boolean; /** The month you tapped on the calendar. */ day: number | null; pick: string | null; flow: FlowId | null; /** Which page of a shop is open. */ tab: Tab }
 export const face = (id: CharacterId): string => pic(id, 'face');
 export const tools = (): string => `<div class="tools"><button class="round" data-do="help" aria-label="What is this?">${ICON.help}</button><button class="round x" data-do="close" aria-label="Close">${ICON.close}</button></div>`;
 const head = (title: string, sub: string): string => `<header><h2>${title}</h2><p>${rich(sub)}</p></header>`;
@@ -218,15 +218,19 @@ export function eventCard(s: State, d: Draft): string {
   if (!s.event) throw new Error('Nobody is at the door');
   const e = eventBy(s.event);
   if (!e) throw new Error(`No event "${s.event}"`);
-  if (isFork(e)) return forkCard(s, e, d.side);
-  return bubble(`${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2><p class="speech">${rich(say(e.text, s))}</p><div class="opts">${e.choices.map((c, i) => { const cost = costOf(s, c), off = cost > 0 && s.cash < cost; if (!canSay(s, c)) return `<div class="never">${pic('lock')}<p>${c.label}<small>Only for ${KNOWN[c.only![0]]}</small></p></div>`; const answer = row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off, ...(c.price ? { price: money(cost) } : {}) }); return c.only ? `<div class="only" style="--who:${TRAITS[c.only[0]].color}"><small>${TRAITS[c.only[0]].name}</small>${answer}</div>` : answer; }).join('')}</div>`, `visitor who-${e.who} on-${e.look ?? 'person'}`, 'flick');
+  if (d.answering && isFork(e)) return forkCard(s, e, d.side);
+  return bubble(`${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2>${d.answering ? answers(s, e) : `<p class="speech">${rich(say(e.text, s))}</p><button class="go" data-do="answer">${isFork(e) ? 'Decide' : 'Answer'}</button>`}`, `visitor who-${e.who} on-${e.look ?? 'person'}`, 'flick');
+}
+/** Everything you could say back. */
+function answers(s: State, e: GameEvent): string {
+  return `<div class="opts">${e.choices.map((c, i) => { const cost = costOf(s, c), off = cost > 0 && s.cash < cost; if (!canSay(s, c)) return `<div class="never">${pic('lock')}<p>${c.label}<small>Only for ${KNOWN[c.only![0]]}</small></p></div>`; const answer = row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off, ...(c.price ? { price: money(cost) } : {}) }); return c.only ? `<div class="only" style="--who:${TRAITS[c.only[0]].color}"><small>${TRAITS[c.only[0]].name}</small>${answer}</div>` : answer; }).join('')}</div><button class="skip" data-do="answer">Hear it again</button>`;
 }
 
 /** Two roads. Touch one to look down it, then hold the button until you mean it. */
 function forkCard(s: State, e: GameEvent, side: number | null): string {
   const list = (xs: string[], good: boolean): string => `<ul class="${good ? 'good' : 'bad'}">${xs.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
   const road = (c: Answer, i: number): string => { const off = s.cash < costOf(s, c); return `<button class="road r${i}" data-do="road:${i}" ${off ? 'disabled' : ''}><span class="face">${pic(c.side!.pic)}</span><strong>${c.label}</strong><small>You get</small>${list(c.side!.gains, true)}<small>You give up</small>${list(c.side!.loses, false)}${off ? `<small>You have ${money(s.cash)}</small>` : ''}</button>`; };
-  return `<div class="fork col who-${e.who}" data-key="fork" data-leave="fade" ${side === null ? '' : `data-side="${side}"`}><header>${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2><p>${rich(say(e.text, s))}</p></header><div class="roads">${e.choices.map(road).join('')}<b class="or">or</b></div><footer><p class="rest">You only decide this once.</p>${e.choices.map((c, i) => `<button class="go swear s${i}" data-swear="${i}"><i></i><span>Hold to decide<small>${c.label}</small></span></button>`).join('')}</footer></div>`;
+  return `<div class="fork col who-${e.who}" data-key="fork" data-leave="fade" ${side === null ? '' : `data-side="${side}"`}><header>${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2><p>You only decide this once.</p></header><div class="roads">${e.choices.map(road).join('')}<b class="or">or</b></div><footer><p class="rest"><button class="skip" data-do="answer">Hear it again</button></p>${e.choices.map((c, i) => `<button class="go swear s${i}" data-swear="${i}"><i></i><span>Hold to decide<small>${c.label}</small></span></button>`).join('')}</footer></div>`;
 }
 /** What you decided, and what it does from now on. */
 export function verdictCard(side: number, text: string, label: string, gains: string[], loses: string[], chips: string[]): string {

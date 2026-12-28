@@ -172,7 +172,7 @@ class Game {
   private readonly counted = new WeakSet<Element>();
   private readonly guide = new Guide($('guide'));
   private readonly spot = new Spot($('spot'));
-  private draft: view.Draft = { side: null, borrow: 500, helping: false, hint: false, fresh: false, day: null, pick: null, flow: null, tab: 'counter' };
+  private draft: view.Draft = { side: null, answering: false, borrow: 500, helping: false, hint: false, fresh: false, day: null, pick: null, flow: null, tab: 'counter' };
 
   constructor(private readonly city: Stage) {
     this.saved = load();
@@ -325,6 +325,7 @@ class Game {
       case 'tourskip': this.guide.skip(); return sound.play('voice');
       case 'site': return this.openSite(arg as SiteId);
       case 'road': this.draft.side = Number(arg); sound.play('heart'); return this.draw();
+      case 'answer': this.draft.answering = !this.draft.answering; this.draft.side = null; sound.play(this.draft.answering ? 'slide' : 'voice'); return this.draw();
       case 'choose': return this.choose(Number(arg));
       case 'continue': return this.dismiss();
       case 'chest': this.sheet = null; this.cards.push({ kind: 'chest', at: { taps: 0, prize: null } }); sound.play('whoosh'); return this.draw();
@@ -468,7 +469,7 @@ class Game {
     this.panel = null;
     sound.play('open');
     const start = async (): Promise<void> => {
-      this.s = s; this.saved = s; this.atTitle = false; this.sheet = null; this.paperRead = this.told = 0; this.honored = 1; this.shown = null;
+      this.s = s; this.saved = s; this.atTitle = false; this.sheet = null; this.paperRead = this.told = 0; this.honored = 1; this.shown = null; this.draft.answering = false; this.draft.side = null;
       this.cards = this.cards.filter((c) => c.kind === 'away');
       this.save();
       await this.city.lay(s); this.city.sync(s, false);
@@ -649,6 +650,7 @@ class Game {
 
   private choose(index: number): void {
     const s = this.s, event = eventBy(s.event!);
+    this.draft.answering = false;
     const was = measure(s), traits = { ...s.traits }, cash = s.cash, known = new Set(Object.keys(s.memories));
     let text = '';
     this.reached = achieve(s, () => { text = choose(s, index); }) || this.reached;
@@ -906,11 +908,13 @@ class Game {
     document.body.classList.toggle('away', over !== '' || this.panel !== null);
     document.body.classList.toggle('calm', settings.calm);
     if (!this.sailing) morph(ui, this.atTitle || this.filming ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash, countdown(s))}${this.playing || this.city.inside ? '' : ticker(s)}${view.goal(s, this.draft.hint, this.draft.fresh)}${view.rail(s, this.city.visionOn, s.level > 1 && chestReady(s, Date.now()))}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '', this.idle && !this.city.visionOn && !this.guide.touring ? warningNote(s) : '')}`);
+    const card = overlay.querySelector<HTMLElement>('.bubble:not([data-leaving])'), top = card?.offsetTop ?? 0;
     morph(overlay, over);
     morph(panels, this.panelHtml());
     const bubble = overlay.querySelector<HTMLElement>('.bubble:not([data-leaving])');
     for (const el of ui.querySelectorAll('.top, .deck')) this.frame.observe(el);
     if (bubble) this.city.room = bubble.offsetTop / screenH();
+    if (bubble && bubble === card && bubble.offsetTop !== top) this.settle(bubble, top - bubble.offsetTop);
     if (!this.playing && !this.atTitle && !this.filming) this.rollCash();
     this.countUp();
     const clock = overlay.querySelector<HTMLElement>('.chest .clock');
@@ -923,6 +927,10 @@ class Game {
     if (!this.filming) this.listen();
   }
 
+  /** A card that got taller or shorter moves there, instead of jumping. */
+  private settle(card: HTMLElement, from: number): void {
+    if (!settings.calm) card.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${-from * 0.05}px)`, offset: 0.7 }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.25,.8,.3,1)' });
+  }
   private talker: Element | null = null;
   private readonly met = new WeakSet<Element>();
   /** Something new is on its way in: you hear it, feel it, and then it speaks. */

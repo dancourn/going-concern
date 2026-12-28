@@ -21,7 +21,7 @@ const year = 14;
 export const HAPPENINGS: GameEvent[] = [
   { id: 'h-film', who: 'kiki', look: 'phone', again: year, title: 'They want to film here', when: (s) => s.month > 6, text: '"Okay so a *streaming show* wants your stand. It is about a chef who is sad. They will close the street for a week, or you can be in the background, being sad."',
     choices: [
-      { label: 'Close for the shoot', hint: 'Cash now. 20% fewer people for 2 months', run: (s) => { const pay = size(2200)(s); earn(s, 'Location fee', pay, 'Rent, for once going the other way.'); spell(s, 'Film crew in the way', false, 2, { passers: 0.8 }); return 'They repaint your wall to look more like a wall. The check clears. The queue goes elsewhere for a while.'; } },
+      { label: 'Close for the shoot', hint: 'Cash now. 20% fewer people for 2 months', run: (s) => { const pay = size(2200)(s); earn(s, 'Location fee', pay, 'Rent, for once going the other way.'); spell(s, 'Film crew in the way', false, 2, { passers: 0.8 }); return 'They repaint your wall to look more like a wall. The check clears. The crowd eats somewhere else for a while.'; } },
       { label: 'Stay open, in the background', hint: '15% more people for 4 months, if the show is any good', run: (s) => { if (chance(s, 0.65)) { spell(s, 'As seen on TV', true, 4, { passers: 1.15 }); return 'You are on screen for nine seconds, looking devastated. People travel to see where it happened.'; } spell(s, 'That awful show', false, 2, { passers: 0.95 }); return 'The show is about a sad chef and it makes everyone sad. People associate you with this.'; } },
     ] },
   { id: 'h-heat', who: 'dev', look: 'note', again: year, title: 'The crew has a list', when: staffed, text: '"So we made a list. It\'s one thing. It\'s money." He turns the page. "There\'s a second page. It says *please*."',
@@ -33,7 +33,7 @@ export const HAPPENINGS: GameEvent[] = [
   { id: 'h-critic', who: 'delphine', look: 'letter', again: year, title: 'A table for one, under a false name', when: (s) => s.month > 8, text: 'She has ordered one of everything and written nothing down. You recognize her from television. She knows that you know. *She is waiting to see what you do.*',
     choices: [
       { label: 'Treat her like everyone else', hint: 'Depends on how good you really are', run: (s) => { const good = busiest(s).reputation > 62; rep(s, good ? 9 : -5); spell(s, good ? 'A glowing review' : 'A chilly review', good, 4, { worth: good ? 0.7 : -0.4 }); return good ? '"Unpretentious," she writes, "in a way that cannot be faked. I tried to catch them faking it."' : '"I was served," she writes, "and that is the kindest word I have."'; } },
-      { label: 'Send out something special', hint: 'Better odds, and it costs you', price: size(400), run: (s) => { spend(s, 'Something special', size(400)(s), 'Truffle, for one person, once.'); if (chance(s, 0.75)) { spell(s, 'A glowing review', true, 4, { worth: 0.6 }); return 'She eats it slowly. "*Desperate*," she writes, "but delicious."'; } rep(s, -4); return 'She pushes it away. "I asked for the hot dog," she says, and the whole queue hears it.'; } },
+      { label: 'Send out something special', hint: 'Better odds, and it costs you', price: size(400), run: (s) => { spend(s, 'Something special', size(400)(s), 'Truffle, for one person, once.'); if (chance(s, 0.75)) { spell(s, 'A glowing review', true, 4, { worth: 0.6 }); return 'She eats it slowly. "*Desperate*," she writes, "but delicious."'; } rep(s, -4); return 'She pushes it away. "I asked for the hot dog," she says, and everybody in line hears it.'; } },
     ] },
   { id: 'h-bulk', who: 'sal', look: 'note', again: 11, title: 'Sal has a warehouse problem', when: (s) => s.month > 5, text: '"I bought too many. Don\'t ask how many. If I stack them any higher they become a *building*. Take half a year\'s worth off me, cheap."',
     choices: [
@@ -45,7 +45,7 @@ export const HAPPENINGS: GameEvent[] = [
     choices: [
       { label: 'Buy the second shovel', hint: '18% fewer people at your busiest stand, for 2 months', price: size(600), run: (s) => { spend(s, 'A second shovel', size(600)(s), 'It is a very good shovel.'); spell(s, 'Roadworks', false, 2, { passers: 0.82 }, busiest(s).site); return 'Two people dig now. Three supervise. It is still faster.'; } },
       { label: 'Wait it out', hint: '18% fewer people there, for 4 months', run: (s) => { spell(s, 'Roadworks', false, 4, { passers: 0.82 }, busiest(s).site); return 'They find a pipe. It is not the pipe.'; } },
-      { label: 'Feed the diggers for free', hint: 'They tell everyone. Or they never leave', run: (s) => { if (chance(s, 0.55)) { s.traits.champion += 1; spell(s, 'Friends in high vests', true, 4, { passers: 1.08 }); return 'They reroute the whole hole around your queue. There is now a bench.'; } spell(s, 'Roadworks', false, 5, { passers: 0.84 }, busiest(s).site); return 'The food is so good that the pipe is never found. Nobody is looking very hard.'; } },
+      { label: 'Feed the diggers for free', hint: 'They tell everyone. Or they never leave', run: (s) => { if (chance(s, 0.55)) { s.traits.champion += 1; spell(s, 'Friends in high vests', true, 4, { passers: 1.08 }); return 'They move the whole hole so it isn\'t in the way of your line. There is now a bench.'; } spell(s, 'Roadworks', false, 5, { passers: 0.84 }, busiest(s).site); return 'The food is so good that the pipe is never found. Nobody is looking very hard.'; } },
     ] },
   { id: 'h-copy', who: 'chip', look: 'phone', again: 16, title: 'Somebody has stolen your look', when: (s) => s.month > 12, text: '"It\'s an *homage*." Chip has put a striped awning on a coffee chain. Your awning. Your stripes. "You should be flattered. My lawyers say I should say that you should be flattered."',
     choices: [
@@ -93,7 +93,7 @@ export const HAPPENINGS: GameEvent[] = [
     choices: [
       { label: 'Join the picket line', hint: 'Food costs 12% more for 3 months. Reputation up 9', run: (s) => { s.traits.champion += 2; rep(s, 9); spell(s, 'Drivers on strike', false, 3, { cost: 1.12 }); return 'You bring food. You hold a sign. It is spelled correctly, which Toni notices.'; } },
       { label: 'Hire other drivers', hint: 'It works. People will talk', price: size(500), run: (s) => { s.traits.shark += 2; spend(s, 'Other drivers', size(500)(s), 'They asked for cash and no photographs.'); rep(s, -8); return 'The deliveries arrive. Your name is on several signs now, and one of them is *very* good.'; } },
-      { label: 'Sell what you have', hint: 'Food costs 25% more for 2 months', run: (s) => { spell(s, 'Drivers on strike', false, 2, { cost: 1.25 }); return 'By the second week you are buying buns from a man in a car park.'; } },
+      { label: 'Sell what you have', hint: 'Food costs 25% more for 2 months', run: (s) => { spell(s, 'Drivers on strike', false, 2, { cost: 1.25 }); return 'By the second week you are buying buns from a man in a parking lot.'; } },
     ] },
   { id: 'h-tourists', who: 'coco', look: 'phone', again: 12, title: 'Four buses, one tiny flag', when: (s) => s.month > 8, text: '"There are *two hundred* of them and they all want lunch at the same time. The guide says they\'ll come every week, if you can be quick."',
     choices: [
@@ -123,7 +123,7 @@ export const HAPPENINGS: GameEvent[] = [
       { label: 'Board everything up', hint: '10% fewer people for 1 month, and nothing breaks', run: (s) => { spell(s, 'Boarded up', false, 1, { passers: 0.9 }); return 'It comes on Thursday. It takes the roof off the place that listened to the radio.'; } },
       { label: 'Trust the radio', hint: 'Usually fine. Expensive when it isn\'t', run: (s) => { s.traits.gambler += 1; if (chance(s, 0.6)) { spell(s, 'The only place open', true, 1, { passers: 1.2 }); return 'A light drizzle. Everyone else is boarded up. You sell out by noon. Nell looks at her knee as if it has betrayed her.'; } surpriseBill(s, 'Storm damage', size(1400)(s), 'It arrived on Thursday.'); return 'On Thursday the awning leaves town.'; } },
     ] },
-  { id: 'h-dish', who: 'gus', look: 'phone', needs: 'menu', again: 10, title: 'Everybody is asking for it', when: (s) => s.shops.some((x) => hasLove(s, x.site)), text: '"I stood in the queue for an hour. Just listening. You learn a lot when people think you\'re *only hungry*."',
+  { id: 'h-dish', who: 'gus', look: 'phone', needs: 'menu', again: 10, title: 'Everybody is asking for it', when: (s) => s.shops.some((x) => hasLove(s, x.site)), text: '"I stood in the line for an hour. Just listening. You learn a lot when people think you\'re *only hungry*."',
     choices: [
       { label: 'Ask what they want', hint: 'Tells you a dish that one of your neighborhoods loves', run: (s) => { const site = s.shops.find((x) => hasLove(s, x.site))!.site, dish = hasLove(s, site)!; s.known[site].push(dish); return `"At ${SITES[site].name}? *${DISHES[dish].name}.* They would sell their shoes for it."`; } },
       { label: 'Ask what they\'d pay', hint: 'People pay $0.40 more for 3 months', run: (s) => { spell(s, 'You know what they\'d pay', true, 3, { worth: 0.4 }); return '"More," says Gus. "They would pay more. They just don\'t want to be *asked*."'; } },
@@ -135,7 +135,7 @@ export const HAPPENINGS: GameEvent[] = [
     ] },
   { id: 'h-influence', who: 'kiki', look: 'phone', again: 14, title: 'Your food is a dance now', when: (s) => s.month > 7, text: '"So there\'s this *challenge*? You eat it without using your hands? Nine million views. One man is in hospital but he said it was *worth it*."',
     choices: [
-      { label: 'Lean into it', hint: '28% more people for 2 months. Then it is over', run: (s) => { s.traits.gambler += 1; spell(s, 'The no-hands challenge', true, 2, { passers: 1.28 }); return 'The queue goes round the block. None of them are using their hands. You have run out of napkins forever.'; } },
+      { label: 'Lean into it', hint: '28% more people for 2 months. Then it is over', run: (s) => { s.traits.gambler += 1; spell(s, 'The no-hands challenge', true, 2, { passers: 1.28 }); return 'The line goes around the block. None of them are using their hands. You have run out of napkins forever.'; } },
       { label: 'Sell a bib', hint: 'Cash now, and no strings', run: (s) => { s.traits.shark += 1; earn(s, 'Official bibs', size(1000)(s), 'They cost forty cents and say CHAMPION.'); return 'You sell the solution to a problem that did not exist on Tuesday.'; } },
       { label: 'Put up a warning', hint: 'Reputation up 5', run: (s) => { rep(s, 5); return 'PLEASE USE YOUR HANDS. It becomes a t-shirt. You do not get paid for the t-shirt.'; } },
     ] },
