@@ -935,7 +935,7 @@ class Game {
     const clock = overlay.querySelector<HTMLElement>('.chest .clock');
     if (clock) runClock(clock, () => chestLeft(this.s, Date.now()), () => this.draw());
     const film = overlay.querySelector<HTMLElement>('.clip');
-    if (film) void curtain.lifted.then(() => roll(film, () => sound.play('step')));
+    if (film) void curtain.lifted.then(() => roll(film, () => sound.play('blip')));
     for (const host of [overlay, panels]) for (const el of host.children) this.greet(el);
     if (this.talker && (!this.talker.isConnected || this.talker.hasAttribute('data-leaving'))) { sound.shush(); this.talker = null; }
     this.look();

@@ -9,6 +9,7 @@ import type { StreetMoment } from '../render/moments';
 import { beginMoment, finishMoment, momentDue } from '../sim/moments';
 import type { State } from '../sim/types';
 import type { Bursts } from './burst';
+import { money } from './format';
 
 /** What the street needs to know about the game: whether it's just you and the city, something is open on top of it, or the city is busy with something else. */
 export interface Eyes { state(): State; mood(): 'idle' | 'busy' | 'gone'; save(): void; reward(action: () => void): void }
@@ -65,7 +66,7 @@ export class Street {
   private wait(m: NonNullable<typeof this.moment>, dt: number): void {
     if (!m.show.open) { if (m.show.over) this.moment = null; return; }
     m.left -= dt; if (m.left < 0) { m.show.miss(); return this.city.hush(true); }
-    if (!this.city.calling) this.city.say(m.taps ? MOMENTS[m.id].almost[m.taps - 1]! : MOMENTS[m.id].call, m.show.top, 0, true);
+    if (!this.city.calling) this.city.say(m.taps ? MOMENTS[m.id].almost[m.taps - 1]! : MOMENTS[m.id].call.replace('{price}', money(MOMENTS[m.id].price?.(this.eyes.state()) ?? 0)), m.show.top, 0, true);
   }
   private chat({ body, near }: Passerby, aloud: boolean): void {
     if (body.who === 'guest') throw new Error('Guests only talk about their own trouble');
