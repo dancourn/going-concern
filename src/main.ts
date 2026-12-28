@@ -469,7 +469,7 @@ class Game {
     this.panel = null;
     sound.play('open');
     const start = async (): Promise<void> => {
-      this.s = s; this.saved = s; this.atTitle = false; this.sheet = null; this.paperRead = this.told = 0; this.honored = 1; this.shown = null; this.draft.answering = false; this.draft.side = null;
+      this.s = s; this.saved = s; this.atTitle = false; this.sheet = null; this.paperRead = this.told = 0; this.honored = 1; this.shown = null;
       this.cards = this.cards.filter((c) => c.kind === 'away');
       this.save();
       await this.city.lay(s); this.city.sync(s, false);
@@ -503,6 +503,7 @@ class Game {
   }
   /** Puts the camera where this phase of the game happens. */
   private async arrive(): Promise<void> {
+    this.draft.answering = false; this.draft.side = null; // whoever it is, you hear them out first
     const s = this.s;
     if (s.phase === 'scene') return this.stand();
     if (s.phase !== 'event') { this.city.leave(s); this.city.home(s); return; }
@@ -650,14 +651,13 @@ class Game {
 
   private choose(index: number): void {
     const s = this.s, event = eventBy(s.event!);
-    this.draft.answering = false;
     const was = measure(s), traits = { ...s.traits }, cash = s.cash, known = new Set(Object.keys(s.memories));
     let text = '';
     this.reached = achieve(s, () => { text = choose(s, index); }) || this.reached;
     const chips = (Object.keys(traits) as Trait[]).filter((k) => s.traits[k] > traits[k]).map((k) => `<span style="color:${view.TRAITS[k].color}">${view.TRAITS[k].name} +${s.traits[k] - traits[k]}</span>`);
     if (s.cash !== cash) chips.unshift(`<span class="num ${s.cash < cash - 800 ? 'down steep' : s.cash < cash ? 'down' : 'up'}">${signed(s.cash - cash)}</span>`);
     if (Object.keys(s.memories).some((k) => !known.has(k)) && event.who !== 'morty') chips.push(`<span>${CAST[event.who].name.split(' ').at(event.who === 'rudy' ? -1 : 0)!} will remember this</span>`);
-    if (isFork(event)) { this.draft.side = null; const c = event.choices[index]!; this.cards.push({ kind: 'verdict', side: index, chips, text, label: c.label, gains: c.side!.gains, loses: c.side!.loses }); this.save(); this.showMedals(); return this.draw(); }
+    if (isFork(event)) { const c = event.choices[index]!; this.cards.push({ kind: 'verdict', side: index, chips, text, label: c.label, gains: c.side!.gains, loses: c.side!.loses }); this.save(); this.showMedals(); return this.draw(); }
     this.cards.push({ kind: 'outcome', who: event.who, text, chips, done: changes(s, was) });
     sound.play(s.cash < cash - 800 ? 'bad' : s.cash > cash ? 'coin' : 'stamp');
     this.save();
@@ -858,9 +858,9 @@ class Game {
     if (s.phase === 'report') return view.reportSheet(s, this.draft);
     if (s.phase === 'event') return view.eventCard(s, this.draft);
     switch (s.scene?.kind) {
-      case 'tax': return scene.taxView(s, s.scene);
-      case 'poker': return scene.pokerView(s, s.scene);
-      case 'pitch': return scene.pitchView(s, s.scene);
+      case 'tax': return scene.taxView(s, s.scene, this.draft.answering);
+      case 'poker': return scene.pokerView(s, s.scene, this.draft.answering);
+      case 'pitch': return scene.pitchView(s, s.scene, this.draft.answering);
       case 'repo': return scene.repoView(s, s.scene);
       case 'contract': return contractView(s, s.scene);
       case 'rush': return rushView(s, s.scene, this.rush, performance.now());

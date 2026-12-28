@@ -15,11 +15,11 @@ const first = (who: keyof typeof CAST): string => CAST[who].name.split(' ')[0]!;
 const button = (act: string, text: string, note = '', cls = '', off = false): string => `<button class="go ${cls}" data-do="${act}" ${off ? 'disabled' : ''}>${text}${note ? `<small>${note}</small>` : ''}</button>`;
 const figures = (...xs: [string, string, string?][]): string => `<div class="stats n${xs.length}">${xs.map(([label, value, cls]) => `<div><small>${label}</small><span class="num ${cls ?? ''}">${value}</span></div>`).join('')}</div>`;
 
-/** Every scene opens by saying what this is and why you've come. */
+/** Every scene opens with who this is and why you've come. The table comes out once you say so. */
 const because = (title: string, text: string): string => `<p class="because"><b>${title}</b>${rich(text)}</p>`;
 
 // ---- tax season ----
-export function taxView(s: State, t: TaxScene): string {
+export function taxView(s: State, t: TaxScene, ready: boolean): string {
   const who = plate(CAST.quill.name, CAST.quill.role), i = t.claims.length, r = t.pile[i];
   if (t.result) {
     const x = t.result;
@@ -27,7 +27,8 @@ export function taxView(s: State, t: TaxScene): string {
     return bubble(`${who}<h2>${x.fine > 0 ? 'He has questions' : 'Stamped and filed'}</h2><p class="speech">${rich(line)}</p>${figures(['Tax', money(x.bill)], ['Receipts saved you', money(x.saved), 'up'], x.fine > 0 ? ['Penalty', money(x.fine), 'down'] : ['Left unclaimed', money(x.missed)])}${x.plan > 0 ? `<p class="note">You were ${money(x.plan)} short, so it's now a payment plan at 8% a year. Setting aside a fifth of your profit avoids that.</p>` : ''}${button('leave', 'See him out')}`, x.fine > 0 ? 'fined' : 'filed');
   }
   if (!r) throw new Error('No receipt to show');
-  return bubble(`${who}${i === 0 ? because("Why he's here", s.memories['tax'] === undefined ? "You've started making real money, so the city wants its share. After today, he only comes in **April**." : "It's April. Everyone who made a profit since last April gets a visit from the city.") : ''}<p class="speech">${i === 0 ? rich('"Good afternoon. A fifth of your profit is ours. Show me what you spent on the *business*, and we tax less of it."') : ['"Mm."', '"Interesting."', '"I see."', '"Do go on."', '"Take your time. I have all of it."'][i - 1]}</p>
+  if (i === 0 && !ready) return bubble(`${who}<h2>Tax time</h2><p class="speech">${rich('"Good afternoon. A fifth of your profit is ours. Show me what you spent on the *business*, and we tax less of it."')}</p>${because("Why he's here", s.memories['tax'] === undefined ? "You've started making real money, so the city wants its share. After today, he only comes in **April**." : "It's April. Everyone who made a profit since last April gets a visit from the city.")}${button('reply', 'Get the shoebox')}`, 'tax');
+  return bubble(`${who}<p class="speech">${i === 0 ? 'Was this for the business, or was it for you?' : ['"Mm."', '"Interesting."', '"I see."', '"Do go on."', '"Take your time. I have all of it."'][i - 1]}</p>
 <div class="shoebox"><div class="slip" data-key="slip${i}"><small>Receipt ${i + 1} of ${t.pile.length}</small><b>${r.what}</b><span class="num">${money(r.amount)}</span></div></div>
 <div class="bill"><span>Your profit <b>${money(t.profit)}</b></span><span>Tax so far <b class="num" data-key="bill">${money(billSoFar(t))}</b></span></div>
 <div class="three">${button('claim:0', 'Personal', 'Leave it out', 'alt')}${button('claim:0.5', 'Half', `Saves ${money(r.amount * 0.1)}`, 'alt')}${button('claim:1', 'Business', `Saves ${money(r.amount * 0.2)}`)}</div>`, 'tax');
@@ -41,9 +42,10 @@ const stack = (n: number): string => `<span class="stack">${Array.from({ length:
 const named = (cards: Card[]): string => { const [a, b] = [...cards].sort((x, y) => y.rank - x.rank) as [Card, Card]; return a.rank === b.rank ? `Pair of ${FACE[a.rank]}s` : `${FACE[a.rank]} high`; };
 const chips = (n: number): string => `${n % 1 ? n.toFixed(1) : n} ${n === 1 ? 'chip' : 'chips'}`;
 
-export function pokerView(s: State, p: PokerScene): string {
+export function pokerView(s: State, p: PokerScene, ready: boolean): string {
   const them = MOGULS[p.who], who = plate(CAST[p.who].name, CAST[p.who].role), k = `h${p.hand}`;
-  if (p.step === 'stake') return bubble(`${who}<h2>The Thursday table</h2><p class="speech">${rich(them.hello)}</p>${because("Why you're here", `The people who run this city do their real business over cards, in the back room at the Roxy. **Beat ${first(p.who)} and you're owed a favor:** ${them.favour.charAt(0).toLowerCase()}${them.favour.slice(1)}`)}<p class="note">A pair beats high cards. Watch their face: it's right most of the time.</p><div class="opts">${stakes(s).map((x) => row({ act: `stake:${x.chip}`, title: `${x.name}, ${money(x.chip * CHIPS)}`, note: `${CHIPS} chips at ${money(x.chip)} each`, off: x.chip * CHIPS > s.cash })).join('')}${row({ act: 'leave', title: 'Go home', note: 'The most reliable strategy in poker' })}</div>`, 'stake');
+  if (p.step === 'stake' && !ready) return bubble(`${who}<h2>The Thursday table</h2><p class="speech">${rich(them.hello)}</p>${because("Why you're here", `The people who run this city do their real business over cards, in the back room at the Roxy. **Beat ${first(p.who)} and you're owed a favor:** ${them.favour.charAt(0).toLowerCase()}${them.favour.slice(1)}`)}${button('reply', 'Sit down')}`, 'stake');
+  if (p.step === 'stake') return bubble(`${who}<h2>How much will you play for?</h2><p class="note">A pair beats high cards. Watch their face: it's right most of the time.</p><div class="opts">${stakes(s).map((x) => row({ act: `stake:${x.chip}`, title: `${x.name}, ${money(x.chip * CHIPS)}`, note: `${CHIPS} chips at ${money(x.chip)} each`, off: x.chip * CHIPS > s.cash })).join('')}${row({ act: 'leave', title: 'Go home', note: 'The most reliable strategy in poker' })}</div>`, 'stake');
   if (p.step === 'over') {
     const net = winnings(p);
     return bubble(`${who}<h2>${net > 0 ? 'You read them well' : net === 0 ? 'Dead even' : 'An expensive evening'}</h2><p class="speech">${net > 0 ? `${first(p.who)} counts the chips twice, hoping for a different answer.` : net === 0 ? 'Five hands, no money, one mint.' : `${first(p.who)} is being *very* gracious about it, which is worse.`}</p><span class="num big ${tone(net)}" data-count="${net}" data-plus>${signed(net)}</span>${net > 0 ? because(`${first(p.who)} owes you a favor`, them.favour) : ''}${button('leave', net > 0 ? 'Leave while you can' : 'Go home')}`.replace('*very*', '<em>very</em>'), net > 0 ? 'raked' : 'busted');
@@ -60,10 +62,11 @@ export function pokerView(s: State, p: PokerScene): string {
 // ---- the shark pitch ----
 const dial = (label: string, value: string, act: string, down: number, up: number): string => `<div class="ask"><small>${label}</small><div><button class="round big" data-do="${act}:${down}" aria-label="Less">${ICON.minus}</button><span class="num big">${value}</span><button class="round big" data-do="${act}:${up}" aria-label="More">${ICON.plus}</button></div></div>`;
 
-export function pitchView(s: State, p: PitchScene): string {
+export function pitchView(s: State, p: PitchScene, ready: boolean): string {
+  if (p.at === -1 && !ready) return bubble(`${plate('The Deep End', 'Live in two minutes')}<h2>You're about to be on TV</h2><p class="speech">${rich("The next shop costs more than you can save quickly. Three rich people are waiting out there. They'll give you cash for **a share of your company**, and they keep that share for good.")}</p>${button('reply', 'Decide what to ask for')}`, 'tv ask-me');
   if (p.at === -1) {
     const says = implied(p), k = says / p.worth, verdict = k > 1.35 ? 'Bold. They will argue about this.' : k < 0.8 ? "That's cheap. They'll love it. Future you won't." : 'Close to what the numbers say.', step = p.worth >= 130000 ? 2000 : p.worth >= 27000 ? 500 : 100;
-    return bubble(`${plate('The Deep End', 'Live in two minutes')}<h2>Make your ask</h2>${because("Why you're here", "The next shop costs more than you can save quickly. These three have cash, and they'll swap it for **a share of your company**, for good.")}${dial('Cash you want', money(p.cash), 'cash', -step, step)}${dial('Share you offer', `${p.share}%`, 'share', -5, 5)}
+    return bubble(`${plate('The Deep End', 'Live in two minutes')}<h2>What do you want?</h2>${dial('Cash you want', money(p.cash), 'cash', -step, step)}${dial('Share you offer', `${p.share}%`, 'share', -5, 5)}
 <div class="worthy ${k > 1.35 ? 'high' : k < 0.8 ? 'low' : ''}"><small>That says the whole company is worth</small><b class="num">${money(says)}</b><small>${verdict} Marge says ${money(p.worth)}.</small></div>${button('ask', 'Walk out there')}`, 'tv ask-me');
   }
   const asking = p.panel[p.at];
