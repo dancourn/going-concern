@@ -4,7 +4,7 @@ import type { Voice } from './voices';
 import { NOTE, STYLES, echo, playBar, sing, type Note } from './score';
 
 /** Every sound is synthesized, so there are no audio files to load. */
-export type Cue = 'tap' | 'spot' | 'step' | 'slide' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot' | 'horn' | 'gull' | 'splash' | 'bell' | 'anchor' | 'lights' | 'flap' | 'storm' | 'heart' | 'verdict' | 'whoosh' | 'slap' | 'slam' | 'step' | 'rattle' | 'shutter' | 'creak' | 'ratchet' | 'slash' | 'print' | 'boing' | 'skid' | 'notify' | 'spooky' | 'sizzle' | 'ding' | 'sparkle' | 'cheer' | 'aww' | 'drum' | 'fanfare' | 'bang' | 'tick';
+export type Cue = 'honk' | 'woof' | 'meow' | 'coo' | 'squeak' | 'pump' | 'busk' | 'bike' | 'clink' | 'scuttle' | 'tap' | 'spot' | 'step' | 'slide' | 'coin' | 'stamp' | 'open' | 'bad' | 'paper' | 'month' | 'first' | 'vision' | 'voice' | 'level' | 'grow' | 'ching' | 'jackpot' | 'horn' | 'gull' | 'splash' | 'bell' | 'anchor' | 'lights' | 'flap' | 'storm' | 'heart' | 'verdict' | 'whoosh' | 'slap' | 'slam' | 'step' | 'rattle' | 'shutter' | 'creak' | 'ratchet' | 'slash' | 'print' | 'boing' | 'skid' | 'notify' | 'spooky' | 'sizzle' | 'ding' | 'sparkle' | 'cheer' | 'aww' | 'drum' | 'fanfare' | 'bang' | 'tick';
 /** Where you are standing, and so what you hear behind the music. */
 export type Place = 'street' | 'inside' | 'shore' | 'winter shore' | 'sea';
 
@@ -179,6 +179,16 @@ export class Sound {
       case 'spot': [79, 83, 86, 91].forEach((n, i) => { this.tone(NOTE(n), t + i * 0.07, 0.5 - i * 0.06, 0.1, 'sine', NOTE(n)); this.tone(NOTE(n + 12), t + i * 0.07, 0.24, 0.03, 'triangle', NOTE(n + 12)); }); this.noise(t, 0.3, 0.05, 5200); break;
       case 'step': this.tone(NOTE(84), t, 0.26, 0.09, 'sine', NOTE(84)); this.tone(NOTE(91), t + 0.05, 0.3, 0.05, 'sine', NOTE(91)); break;
       case 'slide': this.noise(t, 0.09, 0.12, 1900); this.tone(NOTE(76), t + 0.03, 0.08, 0.1, 'triangle', NOTE(81)); break;
+      case 'honk': for (const [k, len] of [[0, 0.11], [0.17, 0.26]] as const) for (const f of [392, 494]) this.voice(f, { at: t + k, len, vol: 0.1, type: 'square', soft: 0.012, cut: 1500 }); break;
+      case 'woof': for (const k of [0, 0.2]) { this.tone(430, t + k, 0.12, 0.22, 'sawtooth', 170); this.noise(t + k, 0.07, 0.3, 850); } break;
+      case 'meow': this.voice(520, { at: t, len: 0.24, vol: 0.13, type: 'sawtooth', soft: 0.05, cut: 1700, to: 780 }); this.voice(780, { at: t + 0.22, len: 0.36, vol: 0.13, type: 'sawtooth', soft: 0.03, cut: 1500, to: 470 }); break;
+      case 'coo': for (const [k, len, f] of [[0, 0.13, 400], [0.17, 0.3, 455], [0.5, 0.2, 390]] as const) this.voice(f, { at: t + k, len, vol: 0.2, type: 'sine', soft: 0.04, cut: 900, to: f * 0.94 }); for (let i = 0; i < 12; i++) this.noise(t + 0.1 + i * 0.05, 0.03, 0.22 - i * 0.014, 900 + (i % 2) * 500); break;
+      case 'squeak': for (const k of [0, 0.13]) this.tone(900 + k * 1400, t + k, 0.1, 0.06, 'sawtooth', 1500 + k * 1500); this.noise(t, 0.2, 0.12, 2600); break;
+      case 'pump': this.wash(t, 0.16, 0.12, 0.5, 500, 3800); this.tone(120, t + 0.24, 0.09, 0.5, 'sine', 62); break;
+      case 'busk': [[0, 55], [0, 62], [0, 67], [0.22, 71], [0.36, 67], [0.5, 74], [0.72, 71], [0.86, 67], [1, 72], [1, 64]].forEach(([k, n]) => this.tone(NOTE(n!), t + k!, 0.7, 0.12, 'triangle')); break;
+      case 'bike': for (const k of [0, 0.11, 0.34, 0.45]) { this.tone(NOTE(98), t + k, 0.24, 0.08, 'sine'); this.tone(NOTE(98) * 2.76, t + k, 0.12, 0.03, 'sine'); } break;
+      case 'clink': for (const k of [1, 2.32, 4.25]) this.tone(1650 * k, t, 0.3 / k + 0.06, 0.1 / k, 'sine'); this.noise(t, 0.02, 0.25, 4500); break;
+      case 'scuttle': for (let i = 0; i < 9; i++) this.tone(900 + (i % 3) * 260, t + i * 0.045, 0.022, 0.09, 'square', 620); break;
       case 'voice': for (let i = 0; i < 5; i++) this.tone(180 + Math.random() * 170, t + i * 0.075, 0.06, 0.07, 'square', 160 + Math.random() * 160); break;
     }
   }
