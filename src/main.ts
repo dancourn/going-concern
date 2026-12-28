@@ -70,6 +70,7 @@ import { Phone, boxOf, framed, glass, screenH, screenW } from './ui/phone';
 import { morph } from './ui/morph';
 import { Curtain, shown, type Look } from './ui/curtain';
 import { Toasts } from './ui/toast';
+import { Street } from './ui/chatter';
 import { Guide } from './ui/guide';
 import { Bursts, type Pop } from './ui/burst';
 import { unpackPeople } from './render/figures';
@@ -181,6 +182,10 @@ class Game {
     this.s = this.saved ?? this.fresh();
     this.toTitle();
     city.onTap = (t) => this.tapCity(t);
+    this.street = new Street(city, sound, pops, {
+      state: () => this.s, save: () => this.save(), reward: (action) => this.did('ching', action),
+      mood: () => (this.idle && !this.city.visionOn && !curtain.busy && !this.guide.touring ? 'idle' : this.atTitle || this.filming || this.playing || this.growing || this.s.phase !== 'plan' ? 'gone' : 'busy'),
+    });
     city.onCue = (cue) => sound.play(cue);
     document.addEventListener('click', (e) => { if (this.repeated) { this.repeated = false; return; } this.click(e.target as Element); });
     for (const touch of ['pointerup', 'keydown']) document.addEventListener(touch, () => { if (phone?.open ?? true) sound.start(); }); // an iPhone only reports a click on a button, and the music shouldn't wait for one
@@ -262,11 +267,15 @@ class Game {
   }
   private tapCity(t: StageTap): void {
     if (this.atTitle || this.filming || this.playing || this.growing || curtain.busy || this.s.phase !== 'plan' || this.city.visionOn || this.cards.length || !this.guide.allows(document.querySelector(t.kind === 'site' ? `[data-do="site:${t.site}"]` : '#city'))) return;
+    if (t.kind === 'life') return this.guide.touring ? undefined : this.street.greet(t.life);
+    if (t.kind === 'moment') return this.street.help();
     sound.play('tap');
     if (t.kind === 'site') return this.openSite(t.site);
     this.city.focus('corner');
     this.open({ kind: 'rival' });
   }
+  /** People in the street. They keep quiet while a menu is open, and during the tour. */
+  private readonly street: Street;
   private openSite(site: SiteId): void {
     if (this.city.visionOn) this.city.setVision(false, this.s);
     this.city.focus(site);

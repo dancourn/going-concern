@@ -28,7 +28,9 @@ import { Estate } from './estate';
 import { PLOT_AT } from '../content/land';
 import { EmptyLot, FORM, PlayerStall, QUEUE, RivalStall, SPOT, Stall, type RivalSite } from './stalls';
 import { HALF, PITCH, atOnce, type CityModel } from './city';
-import { Crowd, Traffic } from './life';
+import { Bathers, Crowd, Traffic, type Alive } from './life';
+import { StreetMoment } from './moments';
+import type { MomentId } from '../content/moments';
 import { BeachStall } from './beachstalls';
 import { PLACES, blockAt, type Place } from './places';
 import { Sea } from './sea';
@@ -46,11 +48,17 @@ function along(p: readonly number[], k: number): number {
 const TOWER = '-2,-2';
 
 export type Burst = 'coins' | 'jackpot' | 'dust' | 'sparks';
-export type StageTap = { kind: 'site'; site: SiteId } | { kind: 'rival' };
+/** Somebody you tapped, and the shop of yours they are standing near. */
+export interface Passerby { body: Alive; near: SiteId | null }
+export type StageTap = { kind: 'site'; site: SiteId } | { kind: 'rival' } | { kind: 'moment' } | { kind: 'life'; life: Passerby };
 /** `w` and `h` are measured once, when the pin first shows. */
-interface Pin { id: string; at: THREE.Vector3; el: HTMLElement; w: number; h: number; dx: number; dy: number }
+interface Pin { id: string; at: THREE.Vector3; el: HTMLElement; w: number; h: number; dx: number; dy: number; bubble?: { until: number; calls: boolean } }
 interface Box { left: number; right: number; top: number; bottom: number }
 const GAP = 8, EDGE = 16;
+/** How far your finger may miss, in pixels: somebody walking, and something that is happening. How far around a shop people talk about it. */
+const REACH = 34, WIDE_REACH = 58, NEAR = 11;
+/** Where birds land. */
+const PERCHES: Record<CityId, readonly (readonly [number, number])[]> = { lowside: [[6.7, -5.2], [36.6, 24.4], [-24, 36.6], [2, 25], [24.6, -36.4]], costa: [[-5.6, 7], [-4, 24], [36.6, 24], [36, 7.2]] };
 /** The free spot closest to where a name tag wants to be: right there, or up against one of the things in its way. It keeps the side it's on unless another is clearly better, so tags don't flicker. */
 function nearest(x: number, y: number, tag: { w: number; h: number; dx: number; dy: number }, taken: readonly Box[], w: number, h: number): { x: number; y: number } | null {
   const within = (v: number): number => Math.max(EDGE, Math.min(w - EDGE - tag.w, v)), far = (a: number, b: number): number => Math.abs(a - x) * 1.6 + Math.abs(b - y);
@@ -117,7 +125,7 @@ export class Stage {
   private readonly sky = new Sky();
   private place: Place; private city: CityModel; private readonly sea = new Sea(); private crossing: Voyage | null = null;
   private readonly traffic = new Traffic();
-  private readonly crowd = new Crowd();
+  private readonly crowd = new Crowd(); private bathers: Bathers; private moment: StreetMoment | null = null;
   private readonly market = new MarketWeather();
   private readonly composer: EffectComposer; private readonly airPass: AirPass; private readonly bloom: UnrealBloomPass; private readonly grade: ShaderPass;
   private readonly envDay: THREE.Texture;
@@ -153,11 +161,13 @@ export class Stage {
   onLost: () => void = () => {};
   onTap: (t: StageTap) => void = () => {};
 
+  /** The street is on screen, and this many seconds went by. */
+  onBeat: (dt: number) => void = () => {};
   /** Something out there makes a sound. */
   onCue: (sound: Cue) => void = () => {};
 
   constructor(private readonly host: HTMLElement, private readonly labels: HTMLElement, private here: CityId) {
-    this.place = PLACES[here]; this.city = atOnce(this.place.build());
+    this.place = PLACES[here]; this.city = atOnce(this.place.build()); this.bathers = new Bathers(this.city.root);
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }));
     r.debug.checkShaderErrors = import.meta.env.DEV; /* checking makes the browser wait for every program */ r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.setSize(host.clientWidth, host.clientHeight);
     host.append(r.domElement); r.domElement.addEventListener('webglcontextlost', () => this.onLost());
@@ -285,7 +295,7 @@ export class Stage {
     const old = { model: this.city, shops: new Map(this.shops), rivals: new Map(this.rivals) }, stalls = (x: { shops: Shops; rivals: Rivals }): Stall[] => [...[...x.shops.values()].map((v) => v.view), ...x.rivals.values()];
     this.world.remove(next.wings, old.model.root, ...stalls(old).map((v) => v.root)); this.world.add(next.model.root, ...stalls(next).map((v) => v.root));
     this.shops.clear(); next.shops.forEach((v, k) => this.shops.set(k, v)); this.rivals.clear(); next.rivals.forEach((v, k) => this.rivals.set(k, v));
-    this.here = s.city; this.place = PLACES[s.city]; this.city = next.model; this.lit = false; this.busy = this.crowding(s); this.plan(s); this.settle(); this.sync(s, false);
+    this.here = s.city; this.place = PLACES[s.city]; this.city = next.model; this.bathers = new Bathers(next.model.root); this.clearMoment(); this.lit = false; this.busy = this.crowding(s); this.plan(s); this.settle(); this.sync(s, false);
     return () => this.discard(old);
   }
   private discard(x: Pick<Abroad, 'model' | 'shops' | 'rivals'>): void { x.model.dispose(); for (const { view } of x.shops.values()) view.dispose(); for (const v of x.rivals.values()) v.dispose(); }
@@ -298,7 +308,7 @@ export class Stage {
     return { x: ((x0 + x1) / 2) * PITCH, z: ((z0 + z1) / 2) * PITCH, radius: (Math.hypot(x1 - x0 + 1, z1 - z0 + 1) / 2) * PITCH + 8 };
   }
   private settle(): void {
-    const { x, z, radius } = this.ground(); this.sky.frame(x, z, radius); this.crowd.settle(this.place.homes, this.isBuilt); this.stir = 0.3;
+    const { x, z, radius } = this.ground(); this.sky.frame(x, z, radius); this.crowd.settle(this.place.homes, this.isBuilt, PERCHES[this.here], this.here === 'costa'); this.stir = 0.3;
   }
   /** New streets go up piece by piece, with a crane on every block, while the days fly by. */
   async grow(what: Unlock, s: State, day: (k: number) => void): Promise<void> {
@@ -350,6 +360,7 @@ export class Stage {
     this.furnishStreets(s, { shops: this.shops, rivals: this.rivals }, this.world, celebrate);
     const key = JSON.stringify(s.shops.map((x) => [x.site, x.shut, x.last?.sold, x.last?.turnedAway, x.price]));
     if (key !== this.queueSync) { this.queueSync = key; this.crowd.setQueues(s.shops.map((x) => this.queueOf(s, x))); }
+    this.crowd.setStands(s.shops.filter((x) => x.shut === null).map((x) => ({ x: SPOT[x.site].x, z: SPOT[x.site].z, dish: x.dish })));
     this.crowd.setRushers(s.shops.map((x) => ({ x: SPOT[x.site].x, z: SPOT[x.site].z, n: x.shut !== null ? 0 : Math.min(22, Math.round((x.buzz - 1) * 26) + (s.market.mood === 'boom' ? 8 : 0)) })).filter((x) => x.n > 0));
     this.drawFlows(s); if (!this.away) this.pinSites(s); this.stir = Math.max(this.stir, celebrate ? 1.6 : 0.2);
   }
@@ -561,8 +572,41 @@ export class Stage {
   private tapAt(x: number, y: number): void {
     if (this.set || this.travelling) return; const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x / this.host.clientWidth) * 2 - 1, 1 - (y / this.host.clientHeight) * 2), this.cam);
     const targets = [...[...this.shops.values()].map((v) => v.view.root), ...[...this.rivals.values()].map((v) => v.root)], hit = targets.map((o) => ({ o, d: ray.ray.intersectBox(new THREE.Box3().setFromObject(o).expandByScalar(0.8), V(0, 0, 0))?.distanceTo(this.cam.position) })).filter((h) => h.d !== undefined).sort((a, b) => a.d! - b.d!)[0];
-    if (hit) this.onTap(hit.o.userData['tap'] as StageTap);
+    if (hit) return this.onTap(hit.o.userData['tap'] as StageTap);
+    if (!this.crowd.root.visible) return;
+    if (this.moment?.open && [this.moment.at, ...this.moment.guests.map((b) => b.top)].some((p, i) => { const s = this.onScreen(p); return Math.hypot(s.x - x, s.y - y) < (i ? REACH : WIDE_REACH); })) return this.onTap({ kind: 'moment' });
+    const far = (a: Alive): number => { const s = this.onScreen(V(a.top.x, a.top.y - 0.9, a.top.z)); return Math.hypot(s.x - x, s.y - y); };
+    const body = this.living.map((a) => ({ a, d: far(a) })).filter((k) => k.d < REACH).sort((a, b) => a.d - b.d).slice(0, 5).find((k) => this.inSight(k.a.top))?.a;
+    if (body) this.onTap({ kind: 'life', life: { body, near: this.shopBy(body) } });
   }
+
+  // ---- everybody in the street ----
+  private get living(): Alive[] { return [...this.crowd.all, ...this.traffic.cars, ...this.bathers.all].filter((a) => a.shown && a.who !== 'guest'); }
+  /** Where something is on the screen, in pixels. */
+  onScreen(p: THREE.Vector3): { x: number; y: number; behind: boolean } { const v = V(p.x, p.y, p.z).project(this.cam); return { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h, behind: v.z > 1 }; }
+  /** Whether no building stands between you and this point. */
+  private inSight(p: THREE.Vector3): boolean { const way = V(p.x, p.y, p.z).sub(this.cam.position), ray = new THREE.Raycaster(this.cam.position, way.clone().normalize(), 1, way.length() - 1.2); ray.camera = this.cam; return !ray.intersectObjects(this.city.tiles.filter((t) => t.root.visible).map((t) => t.root)).some((h) => h.object instanceof THREE.Mesh && !(h.object.material as THREE.Material).transparent); }
+  private shopBy(a: Alive): SiteId | null { const near = [...this.shops].filter(([, x]) => x.key !== 'empty').map(([site]) => ({ site, d: Math.hypot(SPOT[site].x - a.top.x, SPOT[site].z - a.top.z) })).sort((x, y) => x.d - y.d)[0]; return near && near.d < NEAR ? near.site : null; }
+  /** Somebody on foot you can see right now, well inside the picture. */
+  passerby(): Passerby | null {
+    const seen = this.living.filter((a) => (a.who === 'walker' || a.who === 'line' || a.who === 'kid') && ((s) => !s.behind && s.x > 70 && s.x < this.w - 70 && s.y > this.roof + 70 && s.y < this.floor - 30)(this.onScreen(a.top)));
+    for (let i = 0; i < 6 && seen.length; i++) { const body = seen.splice(Math.floor(Math.random() * seen.length), 1)[0]!; if (this.inSight(body.top)) return { body, near: this.shopBy(body) }; }
+    return null;
+  }
+  /** Puts words over somebody's head for a while. They follow whoever says them, and give way to everything else. A `calls` bubble stays until it is hushed, and is a button. */
+  say(text: string, at: THREE.Vector3, secs: number, calls = false, prize = ''): void {
+    this.hush(calls); const el = document.createElement(calls ? 'button' : 'div'); el.className = `pin chat ${calls ? 'calls' : ''}`; const words = document.createElement('div'); words.textContent = text; el.append(words); if (prize) { const b = document.createElement('b'); b.textContent = prize; words.append(b); } if (calls) el.addEventListener('click', () => this.onTap({ kind: 'moment' }));
+    this.labels.append(el); this.pins.push({ id: '', at, el, w: 0, h: 0, dx: 0, dy: 0, bubble: { until: this.time + secs, calls } });
+  }
+  /** Takes away what somebody said, or what somebody is calling. */
+  hush(calls: boolean): void { for (const p of this.pins.filter((x) => x.bubble?.calls === calls)) this.unpin(p); }
+  get calling(): boolean { return this.pins.some((p) => p.bubble?.calls); }
+  private unpin(p: Pin): void { this.pins.splice(this.pins.indexOf(p), 1); p.el.remove(); }
+  /** People have their umbrellas up. */
+  get raining(): boolean { return this.wet > 0.3; }
+  /** Something happens in the street. */
+  happen(id: MomentId): StreetMoment { this.clearMoment(); const m = this.moment = new StreetMoment(id, this.here); this.crowd.guests = m.guests; this.traffic.parked = m.car; this.world.add(m.root); return m; }
+  clearMoment(): void { const m = this.moment; if (!m) return; this.moment = null; this.crowd.guests = []; this.traffic.parked = null; this.world.remove(m.root); m.dispose(); }
 
   // ---- every frame ----
   private tick(dt: number): void {
@@ -610,7 +654,7 @@ export class Stage {
     for (const v of [...[...this.shops.values()].map((x) => x.view), ...this.rivals.values()]) v.setLamps(light.lamps * (1 - this.vision * 0.6));
     for (const [i, m] of s.ground.entries()) { m.roughness = 1 - this.wet * 0.62; m.color.setScalar(1 - this.wet * 0.42).lerp(new THREE.Color(1.9, 1.95, 2.05), i === 0 ? this.snowing * 0.16 : this.snowing * 0.75); }
     s.tick(this.time, dt, light.lamps); this.sea.tick(dt); this.crossing?.tick(this.cam);
-    this.truck.tick(this.time); this.traffic.tick(dt, rush, light.lamps, this.drivable); this.crowd.tick(dt, rush, this.shot.dist < 60); mood.tick(dt, this.time, this.calm); for (const { view } of this.shops.values()) if (view instanceof PlayerStall) view.hum(this.time);
+    this.truck.tick(this.time); this.traffic.tick(dt, rush, light.lamps, this.drivable); this.onBeat(dt); this.moment?.tick(dt); if (this.moment?.over) this.clearMoment(); this.crowd.tick(dt, rush, this.shot.dist, this.shot.turn, this.wet, light.lamps, this.traffic.walk); this.bathers.tick(dt, this.shot.turn); mood.tick(dt, this.time, this.calm); for (const { view } of this.shops.values()) if (view instanceof PlayerStall) view.hum(this.time);
     const wind = (o: THREE.BufferGeometry, step: number, fall: number, high: number) => { const a = o.attributes['position'] as THREE.BufferAttribute; for (let i = 0; i < a.count; i += step) { let y = a.getY(i) - fall * dt; if (y < 0) y += high; a.setY(i, y); if (step === 2) a.setY(i + 1, y + 1.3); else a.setX(i, a.getX(i) + Math.sin(this.time + i) * dt * 0.35); } a.needsUpdate = true; };
     (this.weather.material as THREE.LineBasicMaterial).opacity = this.wet * 0.36; this.weather.visible = this.wet > 0.02; if (this.weather.visible) wind(this.weather.geometry, 2, 46, 40); (this.snow.material as THREE.PointsMaterial).opacity = this.snowing * 0.8 * (1 - this.vision); this.snow.visible = this.snowing > 0; if (this.snow.visible) wind(this.snow.geometry, 1, 3.2, 40);
     this.weather.position.set(this.shot.at.x, 0, this.shot.at.z); this.snow.position.copy(this.weather.position);
@@ -622,10 +666,20 @@ export class Stage {
     this.cam.fov = fov; this.cam.position.set(at.x + Math.sin(yaw) * flat, at.y + Math.sin(pitch) * dist, at.z + Math.cos(yaw) * flat).add(V(Math.sin(this.time * 61) * this.shake * 0.5, Math.cos(this.time * 73) * this.shake * 0.5, 0)); this.cam.lookAt(at); this.sky.dome.position.copy(this.cam.position); this.sea.follow(this.cam.position);
   }
 
+  /** A bubble floats over a head, next to it, or under it. If there is no room anywhere near, whoever it is keeps quiet. */
+  private placeBubble(p: Pin, b: { until: number; calls: boolean }, taken: Box[]): void {
+    const at = this.onScreen(p.at), x = at.x - p.w / 2, y = at.y - p.h - 9, head: Box = { left: at.x - 6, right: at.x + 6, top: at.y, bottom: at.y + 16 }, spot = at.behind || at.x < 0 || at.x > this.w || at.y < this.roof || at.y > this.floor ? null : nearest(x, y, p, [...taken, head], this.w, this.h), fits = spot !== null && Math.abs(spot.x - x) < p.w / 2 + 34 && Math.abs(spot.y - y) < 110;
+    if (!b.calls && (!fits || this.time > b.until)) return this.unpin(p);
+    p.el.style.visibility = fits ? 'visible' : 'hidden'; if (!fits) return;
+    taken.push({ left: spot.x, right: spot.x + p.w, top: spot.y, bottom: spot.y + p.h }); p.dx = spot.x - x; p.dy = spot.y - y; p.el.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+    p.el.style.setProperty('--tail', `${Math.max(18, Math.min(p.w - 18, at.x - spot.x))}px`); p.el.classList.toggle('under', spot.y > at.y); p.el.classList.toggle('aside', spot.y <= at.y && spot.y + p.h > at.y + 2);
+  }
+
   private placePins(w: number, h: number): void {
     for (const p of this.pins) if (p.w === 0) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; } // all measured before any is moved, so the page settles once
     const taken: Box[] = [{ left: 0, right: w, top: 0, bottom: this.roof }, this.rail, { left: 0, right: w, top: this.floor, bottom: h }];
-    for (const p of this.pins) {
+    for (const p of [...this.pins]) {
+      if (p.bubble) { this.placeBubble(p, p.bubble, taken); continue; }
       const v = p.at.clone().project(this.cam), x = ((v.x + 1) / 2) * w - p.w / 2, y = ((1 - v.y) / 2) * h - p.h / 2, spot = nearest(x, y, p, taken, w, h);
       if (spot) { taken.push({ left: spot.x, right: spot.x + p.w, top: spot.y, bottom: spot.y + p.h }); p.dx = spot.x - x; p.dy = spot.y - y; p.el.style.transform = `translate(${spot.x}px, ${spot.y}px)`; }
       const seen = p.id || (Math.abs(v.x) < 1 && y > this.roof && y + p.h < this.floor); // a sign without a button is only there for what you are looking at
