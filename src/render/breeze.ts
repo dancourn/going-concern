@@ -63,8 +63,8 @@ export function hung(g: THREE.BufferGeometry, top: number, k: number): THREE.Buf
 
 /** Still water in a garden: a net of light on the bottom, rings, and the sun in it now and then. */
 export const pool = (): THREE.MeshStandardMaterial => bend(std({ color: 0x35b4d2, roughness: 0.16, metalness: 0.1 }), 'pool', [], [
-  ['color_fragment', `vec3 spotAt = airAt(); vec2 w = spotAt.xz; float t = air.x, net = pow( 1. - abs( sin( w.x * 1.15 + sin( w.y * .9 + t * .8 ) * 1.3 + t * .3 ) * cos( w.y * 1.05 - t * .35 + sin( w.x * .8 - t * .5 ) * 1.2 ) ), 7. );
-diffuseColor.rgb = mix( diffuseColor.rgb * .9, vec3( .72, .97, 1. ), net * .75 );`],
+  ['color_fragment', `vec3 spotAt = airAt(); vec2 w = spotAt.xz; float t = air.x, net = pow( 1. - abs( sin( w.x * 2.1 + sin( w.y * 1.7 + t * .8 ) * 1.3 + t * .3 ) + cos( w.y * 1.9 - t * .35 + sin( w.x * 1.5 - t * .5 ) * 1.4 ) ) * .5, 9. );
+diffuseColor.rgb = mix( diffuseColor.rgb * .9, vec3( .6, .93, 1. ), net * .55 );`],
   ['emissivemap_fragment', '{ vec2 g = floor( w * 1.6 ), f = fract( w * 1.6 ) - .5; float h = airHash( g ); totalEmissiveRadiance += vec3( 1., .97, .85 ) * smoothstep( .3, 0., length( f ) ) * pow( max( 0., sin( t * ( 1.2 + h ) + h * 40. ) ), 14. ) * step( .55, h ) * directionalLights[ 0 ].color * .5; }'],
 ]);
 

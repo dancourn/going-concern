@@ -60,5 +60,4 @@ export function dressRoof({ x, z, w, d }: { x: number; z: number; w: number; d: 
     const [lx, lz] = at(-0.05, 0.3), span = Math.min(4.4, w * 0.5); for (const e of [-1, 1]) put(rod(0.08, 1.7), M.iron, lx + (e * span) / 2, y + 0.85, lz); put(box(span, 0.05, 0.05), M.paint, lx, y + 1.66, lz, 0, false); put(laundry(span - 0.2, [0xfffaf0, 0xe8452f, 0x7fd0e0, 0xffc22e, 0xfffaf0, 0xff8fae]), cloth, lx, y + 1.66, lz);
     const [sx, sz] = at(0.22, -0.02); put(box(1.7, 0.35, 1.7), M.trim, sx, y + 0.18, sz); put(new THREE.ConeGeometry(1.1, 0.6, 4).rotateY(Math.PI / 4), M.steel, sx, y + 0.64, sz);
   }
-  const [ax, az] = at(0.42, -0.06); put(rod(0.06, 0.9), M.iron, ax, y + 0.45, az); const dish = put(new THREE.SphereGeometry(0.55, 12, 5, 0, Math.PI * 2, 0, 0.95), M.paint, ax, y + 0.72, az, 0.6); dish.rotation.set(1.9, 0.5, 0);
 }
