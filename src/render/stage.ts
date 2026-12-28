@@ -595,7 +595,7 @@ export class Stage {
     for (let i = 0; i < 6 && seen.length; i++) { const body = seen.splice(Math.floor(Math.random() * seen.length), 1)[0]!; if (this.inSight(body.top)) return { body, near: this.shopBy(body) }; }
     return null;
   }
-  /** Puts words over somebody's head for a while. They follow whoever says them, and give way to everything else. A `calls` bubble stays until it is hushed, and is a button. */
+  /** Puts words over somebody's head for a while. They follow whoever says them, and signs make way for them. A `calls` bubble stays until it is hushed, and is a button. */
   say(text: string, at: THREE.Vector3, secs: number, calls = false, prize = ''): void {
     this.hush(calls); const el = document.createElement(calls ? 'button' : 'div'); el.className = `pin chat ${calls ? 'calls' : ''}`; const words = document.createElement('div'); words.textContent = text; el.style.maxWidth = `${Math.min(214, (text.length > 26 ? Math.ceil(text.length / 2) + 3 : 26) * 7.2 + 28)}px`; el.append(words); // two even lines, with no empty paper beside them
     if (prize) { const b = document.createElement('b'); b.textContent = prize; words.append(b); } if (calls) el.addEventListener('click', () => this.onTap({ kind: 'moment' }));
@@ -669,7 +669,7 @@ export class Stage {
     this.cam.fov = fov; this.cam.position.set(at.x + Math.sin(yaw) * flat, at.y + Math.sin(pitch) * dist, at.z + Math.cos(yaw) * flat).add(V(Math.sin(this.time * 61) * this.shake * 0.5, Math.cos(this.time * 73) * this.shake * 0.5, 0)); this.cam.lookAt(at); this.sky.dome.position.copy(this.cam.position); this.sea.follow(this.cam.position);
   }
 
-  /** A bubble floats over a head, next to it, or under it. If there is no room anywhere near, whoever it is keeps quiet. */
+  /** A bubble floats over a head, next to it, or under it. Whoever is off the screen keeps quiet. */
   private placeBubble(p: Pin, b: { until: number; calls: boolean }, taken: Box[]): void {
     const at = this.onScreen(p.at), x = at.x - p.w / 2, y = at.y - p.h - 9, head: Box = { left: at.x - 6, right: at.x + 6, top: at.y, bottom: at.y + 16 }, spot = at.behind || at.x < 0 || at.x > this.w || at.y < this.roof || at.y > this.floor ? null : nearest(x, y, p, [...taken, head], this.w, this.h), fits = spot !== null && Math.abs(spot.x - x) < p.w / 2 + 34 && Math.abs(spot.y - y) < 110;
     if (!b.calls && (!fits || this.time > b.until)) return this.unpin(p);
@@ -680,13 +680,15 @@ export class Stage {
 
   private placePins(w: number, h: number): void {
     for (const p of this.pins) if (p.w === 0) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; } // all measured before any is moved, so the page settles once
-    const taken: Box[] = [{ left: 0, right: w, top: 0, bottom: this.roof }, this.rail, { left: 0, right: w, top: this.floor, bottom: h }];
-    for (const p of [...this.pins]) {
-      if (p.bubble) { this.placeBubble(p, p.bubble, taken); continue; }
+    const taken: Box[] = [{ left: 0, right: w, top: 0, bottom: this.roof }, this.rail, { left: 0, right: w, top: this.floor, bottom: h }], room = taken.length, talk = [...taken];
+    for (const p of [...this.pins]) if (p.bubble) this.placeBubble(p, p.bubble, talk);
+    for (const p of this.pins) {
+      if (p.bubble) continue;
       const v = p.at.clone().project(this.cam), x = ((v.x + 1) / 2) * w - p.w / 2, y = ((1 - v.y) / 2) * h - p.h / 2, spot = nearest(x, y, p, taken, w, h);
       if (spot) { taken.push({ left: spot.x, right: spot.x + p.w, top: spot.y, bottom: spot.y + p.h }); p.dx = spot.x - x; p.dy = spot.y - y; p.el.style.transform = `translate(${spot.x}px, ${spot.y}px)`; }
       const seen = p.id || (Math.abs(v.x) < 1 && y > this.roof && y + p.h < this.floor); // a sign without a button is only there for what you are looking at
       p.el.style.visibility = v.z > 1 || !spot || !seen ? 'hidden' : 'visible';
+      p.el.classList.toggle('yields', spot !== null && talk.slice(room).some((b) => spot.x < b.right && spot.x + p.w > b.left && spot.y < b.bottom && spot.y + p.h > b.top)); // a sign makes way for whoever is talking
     }
   }
 }

@@ -11,3 +11,5 @@
 .calm .chat.calls > div { animation: chat-in .26s var(--spring) both; }
 @keyframes chat-in { from { transform: scale(.4); opacity: 0; } }
 @keyframes chat-call { 0%, 100% { transform: none; } 50% { transform: scale(1.04); } }
+/* A sign makes way for whoever is talking. */
+.pin { transition: filter .25s; } .pin.yields { filter: opacity(0); pointer-events: none; }
