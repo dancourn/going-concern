@@ -9,7 +9,7 @@ import { FACE, canvas, glow, lettering, marble, puff, texture, wood } from './te
  * horizons, railings and shelves stand higher here than they would in life.
  */
 export type SeasideId = 'boardbar' | 'terrace' | 'ferry' | 'callbox' | 'winter' | 'shopsix';
-type At = [number, number, number];
+export type At = [number, number, number];
 /** What sets.ts lends to every room. All six use the lights the office uses (three spots, one with a pattern in it, and a lamp), so the graphics programs are shared. */
 export interface Kit {
   add(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number): THREE.Mesh;
@@ -21,24 +21,37 @@ export interface Kit {
   /** Called every frame with the seconds since you came in. With less motion, only once. */
   move(f: (t: number) => void): void;
   rnd(): number;
+  /** Who is coming. */
+  who: string;
+  /** Light from very far away, with sharp shadows. */
+  sun(color: number, power: number, from: At, to: At, angle: number): void;
+  /** Light from everywhere: from above and from the ground. */
+  fill(above: number, below: number, power: number): void;
+  /** Puts a thing right in front of the lens, on the left (-1), the middle (0) or the right (1), hanging from the top or standing at the bottom. `size` is how much of the scene is photographed, in metres, and `tall` how high that gets on screen, as a share of the free height. */
+  edge(thing: THREE.Object3D, how: Edge): void;
+  /** A soft cloud, to be moved about. */
+  puff(color: number): THREE.Sprite;
 }
-type Room = (k: Kit) => { env: number; expo: number };
+export interface Edge { side: -1 | 0 | 1; top?: boolean; size: number; tall: number }
+/** What a room tells the camera: how much sky it reflects, the color of the light that comes back from behind the lens, the two lights on a person's edges, the air, and how far the camera looks down (0 level, 1 from eye height). */
+export interface Look { env: number; bounce: number; look: { left: number; right: number; air: number; beam: number }; tilt: number }
+export type Room = (k: Kit) => Look;
 type Ctx = CanvasRenderingContext2D;
 
 // ---- shapes ----
 const std = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial(o);
-const box = (w: number, h: number, d: number, r = 0): THREE.BufferGeometry => (r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d));
-const rod = (a: number, b: number, h: number, n = 14): THREE.BufferGeometry => new THREE.CylinderGeometry(a, b, h, n);
-const ball = (r: number, n = 18): THREE.BufferGeometry => new THREE.SphereGeometry(r, n, Math.round(n * 0.7));
-const ring = (r: number, thick: number, arc = Math.PI * 2, n = 40): THREE.BufferGeometry => new THREE.TorusGeometry(r, thick, 10, n, arc);
-const lathe = (points: [number, number][], n = 18): THREE.BufferGeometry => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
-const rope = (points: At[], thick: number, n = 40): THREE.BufferGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), n, thick, 6);
+export const box = (w: number, h: number, d: number, r = 0): THREE.BufferGeometry => (r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d));
+export const rod = (a: number, b: number, h: number, n = 14): THREE.BufferGeometry => new THREE.CylinderGeometry(a, b, h, n);
+export const ball = (r: number, n = 18): THREE.BufferGeometry => new THREE.SphereGeometry(r, n, Math.round(n * 0.7));
+export const ring = (r: number, thick: number, arc = Math.PI * 2, n = 40): THREE.BufferGeometry => new THREE.TorusGeometry(r, thick, 10, n, arc);
+export const lathe = (points: [number, number][], n = 18): THREE.BufferGeometry => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
+export const rope = (points: At[], thick: number, n = 40): THREE.BufferGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), n, thick, 6);
 /** A length of bamboo, standing on its end. */
 const cane = (h: number, r: number): THREE.BufferGeometry => lathe(Array.from({ length: Math.ceil(h / 0.28) }, (_, i): [number, number][] => { const y = i * 0.28; return [[r * 1.16, y], [r, y + 0.03], [r * 0.96, y + 0.14], [r, Math.min(h, y + 0.26)]]; }).flat(), 12);
 const bottle = (h: number, r: number): THREE.BufferGeometry => lathe([[0, 0], [r, 0], [r, h * 0.58], [r * 0.86, h * 0.68], [r * 0.34, h * 0.8], [r * 0.32, h * 0.93], [r * 0.42, h * 0.94], [r * 0.42, h], [0, h]], 16);
 
 /** A palm leaf: a bent rib growing along +x, with leaflets hanging from both sides. */
-function frond(long: number, lift: number, droop: number, rnd: () => number): THREE.BufferGeometry {
+export function frond(long: number, lift: number, droop: number, rnd: () => number): THREE.BufferGeometry {
   const pos: number[] = [], idx: number[] = [], n = 17, rib = (u: number) => new THREE.Vector3(u * long * (1 - 0.12 * u), (lift * u - droop * u * u) * long, 0);
   for (let i = 1; i <= n; i++) for (const s of [-1, 1]) {
     const u = 0.1 + (0.9 * i) / n, base = rib(u), along = rib(u + 0.01).sub(base).normalize(), len = long * 0.46 * Math.sin(Math.PI * Math.min(1, 0.16 + u * 0.78)) * (0.86 + rnd() * 0.28), wide = long * 0.021, k = pos.length / 3;
@@ -77,9 +90,9 @@ export function fuse(root: THREE.Object3D): void {
   }
 }
 
-type Brush = (color: THREE.ColorRepresentation, g: THREE.BufferGeometry, x?: number, y?: number, z?: number, rx?: number, ry?: number, rz?: number) => THREE.Mesh;
+export type Brush = (color: THREE.ColorRepresentation, g: THREE.BufferGeometry, x?: number, y?: number, z?: number, rx?: number, ry?: number, rz?: number) => THREE.Mesh;
 /** Dull, polished, metal, leaf and glass. Each is a single material, whatever the color. */
-function paints({ add }: Kit): Record<'dull' | 'shiny' | 'metal' | 'leaf' | 'glass', Brush> {
+export function paints({ add }: Kit): Record<'dull' | 'shiny' | 'metal' | 'leaf' | 'glass', Brush> {
   const of = (o: THREE.MeshStandardMaterialParameters): Brush => { const m = std({ vertexColors: true, ...o }); return (color, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => add(dye(g, color), m, x, y, z, rx, ry, rz); };
   return { dull: of({ roughness: 0.86 }), shiny: of({ roughness: 0.3 }), metal: of({ roughness: 0.27, metalness: 1 }), leaf: of({ roughness: 0.6, ...DOUBLE }), glass: of({ roughness: 0.06, transparent: true, opacity: 0.72, depthWrite: false }) };
 }
@@ -87,12 +100,12 @@ function paints({ add }: Kit): Record<'dull' | 'shiny' | 'metal' | 'leaf' | 'gla
 function group({ scene }: Kit, x: number, y: number, z: number, ...parts: THREE.Object3D[]): THREE.Group { const g = new THREE.Group(); g.position.set(x, y, z); if (parts.length) g.add(...parts); scene.add(g); return g; }
 const lamp = (color: number, power: number): THREE.MeshStandardMaterial => std({ color: 0, emissive: color, emissiveIntensity: power });
 /** Soft light around many small bulbs, drawn as one piece. */
-function halos({ scene }: Kit, points: At[], size: number, color: number, opacity = 0.6): void {
+export function halos({ scene }: Kit, points: At[], size: number, color: number, opacity = 0.6): void {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
   scene.add(new THREE.Points(g, new THREE.PointsMaterial({ map: texture(glow(), true), color, size, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending })));
 }
 /** A picture that glows by itself: a sign, a dial, a shaft of light. */
-function picture({ add }: Kit, el: HTMLCanvasElement, w: number, h: number, x: number, y: number, z: number, power = 1, clear = false): THREE.Mesh {
+export function picture({ add }: Kit, el: HTMLCanvasElement, w: number, h: number, x: number, y: number, z: number, power = 1, clear = false): THREE.Mesh {
   const o = add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture(el, true), color: new THREE.Color().setScalar(power), transparent: clear, depthWrite: !clear }), x, y, z); o.castShadow = false; return o;
 }
 /** Bulbs on a wire between two points. */
@@ -113,9 +126,9 @@ function far({ add }: Kit, draw: (c: Ctx) => void): THREE.Mesh {
 }
 const wash = (c: Ctx, top: number, low: number, ...stops: [number, string][]): void => { const g = c.createLinearGradient(0, top, 0, low); for (const [at, ink] of stops) g.addColorStop(at, ink); c.fillStyle = g; c.fillRect(-4, low, 8, top - low); };
 /** A soft patch of `ink` (red, green, blue). */
-const haze = (c: Ctx, x: number, y: number, rx: number, ry: number, ink: string, a: number): void => { c.save(); c.translate(x, y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${ink},${a})`); g.addColorStop(0.5, `rgba(${ink},${a * 0.45})`); g.addColorStop(1, `rgba(${ink},0)`); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); };
+export const haze = (c: Ctx, x: number, y: number, rx: number, ry: number, ink: string, a: number): void => { c.save(); c.translate(x, y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${ink},${a})`); g.addColorStop(0.5, `rgba(${ink},${a * 0.45})`); g.addColorStop(1, `rgba(${ink},0)`); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); };
 /** A long cloud, lit from below. */
-function cloud(c: Ctx, rnd: () => number, x: number, y: number, w: number, body: string, lit: string): void {
+export function cloud(c: Ctx, rnd: () => number, x: number, y: number, w: number, body: string, lit: string): void {
   for (let i = 0; i < 11; i++) { const u = i / 5 - 1, r = w * (0.09 + rnd() * 0.08) * (1.1 - u * u * 0.7); haze(c, x + u * w * 0.5, y + r * 0.35, r * 2, r, body, 0.75); }
   for (let i = 0; i < 8; i++) haze(c, x + (rnd() - 0.5) * w * 0.9, y - 0.01 - rnd() * 0.03, w * (0.12 + rnd() * 0.1), w * 0.022, lit, 0.9);
 }
@@ -177,7 +190,7 @@ const boardbar: Room = (k) => {
   dull(0x8a5a34, lathe([[0, 0], [0.05, 0.004], [0.082, 0.05], [0.084, 0.085], [0.07, 0.1], [0.06, 0.09], [0, 0.088]]), 0.3, 1.135, 0.6); dull(0xfffaf0, rod(0.066, 0.066, 0.01), 0.3, 1.228, 0.6); shiny(0xef6a4e, rod(0.006, 0.006, 0.2, 8), 0.32, 1.31, 0.6, 0, 0, -0.35); leaf(0xff5a8a, new THREE.ConeGeometry(0.068, 0.036, 10, 1, true), 0.27, 1.38, 0.61, 0, 0, 0.35); dull(0xc89a62, rod(0.003, 0.003, 0.17, 6), 0.285, 1.3, 0.61, 0, 0, 0.2);
   const key = spot(0xffa54a, 190, [4.4, 3, 1.4], [-0.5, 1.72, -1.4], 0.4, 0.5, true); key.map = palmShade(); move((t) => { key.position.set(4.4 + Math.sin(t * 0.43) * 0.09, 3 + Math.sin(t * 0.61) * 0.07, 1.4); });
   spot(0xff9a50, 70, [2.2, 2.4, -2.2], [0, 1.5, 0], 0.5); spot(0x4ac8c8, 40, [-2.4, 2.6, -1.2], [0, 1.5, 0], 0.5); point(0xffb868, 2.2, 0, 2.25, -0.6, 4); orbs(12, [0xffc070, 0xffe0a0, 0xff9a6a], -4.4, 7, 1, 0.34, 1.9);
-  return { env: 0.3, expo: 0.95 };
+  return { env: 0.3, bounce: 0xb89878, look: { left: 0x7ae0d0, right: 0xffb060, air: 0.06, beam: 0xffc070 }, tilt: 0 };
 };
 
 /** The Grand Hotel's terrace. Everything here costs more than you think, and somebody else owns it. */
@@ -214,7 +227,7 @@ const terrace: Room = (k) => {
   dull(0xfffdf6, box(0.2, 0.014, 0.28), 0.1, 1.19, 0.56, 0, 0.3); metal(0xe8b848, rod(0.006, 0.006, 0.15, 8), 0.14, 1.205, 0.6, 0, 0, Math.PI / 2 - 0.02);
   const key = spot(0xff8a5a, 180, [2.6, 3, -3], [-0.1, 1.45, 0], 0.5, 0.7, true); key.map = palmShade(); move((t) => { key.position.x = 2.6 + Math.sin(t * 0.5) * 0.08; });
   spot(0xff4a7a, 70, [-2.4, 2.8, -1.6], [0, 1.5, 0], 0.5); spot(0xffc090, 50, [2.6, 2.6, 1.8], [0.1, 1.4, -0.6], 0.5); point(0xffa860, 2.6, 0.55, 2.0, -0.9, 4.5); orbs(16, [0xffb060, 0xff8a9a, 0xffd8a0], -4.2, 8, 1.1, 0.36, 1.7);
-  return { env: 0.3, expo: 0.95 };
+  return { env: 0.3, bounce: 0xc8a098, look: { left: 0xff6a90, right: 0xffb478, air: 0.06, beam: 0xffa078 }, tilt: 0 };
 };
 /** One soft light that can hang from something that moves. */
 const halo = (x: number, y: number, z: number, size: number, color: number, a = 0.7): THREE.Sprite => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(glow(), true), color, blending: THREE.AdditiveBlending, depthWrite: false, opacity: a })); o.position.set(x, y, z); o.scale.setScalar(size); return o; };
@@ -253,7 +266,7 @@ const ferry: Room = (k) => {
   dull(0xd8bc7c, rope([[-0.53, 1.36, -1.68], [-0.5, 1.2, -1.62], [-0.52, 1, -1.62]], 0.016), 0, 0, 0); glass(0xfff0d0, ball(0.07), 0.72, 2.24, -1.2); metal(0xd8a040, lathe([[0.09, 0], [0.06, 0.06], [0.02, 0.1], [0.012, 0.3]]), 0.72, 2.29, -1.2); add(ball(0.045), lamp(0xffc070, 6), 0.72, 2.24, -1.2).castShadow = false; halos(k, [[0.72, 2.24, -1.12]], 0.95, 0xffb060, 0.7);
   const key = spot(0xcfe4f0, 230, [1.5, 3.6, -3.6], [-0.05, 1.35, 0], 0.5, 0.6, true); key.map = stencil((c) => { for (const x of [66, 190]) c.fillRect(x, 0, 14, 256); c.fillRect(0, 96, 256, 10); c.shadowBlur = 3; for (let i = 0; i < 60; i++) { c.globalAlpha = 0.5; c.beginPath(); c.arc(rnd() * 256, rnd() * 256, 1 + rnd() * 4, 0, 7); c.fill(); } }); move((t) => { key.position.x = 1.5 + Math.sin(t * 0.55) * 0.14; });
   spot(0xffb868, 70, [2.4, 2.6, 0.6], [0, 1.6, -0.9], 0.6); spot(0x8ac0e8, 60, [-2.4, 2.6, -1.2], [0, 1.5, 0], 0.5); point(0xffb868, 2.4, 0.66, 2.1, -0.9, 4);
-  return { env: 0.3, expo: 0.96 };
+  return { env: 0.3, bounce: 0xa8a090, look: { left: 0xa4d4f4, right: 0xffc070, air: 0.08, beam: 0xc0dcec }, tilt: 0 };
 };
 
 /** A telephone receiver standing on end, 20 cm long. */
@@ -289,7 +302,7 @@ const callbox: Room = (k) => {
   const yours = group(k, 0.24, 2.4, 1.02, ...receiver(shiny, 0x35c4b8), shiny(0x35c4b8, coil([0, 0.94, 0], [0.005, 0.1, 0], 0, 26, 0.011))); for (const o of yours.children.slice(0, 3)) { o.position.y -= 0; } yours.children.forEach((o) => { o.position.y -= 0.98; }); move((t) => { yours.rotation.set(Math.sin(t * 1.1) * 0.02, Math.sin(t * 0.7) * 0.5 + 0.4, Math.sin(t * 1.5) * 0.028); });
   const key = spot(0xb8d8ff, 230, [-1.9, 4.3, -2.7], [0.05, 1.3, 0.1], 0.42, 0.6, true); key.map = stencil((c) => { c.shadowBlur = 2; for (const x of [50, 122, 194]) c.fillRect(x, 0, 9, 256); for (let y = 24; y < 256; y += 58) c.fillRect(0, y, 256, 8); });
   spot(0xff4a70, 80, [2.4, 2.6, -2], [0, 1.5, 0], 0.5); spot(0x4ab8ff, 60, [-2.4, 2, -1], [0, 1.5, 0], 0.5); point(0xffe0a8, 3.4, 0, 2.12, 0.18, 3.6);
-  return { env: 0.26, expo: 0.96 };
+  return { env: 0.26, bounce: 0x9088a0, look: { left: 0x4ab8ff, right: 0xff5a78, air: 0.08, beam: 0xb8d8ff }, tilt: 0 };
 };
 
 /** The promenade in January. */
@@ -319,7 +332,7 @@ const winter: Room = (k) => {
   const bulb = add(ball(0.05), lamp(0xffc070, 7), 0, -0.29, 0); bulb.castShadow = false; const swing = group(k, 0.6, 2.66, -1.16, bulb, metal(0x2a3238, rod(0.005, 0.005, 0.16, 6), 0, -0.08, 0), metal(0x2a3238, lathe([[0.02, 0], [0.05, -0.04], [0.13, -0.12], [0.135, -0.13]].reverse() as [number, number][], 22), 0, -0.14, 0), halo(0, -0.3, 0.06, 1.15, 0xffb060, 0.8));
   const key = spot(0xffc888, 200, [0.6, 2.42, -1.16], [0.1, 1.2, 0.4], 0.95, 0.8, true); key.map = stencil((c) => { c.shadowBlur = 8; c.fillRect(0, 122, 256, 10); c.fillRect(122, 0, 10, 256); }); const glowing = point(0xffb868, 3, 0.6, 2.32, -1, 5); move((t) => { const a = Math.sin(t * 1.15) * 0.2 + Math.sin(t * 2.7) * 0.05; swing.rotation.z = a; for (const l of [key, glowing]) l.position.x = 0.6 + Math.sin(a) * 0.3; key.target.position.x = 0.1 + a * 1.6; });
   spot(0xb4d0e8, 90, [-2.6, 3, -2.2], [0, 1.5, 0], 0.55); spot(0xc8dcec, 60, [2.6, 3, 1.6], [0, 1.4, -1.6], 0.7);
-  return { env: 0.34, expo: 0.95 };
+  return { env: 0.34, bounce: 0xa8a8a4, look: { left: 0xb8dcf4, right: 0xffc078, air: 0.1, beam: 0xffd098 }, tilt: 0 };
 };
 
 /** Number six on the pier, before anybody opened it. Nobody has been in since that January. */
@@ -346,7 +359,7 @@ const shopsix: Room = (k) => {
   const dust: number[] = []; for (let i = 0; i < 220; i++) dust.push((rnd() - 0.5) * 3.4, 0.8 + rnd() * 2.2, 0.8 - rnd() * 3); const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dust, 3)); const floating = new THREE.Points(dg, new THREE.PointsMaterial({ map: texture(glow(), true), color: 0xffe2a8, size: 0.03, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(floating); move((t) => { floating.position.set(Math.sin(t * 0.11) * 0.2, Math.sin(t * 0.17) * 0.12, 0); floating.rotation.y = Math.sin(t * 0.05) * 0.1; });
   const key = spot(0xffc878, 260, [2.5, 4.3, -4.2], [-0.1, 1.2, 0.1], 0.36, 0.35, true); key.map = stencil((c) => { c.shadowBlur = 3; c.fillRect(0, 0, 256, 256); c.shadowBlur = 0; c.fillStyle = '#fff'; for (const [x, w, y, h] of [[18, 9, 20, 220], [52, 26, 40, 190], [92, 7, 0, 256], [116, 40, 34, 200], [170, 12, 60, 190], [196, 30, 20, 160], [238, 8, 0, 256]] as const) c.fillRect(x, y, w, h); });
   spot(0xffb060, 80, [2.2, 2.4, -2], [0, 1.5, 0], 0.5); spot(0xffdca0, 60, [-2.2, 3, 0.8], [-0.4, 1.8, -2.2], 0.6); point(0xffc070, 1.6, 0.8, 2, -1.7, 4);
-  return { env: 0.3, expo: 0.95 };
+  return { env: 0.3, bounce: 0xa08c68, look: { left: 0xffe8b8, right: 0xffb458, air: 0.12, beam: 0xffcc80 }, tilt: 0 };
 };
 
 export const SEASIDE: Record<SeasideId, Room> = { boardbar, terrace, ferry, callbox, winter, shopsix };
