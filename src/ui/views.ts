@@ -235,7 +235,7 @@ function forkCard(s: State, e: GameEvent, side: number | null): string {
 }
 /** What you decided, and what it does from now on. */
 export function verdictCard(side: number, text: string, label: string, gains: string[], loses: string[], chips: string[]): string {
-  return `<div class="vow col v${side}" data-key="verdict" data-leave="iris"><div><span class="rank">You decided</span><h2>${label}</h2><p class="tale">${rich(text)}</p><div class="since"><small>From now on</small>${gains.map((x) => `<p class="good">${rich(x)}</p>`).join('')}${loses.map((x) => `<p class="bad">${rich(x)}</p>`).join('')}</div><p class="chips">${chips.join('')}</p><p class="echo">The city will not forget this.</p><button class="go" data-do="continue">Live with it</button></div></div>`;
+  return `<div class="vow tall v${side}" data-key="verdict" data-leave="iris"><div><span class="rank">You decided</span><h2>${label}</h2><p class="tale">${rich(text)}</p><div class="since"><small>From now on</small>${gains.map((x) => `<p class="good">${rich(x)}</p>`).join('')}${loses.map((x) => `<p class="bad">${rich(x)}</p>`).join('')}</div><p class="chips">${chips.join('')}</p><p class="echo">The city will not forget this.</p></div><button class="go" data-do="continue">Live with it</button></div>`;
 }
 /** The city has made up its mind about you. */
 export function rankCard(s: State, t: Trait, rank: 1 | 2 | 3): string {
@@ -280,7 +280,7 @@ ${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), prof
 /** A letter, and the start of the next part of the story. */
 export function chapterCard(s: State, n: number): string {
   const c = CHAPTERS[n]!;
-  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${rich(c.opening)}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from ${c.by === 'morty' ? 'your uncle' : CAST[c.by].name}</small><p>${rich(say(c.letter, s))}</p><b>${CAST[c.by].name.split(' ')[0]}</b></div><s></s></div><p class="task"><b>Now</b>${c.aim}</p></div><button class="go" data-do="continue">Fold it away</button></div>`;
+  return `<div class="first tall chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${rich(c.opening)}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from ${c.by === 'morty' ? 'your uncle' : CAST[c.by].name}</small><p>${rich(say(c.letter, s))}</p><b>${CAST[c.by].name.split(' ')[0]}</b></div><s></s></div><p class="task"><b>Now</b>${c.aim}</p></div><button class="go" data-do="continue">Fold it away</button></div>`;
 }
 export function outfitCard(s: State): string {
   const o = OUTFITS.find((x) => x.id === s.outfit)!;
@@ -311,7 +311,7 @@ export function levelCard(s: State, level: number): string {
 }
 /** A photograph, held up to the light. */
 export function photoCard(s: State, x: Photo, rank: string, did = ''): string {
-  return `<div class="first memory" data-key="memory" data-leave="fade"><div class="col"><span class="rank">${rank}</span>${did && because(did)}<div class="snap large" data-lands="420"><div class="view">${pic(x.photo)}</div></div><h2>${x.name}</h2><p>${rich(say(x.line, s))}</p><button class="go" data-do="continue">Put it in the shoebox</button></div></div>`;
+  return `<div class="first tall memory" data-key="memory" data-leave="fade"><div class="col"><span class="rank">${rank}</span>${did && because(did)}<div class="snap large" data-lands="420"><div class="view">${pic(x.photo)}</div></div><h2>${x.name}</h2><p>${rich(say(x.line, s))}</p></div><button class="go" data-do="continue">Put it in the shoebox</button></div>`;
 }
 /** One of the five is back. */
 export function wonCard(s: State, site: SiteId): string {
