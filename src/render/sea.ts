@@ -19,11 +19,14 @@ function water(): THREE.DataTexture {
   const t = new THREE.DataTexture(new Uint8Array(px.buffer), N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
+/** Little stars of sunlight that come and go on the water, twice over at two sizes. */
+export const GLINT = 'float glint( vec2 p, float t ) { float s = 0.; for ( int i = 0; i < 2; i ++ ) { vec2 g = floor( p ), f = fract( p ) - .5; float h = fract( sin( dot( g, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ), k = fract( h * 71.7 ); vec2 q = abs( f - vec2( h, k ) * .5 + .25 ); s += step( .6, fract( h * 13.1 ) ) * pow( max( 0., sin( t * ( .9 + k ) + h * 44. ) ), 16. ) * ( smoothstep( .13, 0., length( q ) ) + smoothstep( .3, 0., q.x + q.y * 9. ) + smoothstep( .3, 0., q.y + q.x * 9. ) ); p = p * .62 + 17.3; } return min( s, 1.6 ); }';
 /** Everything the water looks like. It borrows its reflections from the fog and the sun, so it follows the time of day by itself. */
 const HEAD = `
 #undef USE_ENVMAP
 uniform sampler2D water; uniform float clock; uniform vec2 shift; uniform vec4 keel, wake; varying vec3 vSea;
-const mat2 WIDE = mat2( 3., 1., -1., 3. ) / 120., FINE = mat2( -5., 8., 8., 5. ) / 120.;`;
+const mat2 WIDE = mat2( 3., 1., -1., 3. ) / 120., FINE = mat2( -5., 8., 8., 5. ) / 120.;
+${GLINT}`;
 const WATER = `
 vec2 spot = vSea.xz - shift; vec3 gaze = normalize( cameraPosition - vSea ); float away = length( vViewPosition ), out_ = smoothstep( 70., 250., length( vSea.xz ) );
 vec4 swell = texture2D( water, WIDE * spot + clock * vec2( .011, .007 ) ), chop = texture2D( water, FINE * spot - clock * vec2( .021, -.013 ) );
@@ -45,7 +48,7 @@ const SHINE = `
 vec3 sun = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ), bounce = reflect( - gaze, up ), low = normalize( vec3( sun.x, min( sun.y, .15 ), sun.z ) );
 float skim = ( .03 + .97 * pow( 1. - max( dot( gaze, up ), 0. ), 5. ) ) * ( 1. - froth * .8 ), aim = max( dot( bounce, low ), 0. );
 vec3 sky = mix( fogColor * 1.06, fogColor * vec3( .5, .78, 1.1 ), smoothstep( .0, .7, bounce.y ) );
-outgoingLight = mix( outgoingLight, sky, skim * .85 ) + min( directionalLights[ 0 ].color, vec3( 2.6 ) ) * ( pow( aim, 24. ) * .035 + pow( aim, 320. ) * 1.2 ) * ( 1. - froth );`;
+outgoingLight = mix( outgoingLight, sky, skim * .85 ) + min( directionalLights[ 0 ].color, vec3( 2.6 ) ) * ( pow( aim, 24. ) * .035 + pow( aim, 320. ) * 1.2 + glint( spot * .42, clock ) * smoothstep( .42, .62, swell.a ) * ( 1. - out_ * .6 ) * .55 ) * ( 1. - froth );`;
 
 /** The open sea, everywhere there is no land. It follows the camera, so it never ends. `shift` moves the waves with the world when the world is moved. */
 export class Sea {

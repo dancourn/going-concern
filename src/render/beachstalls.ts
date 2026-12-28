@@ -21,8 +21,8 @@ export class BeachStall extends PlayerStall {
   }
   /** The lit inside of a stand, behind the counter. */
   private inside(w: number, h: number, y: number, z: number): void {
-    const warm = new THREE.MeshStandardMaterial({ color: 0x5a3820, emissive: 0xffa858, emissiveIntensity: 0.4, roughness: 0.9 }); warm.userData = { power: 0.9 }; this.glowing.push(warm);
-    this.add(box(w, h, 0.06), warm, 0, y, z).castShadow = false; this.add(box(w * 0.94, 0.05, 0.26), this.tone(INK), 0, y + h * 0.12, z + 0.16);
+    const warm = new THREE.MeshStandardMaterial({ color: 0xd8985a, emissive: 0xffa858, emissiveIntensity: 0.4, roughness: 0.9 }); warm.userData = { power: 0.9 }; this.glowing.push(warm);
+    this.add(box(w, h, 0.06), warm, 0, y, z).castShadow = false; this.add(box(w * 0.94, 0.05, 0.26), this.tone(0x6a4028), 0, y + h * 0.12, z + 0.16);
     for (let i = 0; i < 7; i++) this.add(rod(0.055, 0.2 + (i % 3) * 0.05, 10), this.tone([SUN, MEAT, TEAL, CREAM][i % 4]!), -w * 0.4 + i * w * 0.13, y + h * 0.12 + 0.13, z + 0.16);
   }
   private lifebuoy(x: number, y: number, z: number, r: number): void { for (let i = 0; i < 8; i++) { const a = this.add(new THREE.TorusGeometry(r, r * 0.28, 8, 5, Math.PI / 4), this.tone(i % 2 ? 0xe8402c : WHITE), x, y, z); a.rotation.z = (i * Math.PI) / 4; } }

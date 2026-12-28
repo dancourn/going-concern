@@ -90,27 +90,49 @@ export function facade(wall: Wall, color: string, seed: number): FacadeMaps {
 }
 
 export interface SurfaceMaps { map: HTMLCanvasElement; rough: HTMLCanvasElement; normal: HTMLCanvasElement }
-/** Bare asphalt, or with `streets` one whole block of it, with the streets running round the edge: tires have polished their lanes, dirt has collected in the gutters, and somebody keeps digging it up. */
-function tar(streets: boolean): SurfaceMaps {
-  const rnd = seeded(3), S = streets ? 1024 : N, u = S / 30;
-  const map = canvas(S, S, (c) => {
-    c.fillStyle = '#3a3a3c'; c.fillRect(0, 0, S, S);
-    if (streets) {
-      const lane = (across: number, wide: number, ink: string): void => { for (const turn of [false, true]) { const x = across * u, g = turn ? c.createLinearGradient(0, x - wide * u, 0, x + wide * u) : c.createLinearGradient(x - wide * u, 0, x + wide * u, 0); g.addColorStop(0, `rgba(${ink},0)`); g.addColorStop(0.5, `rgba(${ink},1)`); g.addColorStop(1, `rgba(${ink},0)`); c.fillStyle = g; if (turn) c.fillRect(0, x - wide * u, S, wide * 2 * u); else c.fillRect(x - wide * u, 0, wide * 2 * u, S); } };
-      c.globalAlpha = 0.3; for (const e of [-1, 1]) for (const t of [1.45, 2.95]) lane(15 + e * t, 0.55, '20,20,26'); for (const e of [-1, 1]) lane(15 + e * 2.2, 0.5, '120,116,112'); c.globalAlpha = 0.5; for (const e of [-1, 1]) lane(15 + e * 4.4, 0.6, '16,14,14'); c.globalAlpha = 1;
-      for (let i = 0; i < 9; i++) { const along = rnd() * S, across = (15 + (rnd() - 0.5) * 7) * u, w = (0.8 + rnd() * 2.4) * u, h = (0.6 + rnd() * 1.2) * u, turn = i % 2 === 0, [x, y, a, b] = turn ? [along, across, w, h] : [across, along, h, w]; c.fillStyle = `rgba(${rnd() < 0.6 ? '22,22,26' : '96,94,94'},.4)`; c.fillRect(x, y, a, b); c.strokeStyle = 'rgba(12,12,14,.6)'; c.lineWidth = 2; c.strokeRect(x, y, a, b); }
-    }
-    speckle(c, S, S, rnd, streets ? 40000 : 26000, streets ? 1.3 : 1.8, 0.4, 0.16); stains(c, S, S, rnd, 16, 0.3);
-    c.strokeStyle = 'rgba(12,12,14,.7)'; c.lineWidth = 1.2; for (let i = 0; i < (streets ? 16 : 6); i++) { let x = rnd() * S, y = rnd() * S; const dx = rnd() < 0.5 ? 1 : 0; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 12; k++) { x += (rnd() - (dx ? 0.1 : 0.5)) * 18; y += (rnd() - (dx ? 0.5 : 0.1)) * 18; c.lineTo(x, y); } c.stroke(); }
+/** Bare asphalt. */
+function tar(): SurfaceMaps {
+  const rnd = seeded(3);
+  const map = canvas(N, N, (c) => {
+    c.fillStyle = '#3a3a3c'; c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 26000, 1.8, 0.4, 0.16); stains(c, N, N, rnd, 16, 0.3);
+    c.strokeStyle = 'rgba(12,12,14,.7)'; c.lineWidth = 1.2; for (let i = 0; i < 6; i++) { let x = rnd() * N, y = rnd() * N; const dx = rnd() < 0.5 ? 1 : 0; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 12; k++) { x += (rnd() - (dx ? 0.1 : 0.5)) * 18; y += (rnd() - (dx ? 0.5 : 0.1)) * 18; c.lineTo(x, y); } c.stroke(); }
   });
-  const rough = canvas(N, N, (c) => { c.fillStyle = grey(205); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 9000, 2, 0.2, 0.2); for (let i = 0; i < 9; i++) { const x = rnd() * N, y = rnd() * N; c.save(); c.translate(x, y); c.scale(1 + rnd() * 1.6, 0.6 + rnd() * 0.6); const g = c.createRadialGradient(0, 0, 0, 0, 0, 58); g.addColorStop(0, grey(18)); g.addColorStop(0.7, grey(34, 0.9)); g.addColorStop(1, grey(120, 0)); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); c.restore(); } });
-  const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(128); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 24000, streets ? 7 : 2, 0.5, 0.4); }), 1.1);
+  const rough = canvas(N, N, (c) => { c.fillStyle = grey(205); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 9000, 2, 0.2, 0.2); puddles(c, rnd); });
+  const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(128); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 24000, 2, 0.5, 0.4); }), 1.1);
   return { map, rough, normal };
 }
-/** Painted once, because both cities are paved with it. */
+/** Smooth hollows where the rain stays. */
+function puddles(c: Ctx, rnd: () => number): void { for (let i = 0; i < 9; i++) { const x = rnd() * N, y = rnd() * N; c.save(); c.translate(x, y); c.scale(1 + rnd() * 1.6, 0.6 + rnd() * 0.6); const g = c.createRadialGradient(0, 0, 0, 0, 0, 58); g.addColorStop(0, grey(18)); g.addColorStop(0.7, grey(34, 0.9)); g.addColorStop(1, grey(120, 0)); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); c.restore(); } }
+/** One whole block of road, with the streets running round the edge. From up here a road is only big soft shapes: lighter where tires have polished it, darker along the gutter. */
+function lanes(): SurfaceMaps {
+  const rnd = seeded(3), S = 512, u = S / 30;
+  const map = canvas(S, S, (c) => {
+    c.fillStyle = '#56545c'; c.fillRect(0, 0, S, S);
+    const lane = (across: number, wide: number, ink: string): void => { for (const turn of [false, true]) { const x = across * u, g = turn ? c.createLinearGradient(0, x - wide * u, 0, x + wide * u) : c.createLinearGradient(x - wide * u, 0, x + wide * u, 0); g.addColorStop(0, `rgba(${ink},0)`); g.addColorStop(0.5, `rgba(${ink},1)`); g.addColorStop(1, `rgba(${ink},0)`); c.fillStyle = g; if (turn) c.fillRect(0, x - wide * u, S, wide * 2 * u); else c.fillRect(x - wide * u, 0, wide * 2 * u, S); } };
+    c.globalAlpha = 0.22; for (const e of [0, 30]) for (const d of [-1, 1]) lane(e + d * 2.2, 1.7, '150,144,142'); c.globalAlpha = 0.34; for (const e of [0, 30]) for (const d of [-1, 1]) lane(e + d * 4.3, 0.7, '34,30,40'); c.globalAlpha = 1;
+    speckle(c, S, S, rnd, 5000, 1.6, 0.07, 0.06); stains(c, S, S, rnd, 10, 0.12);
+  });
+  const rough = canvas(N, N, (c) => { c.fillStyle = grey(205); c.fillRect(0, 0, N, N); puddles(c, rnd); });
+  const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(128); c.fillRect(0, 0, N, N); speckle(c, N, N, rnd, 24000, 7, 0.5, 0.4); }), 0.7);
+  return { map, rough, normal };
+}
+/** Big warm paving stones, each a shade of its own. */
+export function flagstones(): SurfaceMaps {
+  const rnd = seeded(12), rows = 4, k = N / rows;
+  const stones = (draw: (x: number, y: number, w: number) => void): void => { for (let j = 0; j < rows; j++) for (let i = 0; i < 4; i++) draw(((i + (j % 2) / 2) % 4) * k, j * k, k); };
+  const map = canvas(N, N, (c) => {
+    c.fillStyle = '#9c8f86'; c.fillRect(0, 0, N, N);
+    stones((x, y, w) => { const v = rnd(); c.fillStyle = `hsl(${24 + rnd() * 14},${13 + rnd() * 9}%,${70 + (v - 0.5) * 13}%)`; for (const wrap of [0, -N]) { c.beginPath(); c.roundRect(x + wrap + 3, y + 3, w - 6, k - 6, 9); c.fill(); } });
+    speckle(c, N, N, rnd, 1600, 2.4, 0.05, 0.06); stains(c, N, N, rnd, 10, 0.07);
+  });
+  const rough = canvas(N, N, (c) => { c.fillStyle = grey(205); c.fillRect(0, 0, N, N); stains(c, N, N, rnd, 12, 0.6); });
+  const normal = relief(canvas(N, N, (c) => { c.fillStyle = grey(90); c.fillRect(0, 0, N, N); c.fillStyle = grey(180); stones((x, y, w) => { for (const wrap of [0, -N]) { c.beginPath(); c.roundRect(x + wrap + 3, y + 3, w - 6, k - 6, 9); c.fill(); } }); }), 1.4);
+  return { map, rough, normal };
+}
+/** Painted once, because more than one place is paved with it. */
 const once = <T>(make: () => T): (() => T) => { let had: T | null = null; return () => (had ??= make()); };
-export const asphalt = once(() => tar(false));
-export const streets = once(() => tar(true));
+export const asphalt = once(tar);
+export const streets = once(lanes);
 export const paving = once((): SurfaceMaps => {
   const rnd = seeded(8), k = N / 4;
   const slabs = (c: Ctx, base: number, vary: number, joint: string, jw: number) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.fillStyle = grey(base + (rnd() - 0.5) * vary); c.fillRect(i * k, j * k, k, k); } c.fillStyle = joint; for (let i = 0; i < 4; i++) { c.fillRect(i * k, 0, jw, N); c.fillRect(0, i * k, N, jw); } };
@@ -140,23 +162,50 @@ export function lettering(text: string, w: number, h: number, ink: string, bg: s
   });
 }
 
-/** A lit shop interior seen through glass. Used as both paint and light. */
-export function storefront(name: string, accent: string, seed: number, w = 1024, h = 420): { map: HTMLCanvasElement; lit: HTMLCanvasElement } {
-  const rnd = seeded(seed);
-  const glass = { x: 40, y: 120, w: w - 80, h: h - 150 }, door = w * (0.25 + rnd() * 0.5);
-  const inside = (c: Ctx) => {
-    const g = c.createLinearGradient(0, glass.y, 0, glass.y + glass.h); g.addColorStop(0, '#ffdca4'); g.addColorStop(0.45, '#c98a4c'); g.addColorStop(1, '#4a2a18'); c.fillStyle = g; c.fillRect(glass.x, glass.y, glass.w, glass.h);
-    for (let s = 0; s < 3; s++) { const y = glass.y + 52 + s * 56; c.fillStyle = 'rgba(38,20,12,.75)'; c.fillRect(glass.x, y, glass.w, 5); for (let x = glass.x + 8; x < glass.x + glass.w - 18; x += 13 + rnd() * 18) { const bh = 16 + rnd() * 24; c.fillStyle = `hsla(${rnd() * 60},${30 + rnd() * 40}%,${18 + rnd() * 40}%,.9)`; c.fillRect(x, y - bh, 8 + rnd() * 9, bh); } }
-    for (let i = 0; i < 6; i++) { const x = glass.x + (i + 0.5) * (glass.w / 6), g2 = c.createRadialGradient(x, glass.y + 20, 0, x, glass.y + 20, 80); g2.addColorStop(0, 'rgba(255,244,214,1)'); g2.addColorStop(0.12, 'rgba(255,226,170,.75)'); g2.addColorStop(1, 'rgba(255,200,130,0)'); c.fillStyle = g2; c.fillRect(x - 80, glass.y, 160, 110); }
-    for (let i = 0; i < 3; i++) { const x = glass.x + rnd() * glass.w * 0.9; c.fillStyle = 'rgba(16,9,7,.9)'; c.beginPath(); c.ellipse(x, glass.y + 112, 12, 15, 0, 0, 7); c.fill(); c.beginPath(); c.roundRect(x - 24, glass.y + 128, 48, 190, 18); c.fill(); }
+/** What a shop sells. It decides what stands in the window, what hangs over the corner, and what is put out on the pavement. */
+export type Trade = 'laundry' | 'keys' | 'noodles' | 'pawn' | 'books' | 'gym' | 'plants' | 'hats' | 'bread' | 'movies' | 'homes' | 'offices';
+/** The things in a shop window, big enough to be recognized from the other side of town. */
+const GOODS: Record<Trade, string[]> = { laundry: ['#ffffff', '#ff8fa0', '#7fd0e0', '#ffd25a'], keys: ['#f5c23a', '#e8973a', '#d8dfe4'], noodles: ['#e8432e', '#ffd25a', '#fff3dc'], pawn: ['#c8783a', '#f5c23a', '#7f9fb8'], books: ['#e8573e', '#3f8fd0', '#f5c23a', '#4fae7a', '#a86ac0'], gym: ['#3a4a5a', '#e8573e', '#d8dfe4'], plants: ['#5fbf5a', '#8fd06a', '#ff8fa0'], hats: ['#d8588a', '#f5c23a', '#3f8fd0', '#fff3dc'], bread: ['#e8a850', '#c8783a', '#f5cf8a'], movies: ['#f5c23a', '#e8432e', '#3f8fd0'], homes: ['#ff9f7a', '#7fd0e0', '#f5c23a'], offices: ['#d8dfe4', '#5fbf5a', '#7fb0d0'] };
+/** The front of a shop: a broad sign, and warm windows with something in them. Used as both paint and light. */
+export function shopfront(name: string, accent: string, trade: Trade, seed: number, w = 768, h = 256): { map: HTMLCanvasElement; lit: HTMLCanvasElement } {
+  const sign = 86, sill = h - 40, bays = 4, gap = 16, bw = (w - gap * (bays + 1)) / bays, door = 1 + (seed % 2);
+  const draw = (c: Ctx, light: boolean): void => {
+    const rnd = seeded(seed), frame = light ? '#000' : '#fff3dc'; c.fillStyle = light ? '#000' : accent; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < bays; i++) {
+      const x = gap + i * (bw + gap), y = sign + 12, low = i === door ? h - 6 : sill, bh = low - y; c.fillStyle = frame; c.fillRect(x - 6, y - 6, bw + 12, bh + 12);
+      const g = c.createLinearGradient(0, y, 0, low); g.addColorStop(0, '#fff0bf'); g.addColorStop(0.55, '#ffc46e'); g.addColorStop(1, '#d9803e'); c.fillStyle = g; c.fillRect(x, y, bw, bh);
+      if (i === door) { c.fillStyle = light ? '#5a3010' : accent; c.fillRect(x + bw * 0.22, y, bw * 0.56, bh); c.fillStyle = '#fff0bf'; c.fillRect(x + bw * 0.3, y + 10, bw * 0.4, bh * 0.6); c.fillStyle = '#f5c23a'; c.fillRect(x + bw * 0.66, y + bh * 0.72, 7, 12); continue; }
+      for (let s = 0; s < 2; s++) { const shelf = y + bh * (s ? 0.98 : 0.5); c.fillStyle = 'rgba(110,56,24,.8)'; c.fillRect(x, shelf - 5, bw, 6); for (let k = 0, at = x + 12; at < x + bw - 26; k++) { const gw = 18 + rnd() * 16, gh = bh * (0.22 + rnd() * 0.14); c.fillStyle = GOODS[trade][Math.floor(rnd() * GOODS[trade].length)]!; c.beginPath(); c.roundRect(at, shelf - 5 - gh, gw, gh, trade === 'books' ? 1 : [gw / 2, gw / 2, 3, 3]); c.fill(); at += gw + (trade === 'books' ? 2 : 9); } }
+      if (!light) { c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.moveTo(x + bw * 0.12, y); c.lineTo(x + bw * 0.34, y); c.lineTo(x + bw * 0.14, low); c.lineTo(x, low); c.lineTo(x, y + bh * 0.4); c.fill(); }
+    }
+    if (!light) { c.fillStyle = 'rgba(20,10,30,.24)'; c.fillRect(0, 0, w, sign); c.fillStyle = '#fff3dc'; c.fillRect(0, sign - 5, w, 5); }
+    c.drawImage(lettering(name, w - 24, sign + 6, '#fff3dc', null), 12, -1);
   };
-  const frame = (c: Ctx, ink: string) => { c.fillStyle = ink; for (let x = glass.x; x <= glass.x + glass.w; x += glass.w / 5) c.fillRect(x - 5, glass.y, 10, glass.h); c.fillRect(door - 6, glass.y, 9, glass.h); c.fillRect(door + 96, glass.y, 9, glass.h); c.fillRect(glass.x, glass.y + 44, glass.w, 6); };
-  const sign = lettering(name, w - 80, 92, '#f6e7c8', null);
-  return {
-    map: canvas(w, h, (c) => { c.fillStyle = accent; c.fillRect(0, 0, w, h); speckle(c, w, h, rnd, 5000, 2, 0.2, 0.08); inside(c); c.fillStyle = 'rgba(8,10,14,.45)'; c.fillRect(glass.x, glass.y, glass.w, glass.h); frame(c, '#15110e'); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(30, 10, w - 60, 98); c.drawImage(sign, 40, 12); }),
-    lit: canvas(w, h, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); inside(c); frame(c, '#000'); c.drawImage(sign, 40, 12); }),
-  };
+  return { map: canvas(w, h, (c) => draw(c, false)), lit: canvas(w, h, (c) => draw(c, true)) };
 }
+
+/** Where each trade sits on the sheet of round shop signs. */
+export const BADGES: readonly Trade[] = ['laundry', 'keys', 'noodles', 'pawn', 'books', 'gym', 'plants', 'hats', 'bread', 'movies', 'homes', 'offices'];
+/** The round signs that hang over the shops, four by three: one plain picture each, no words. */
+export const badges = (): HTMLCanvasElement => canvas(1024, 768, (c) => {
+  const CREAM = '#fff3dc', INK = '#2b2a4c', blob = (ink: string, ...r: [number, number, number, number, number?][]): void => { c.fillStyle = ink; for (const [x, y, w, h, q] of r) { c.beginPath(); c.roundRect(x, y, w, h, q ?? 0); c.fill(); } }, disc = (ink: string, ...r: [number, number, number][]): void => { c.fillStyle = ink; for (const [x, y, q] of r) { c.beginPath(); c.arc(x, y, q, 0, 7); c.fill(); } };
+  const poly = (ink: string, ...p: [number, number][]): void => { c.fillStyle = ink; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
+  const art: Record<Trade, [string, () => void]> = {
+    laundry: ['#1f9e9a', () => { blob(CREAM, [-62, -70, 124, 140, 16]); disc(INK, [0, 14, 46]); disc('#7fd8ee', [0, 14, 36]); disc('#ffffff', [-12, 4, 10], [12, 24, 7], [10, 0, 5]); disc('#e8432e', [-38, -52, 8]); disc('#f5c23a', [-14, -52, 8]); }],
+    keys: ['#2f6fb8', () => { disc('#f5c23a', [-34, 0, 42]); disc('#2f6fb8', [-40, 0, 18]); blob('#f5c23a', [0, -12, 84, 24, 6], [44, 6, 16, 30, 4], [68, 6, 16, 24, 4]); }],
+    noodles: ['#d63a2a', () => { c.strokeStyle = '#ffd25a'; c.lineWidth = 11; for (const x of [-34, -10, 14, 38]) { c.beginPath(); c.moveTo(x, 4); c.quadraticCurveTo(x + 16, -20, x, -44); c.stroke(); } c.fillStyle = CREAM; c.beginPath(); c.arc(0, 2, 68, 0, Math.PI); c.fill(); blob(INK, [-76, -4, 152, 12, 6]); poly('#c8783a', [26, -84], [38, -80], [-6, 4], [-16, 4]); }],
+    pawn: ['#2e8a5e', () => { disc('#f5c23a', [-40, -14, 32], [40, -14, 32], [0, 44, 32]); blob('#f5c23a', [-44, -70, 88, 14, 6]); disc('#ffe9a0', [-50, -24, 8], [30, -24, 8], [-10, 34, 8]); }],
+    books: ['#5a4fb0', () => { blob('#e8573e', [-66, 24, 132, 34, 6]); blob(CREAM, [-54, 32, 120, 18]); blob('#f5c23a', [-54, -14, 116, 34, 6]); blob(CREAM, [-54, -6, 104, 18]); blob('#4fc0a0', [-64, -52, 112, 34, 6]); blob(CREAM, [-52, -44, 100, 18]); }],
+    gym: ['#e06a2a', () => { blob(INK, [-84, -30, 22, 60, 8], [62, -30, 22, 60, 8], [-60, -48, 26, 96, 8], [34, -48, 26, 96, 8]); blob(CREAM, [-36, -11, 72, 22, 6]); }],
+    plants: ['#f0a838', () => { disc('#3f9a4a', [-28, -34, 32], [28, -34, 32], [0, -62, 32]); disc('#7fce5a', [0, -28, 30]); poly('#c8542e', [-44, 6], [44, 6], [32, 74], [-32, 74]); blob('#e8704a', [-52, -4, 104, 22, 6]); }],
+    hats: ['#b0489a', () => { blob(INK, [-84, 26, 168, 22, 11]); blob(INK, [-46, -62, 92, 96, 14]); blob('#f5c23a', [-46, 2, 92, 22]); }],
+    bread: ['#8a4a2a', () => { c.save(); c.rotate(-0.5); blob('#e8a850', [-80, -34, 160, 68, 34]); c.strokeStyle = '#fbdda0'; c.lineWidth = 13; c.lineCap = 'round'; for (const x of [-42, 0, 42]) { c.beginPath(); c.moveTo(x - 12, 16); c.lineTo(x + 12, -16); c.stroke(); } c.restore(); }],
+    movies: ['#c8302a', () => { blob(CREAM, [-44, -26, 88, 92, 4]); for (const x of [-30, 2, 34]) blob('#e8432e', [x - 8, -26, 15, 92]); disc('#ffe08a', [-32, -38, 24], [0, -50, 26], [32, -38, 24], [-14, -28, 20], [16, -28, 20]); }],
+    homes: ['#2f8f9a', () => { poly('#e8573e', [-80, 0], [0, -74], [80, 0]); blob(CREAM, [-54, -4, 108, 72, 4]); blob('#8a4a2a', [-14, 22, 28, 46, 4]); blob('#ffd25a', [-42, 12, 22, 22, 3], [22, 12, 22, 22, 3]); }],
+    offices: ['#3a5a7a', () => { poly('#f5c23a', ...Array.from({ length: 10 }, (_, i): [number, number] => { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 34 : 78; return [Math.cos(a) * r, Math.sin(a) * r]; })); }],
+  };
+  BADGES.forEach((t, i) => { const [bg, draw] = art[t]; c.save(); c.translate(128 + (i % 4) * 256, 128 + (i >> 2) * 256); c.fillStyle = CREAM; c.fillRect(-128, -128, 256, 256); disc(bg, [0, 0, 112]); draw(); c.restore(); });
+});
 
 export const glow = (): HTMLCanvasElement => canvas(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.5)'); g.addColorStop(0.5, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
 /** An out-of-focus light: flat, with a brighter rim, as a lens draws it. */

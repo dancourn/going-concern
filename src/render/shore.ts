@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { settings } from '../settings';
 import { PITCH, type Piece } from './city';
+import { GLINT } from './sea';
 import { canvas, glow, lettering, seeded, texture } from './textures';
 
 /** Everything in Costa Plenty that isn't a street or a building: the island's edge, the boardwalk, the beach, the harbour and the pier. */
@@ -98,6 +99,7 @@ float lace = smoothstep( .34, .05, abs( d - high - .16 ) ) + film * smoothstep( 
     Object.assign(s.uniforms, { clock: U.clock, busy: U.busy, up: U.up, ship: U.ship, splash: U.splash }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = ( modelMatrix * vec4( position, 1. ) ).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LINE}
 uniform float clock, busy, up[ 25 ]; uniform vec2 ship; uniform vec3 splash; varying vec3 vAt;
+${GLINT}
 float box( vec2 p, vec2 a, vec2 b ) { vec2 q = max( a - p, p - b ); return length( max( q, 0. ) ) + min( max( q.x, q.y ), 0. ); }
 float land( vec2 p, vec2 c ) { if ( max( abs( c.x ), abs( c.y ) ) > 2.5 ) return 99.; float u = up[ int( c.x + 2.5 ) * 5 + int( c.y + 2.5 ) ]; if ( u <= 0. ) return 99.; vec2 m = c * 30.; float d = box( p, m - 15., m + 15. );
 if ( c.y > .5 ) d = box( p, m - 15., vec2( m.x + 15., edge( p.x ) ) ); else if ( c.x < -.5 && c.x > -1.5 && c.y < -.5 && c.y > -1.5 ) d = min( box( p, vec2( -45., -28.5 ), vec2( -15. ) ), box( p, vec2( -19.5, -45. ), vec2( -15. ) ) ); return d + ( 1. - u ) * 11.; }`)
@@ -107,8 +109,9 @@ float hull = box( p, vec2( -43. + ship.x, -41.4 ), vec2( -19.8 + ship.x, -33.9 )
 vec3 deep = mix( vec3( .05, .22, .22 ), vec3( .02, .5, .52 ), busy ), pale = mix( vec3( .3, .42, .36 ), vec3( .3, .74, .66 ), busy );
 diffuseColor.rgb = mix( pale, deep, smoothstep( 0., 7., d + n ) ); float net = pow( 1. - abs( 2. * noise( p * .7 + clock * .16 ) - 1. ), 6. ) * pow( 1. - abs( 2. * noise( p * .7 - clock * .13 + 7. ) - 1. ), 3. ); diffuseColor.rgb += net * .3 * busy * smoothstep( 9., 1., d );
 float roll = sin( d * .95 + clock * .75 + n * 2.6 + noise( p * .12 ) * 5. ), foam = smoothstep( .55 + n * .5, .25, d ) * ( 1. - beach * .6 ) + smoothstep( .93, 1., roll ) * smoothstep( 8., 1.5, d ) * mix( .3, .8, beach ) * smoothstep( .3, .6, noise( p * .8 ) ) + smoothstep( .3, .05, abs( d - 1.3 - .5 * sin( clock * .7 + p.x * .1 - p.y * .1 ) - n * .7 ) ) * .35;
+float swash = d - 2.6 - 1.1 * sin( clock * .55 + p.x * .06 + p.y * .05 ) - n * 1.1, lacy = smoothstep( .25, .75, noise( p * 1.9 + clock * .12 ) ); foam = max( foam, max( smoothstep( .34, .06, abs( swash ) ), smoothstep( -1.5, 0., swash ) * step( swash, 0. ) * lacy * .55 ) * .75 * ( .55 + .45 * beach ) );
 foam = max( foam, smoothstep( .5 + n * .5, .15, min( hull, pile ) ) * .85 ); float ring = length( p - splash.xy ) - splash.z * 2.4; foam = max( foam, smoothstep( .35, .1, abs( ring ) ) * smoothstep( 1.6, .2, splash.z ) );
-diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .74, .8, .7 ), vec3( 1. ), busy ), clamp( foam, 0., 1. ) * .9 ); diffuseColor.a = max( smoothstep( 11., 1., d ) * .94, clamp( foam, 0., 1. ) * .9 );`);
+diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .74, .8, .7 ), vec3( 1. ), busy ), clamp( foam, 0., 1. ) * .9 ); float star = glint( p * .5, clock ) * smoothstep( .35, .6, n ) * busy; diffuseColor.rgb += star * .8; diffuseColor.a = max( smoothstep( 11., 1., d ) * .94, clamp( foam + star, 0., 1. ) * .9 );`);
   };
   shallows.customProgramCacheKey = () => 'shore-shallows'; sand.customProgramCacheKey = () => 'shore-sand';
 

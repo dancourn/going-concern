@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HALF, PITCH, box, cyl, mergeStatic, type Piece } from './city';
+import { leafy } from './breeze';
 import { FACE, asphalt, canvas, glow, paving, seeded, texture } from './textures';
 
 type Pen = CanvasRenderingContext2D; type Span = readonly [number, number];
@@ -304,7 +305,7 @@ export function* buildTown(tileAt: (x: number, z: number) => THREE.Group): Gener
   const green = std({ roughness: 0.7, side: THREE.DoubleSide, vertexColors: true });
   green.onBeforeCompile = (s) => { s.uniforms['clock'] = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float clock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat far=dot(transformed.xz,transformed.xz), wind=clock*1.4+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17; transformed.y+=sin(wind+transformed.x*1.7)*.035*far; transformed.x+=sin(wind*.7)*.02*far;'); };
   for (const [tile, list] of crowns) { const m = new THREE.InstancedMesh(frond, green, list.length); list.forEach((v, n) => { m.setMatrixAt(n, v); m.setColorAt(n, TINT.setScalar(0.82 + rnd() * 0.36)); }); m.castShadow = m.receiveShadow = true; tile.add(m); }
-  const leaves = std({ color: 0x5f9a3a, roughness: 0.8, side: THREE.DoubleSide }), leaf = new THREE.CircleGeometry(0.24, 4); for (const [tile, list] of beds) { const m = new THREE.InstancedMesh(leaf, leaves, list.length); list.forEach((v, n) => { m.setMatrixAt(n, v); m.setColorAt(n, TINT.setScalar(0.72 + rnd() * 0.56)); }); m.receiveShadow = true; tile.add(m); }
+  const leaves = leafy(), leaf = new THREE.CircleGeometry(0.24, 4); for (const [tile, list] of beds) { const m = new THREE.InstancedMesh(leaf, leaves, list.length); list.forEach((v, n) => { m.setMatrixAt(n, v); m.setColorAt(n, TINT.setScalar(0.72 + rnd() * 0.56)); }); m.receiveShadow = true; tile.add(m); }
   const gm = texture(glow(), true), shine = { map: gm, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false } as const, halo = new THREE.MeshBasicMaterial({ ...shine, color: 0xffb860 }), pools = new THREE.MeshBasicMaterial({ ...shine, color: 0xff9c60 });
   // All four corners of a halo sit in the middle of its lamp. The shader pulls them apart, so it always faces the camera.
   halo.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition=modelViewMatrix*vec4(transformed,1.); mvPosition.xy+=(uv-.5)*4.6; gl_Position=projectionMatrix*mvPosition;'); };

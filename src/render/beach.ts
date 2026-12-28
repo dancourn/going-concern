@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HALF, PITCH, atOnce, giveBack, mergeStatic, type CityModel, type Tile } from './city';
+import { blow } from './breeze';
 import { buildFields } from './fields';
 import { buildShore } from './shore';
 import { buildTown } from './town';
@@ -33,6 +34,6 @@ export function* buildBeachSlowly(): Generator<void, CityModel> {
   const { seasons, sands, shutter, hotel } = BEACH.streets; yield; const fields = yield* buildFields([...seasons, ...sands, ...shutter, ...hotel] as Block[], 'dunes', town.leaves); root.add(fields.root);
   return {
     root, tiles, lamps, blimp: null, ground: town.ground, leaves: town.leaves, fields, windows: parts.flatMap((p) => p.windows), signs: parts.flatMap((p) => p.signs), halos: parts.flatMap((p) => p.halos),
-    tick: (time, dt, light) => { for (const p of parts) p.tick(time, dt, light); fly(time); }, season: (busy) => { for (const p of parts) p.season(busy); }, wake: (now) => shore.wake(now), dispose: () => giveBack(root),
+    tick: (time, dt, light) => { blow(time); for (const p of parts) p.tick(time, dt, light); fly(time); }, season: (busy) => { for (const p of parts) p.season(busy); }, wake: (now) => shore.wake(now), dispose: () => giveBack(root),
   };
 }
