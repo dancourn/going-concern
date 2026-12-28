@@ -368,7 +368,7 @@ class Game {
       case 'enlarge': this.did('grow', () => enlarge(s, Number(arg))); return void (this.showing = this.raise(Number(arg), 'Bigger and better'));
       case 'buy': return this.did('coin', () => buyShares(s, arg as StockId));
       case 'sell': return this.did('ching', () => sellShares(s, arg as StockId));
-      case 'stake': this.did('jackpot', () => buyStake(s), undefined, 'confetti'); return this.seal(s.stake >= 51 ? 'All yours' : `${s.stake}% yours`);
+      case 'buystake': this.did('jackpot', () => buyStake(s), undefined, 'confetti'); return this.seal(s.stake >= 51 ? 'All yours' : `${s.stake}% yours`);
 
       case 'price': { const shop = act.shopAt(s, here()); act.setPrice(s, here(), Math.min(25, Math.max(0.5, shop.price + Number(arg)))); sound.play('tap'); this.save(); this.draw(); if (!settings.calm) overlay.querySelector('.ticket')!.animate(Number(arg) > 0 ? LIFT : DIP, { duration: 420, easing: 'ease-out' }); return; }
       case 'hire': return this.did('stamp', () => act.hire(s, here()), 'sparks');
