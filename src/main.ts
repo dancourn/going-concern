@@ -923,6 +923,7 @@ class Game {
     document.body.classList.toggle('away', over !== '' || this.panel !== null);
     document.body.classList.toggle('calm', settings.calm);
     if (!this.sailing) morph(ui, this.atTitle || this.filming ? '' : `<div class="top col">${view.hud(s, this.shown ?? s.cash, countdown(s))}${this.playing || this.city.inside ? '' : ticker(s)}${view.goal(s, this.draft.hint, this.draft.fresh)}${view.rail(s, this.city.visionOn, s.level > 1 && chestReady(s, Date.now()))}</div>${view.deck(s, tip, this.paperRead === s.month, this.city.visionOn ? view.mapNote(s, this.draft.flow) : '', this.idle && !this.city.visionOn && !this.guide.touring ? warningNote(s) : '')}`);
+    for (const el of ui.querySelectorAll('.goal, .rail, .deck')) el.toggleAttribute('inert', document.body.matches('.away, .playing')); // nothing behind an open window can be reached, by a keyboard either
     const card = overlay.querySelector<HTMLElement>('.bubble:not([data-leaving])'), top = card?.offsetTop ?? 0;
     morph(overlay, over);
     morph(panels, this.panelHtml());

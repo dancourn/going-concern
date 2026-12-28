@@ -280,7 +280,7 @@ ${block('Sales', by('sales'), profit)}${block('Running costs', by('costs'), prof
 /** A letter, and the start of the next part of the story. */
 export function chapterCard(s: State, n: number): string {
   const c = CHAPTERS[n]!;
-  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${rich(c.opening)}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from ${c.by === 'morty' ? 'your uncle' : CAST[c.by].name}</small><p>${rich(say(c.letter, s))}</p><b>${CAST[c.by].name.split(' ')[0]}</b></div><s></s></div><p class="task"><b>Now</b>${c.aim}</p><button class="go" data-do="continue">Fold it away</button></div></div>`;
+  return `<div class="first chapter c${n + 1}" data-key="chapter${n}" data-leave="fade"><div class="col"><span class="rank">Chapter ${n + 1}</span><h2>${c.title}</h2><p>${rich(c.opening)}</p><div class="unfold"><div class="letter"><i>${COIN}</i><small>Letter ${n + 1}, from ${c.by === 'morty' ? 'your uncle' : CAST[c.by].name}</small><p>${rich(say(c.letter, s))}</p><b>${CAST[c.by].name.split(' ')[0]}</b></div><s></s></div><p class="task"><b>Now</b>${c.aim}</p></div><button class="go" data-do="continue">Fold it away</button></div>`;
 }
 export function outfitCard(s: State): string {
   const o = OUTFITS.find((x) => x.id === s.outfit)!;
