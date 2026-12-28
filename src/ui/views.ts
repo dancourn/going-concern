@@ -307,7 +307,7 @@ export function levelCard(s: State, level: number): string {
   const x = prizeAt(level);
   if (!x) return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span>${because(metAt(level))}<div class="coin" data-lands="520"><div class="medal">${glyph('crown')}</div></div><h2>Goal met</h2><p>There's always another one.</p><button class="go" data-do="continue">Keep going</button></div></div>`;
   if (isPhoto(x)) return photoCard(s, x, `Level ${level}`, metAt(level));
-  return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span>${because(metAt(level))}<div class="gift" data-lands="460">${pic(x.pic)}<div class="box">${BOXES[level % BOXES.length]!}</div></div><h2>${x.name}</h2>${clip(x.id)}<div class="lesson"><p>${rich(x.what)}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
+  return `<div class="first level" data-key="level" data-leave="iris"><div class="rays"></div><div class="col"><span class="rank">Level ${level}</span>${because(metAt(level))}<div class="unboxed"><div class="gift" data-lands="460">${pic(x.pic)}<div class="box">${BOXES[level % BOXES.length]!}</div></div><h2>${x.name}</h2></div>${clip(x.id)}<div class="lesson"><p>${rich(x.what)}</p><p class="how">${rich(x.how)}</p></div><button class="go" data-do="showme:${x.id}">Show me</button><button class="skip" data-do="continue">Later</button></div></div>`;
 }
 /** A photograph, held up to the light. */
 export function photoCard(s: State, x: Photo, rank: string, did = ''): string {
