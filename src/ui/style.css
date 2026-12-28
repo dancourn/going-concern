@@ -75,7 +75,7 @@ h2, h3, h4 { font: 400 var(--t5)/1.05 var(--show); letter-spacing: .005em; text-
 .object { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(100% - var(--top) - var(--bar) - var(--wire) - var(--s2) - var(--m)); display: flex; flex-direction: column; will-change: transform; } /* The 1px corners matter: Chromium treats a square, solid scroller as hiding the whole screen and stops drawing the city behind it. */
 .object:not(.receipt) { filter: none; box-shadow: 0 -10px 50px #0a0f2a99; border-radius: var(--R) var(--R) 0 0; }
 .sheet { box-shadow: 0 64px 0 var(--page); border-radius: 0 0 1px 1px; } .object.shop, .object.land { max-height: 64%; }
-.sheet { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--page); padding: var(--s5) var(--m) calc(var(--bottom) + var(--m)); display: grid; gap: var(--s5); align-content: start; flex: 1 1 auto; } .sheet::-webkit-scrollbar { display: none; } 
+.sheet { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--page); padding: var(--s5) var(--m) calc(var(--bottom) + var(--m)); display: grid; grid-auto-rows: max-content; gap: var(--s5); align-content: start; flex: 1 1 auto; } .sheet::-webkit-scrollbar { display: none; } 
 .sheet section { scroll-margin-top: var(--s6); display: grid; gap: var(--s3); } .sheet h3 { font-size: var(--t4); line-height: 24px; display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); } .sheet h3 span { font: 700 var(--t2)/1.2 var(--say); color: var(--soft); } .sheet header p, .note, .blurb { color: var(--soft); font-size: var(--t2); } .sheet header { display: grid; gap: var(--s1); }
 
 /* A shop front */

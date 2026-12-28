@@ -16,6 +16,6 @@ export function stretches(months: number[]): string {
 export function yearAhead(s: State, site: SiteId): string {
   const { season } = SITES[site], top = Math.max(...season), now = calendarMonth(s.month), best = season.indexOf(top), quiet = season.flatMap((v, i) => (v < QUIET ? [i] : []));
   const say = quiet.length ? `Busiest in **${MONTHS[best]}**. Too quiet to pay the rent: **${stretches(quiet)}**. Save for those months while the sun is out.` : `Busiest in **${MONTHS[best]}**, and never dead. A shop like this carries the others through a bad season.`;
-  return `<div class="year" role="img" aria-label="${season.map((v, i) => `${MONTHS[i]} ${Math.round(v * 100)}%`).join(', ')}">${season.map((v, i) => `<div class="${v < QUIET ? 'quiet' : ''} ${i === now ? 'now' : ''}"><span><i style="height:${Math.max(4, (v / top) * 100)}%"></i></span><small>${MONTHS[i]![0]}</small></div>`).join('')}</div>
+  return `<div class="tides" role="img" aria-label="${season.map((v, i) => `${MONTHS[i]} ${Math.round(v * 100)}%`).join(', ')}">${season.map((v, i) => `<div class="${v < QUIET ? 'quiet' : ''} ${i === now ? 'now' : ''}"><span><i style="height:${Math.max(4, (v / top) * 100)}%"></i></span><small>${MONTHS[i]![0]}</small></div>`).join('')}</div>
 <div class="legend"><span><i></i>Busy enough</span><span><i class="quiet"></i>Too quiet</span><span><i class="now"></i>This month</span></div><p class="note">${rich(say)}</p>`;
 }
