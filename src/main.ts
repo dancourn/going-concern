@@ -64,7 +64,7 @@ import * as travel from './ui/travel';
 import { ticker } from './ui/wire';
 import { ribbon, signboard } from './ui/works';
 import { show, type Reel, type Studio } from './ui/film';
-import { chapterFilm, flashback, opening, ruin, shopSix, type Lost } from './ui/reels';
+import { chapterFilm, finale, flashback, opening, ruin, shopSix, type Lost } from './ui/reels';
 import { contractView } from './ui/contract';
 import { Phone, boxOf, framed, glass, screenH, screenW } from './ui/phone';
 import { morph } from './ui/morph';
@@ -325,7 +325,7 @@ class Game {
       case 'tourskip': this.guide.skip(); return sound.play('voice');
       case 'site': return this.openSite(arg as SiteId);
       case 'road': this.draft.side = Number(arg); sound.play('heart'); return this.draw();
-      case 'answer': this.draft.answering = !this.draft.answering; this.draft.side = null; sound.play(this.draft.answering ? 'slide' : 'voice'); return this.draw();
+      case 'reply': this.draft.answering = !this.draft.answering; this.draft.side = null; sound.play(this.draft.answering ? 'slide' : 'voice'); return this.draw();
       case 'choose': return this.choose(Number(arg));
       case 'continue': return this.dismiss();
       case 'chest': this.sheet = null; this.cards.push({ kind: 'chest', at: { taps: 0, prize: null } }); sound.play('whoosh'); return this.draw();
@@ -499,7 +499,7 @@ class Game {
     this.sheet = this.panel = null;
     if (!this.idle) throw new Error('The film can only be watched while nothing else is going on');
     if (this.city.visionOn) this.city.setVision(false, this.s);
-    void this.interlude((at) => (which === 'opening' ? opening(at) : which === 'pier' ? shopSix(at, this.s) : which === 'name' ? chapterFilm(at, this.s, OWN_NAME) : flashback(at, this.s, which as Lost)));
+    void this.interlude((at) => (which === 'opening' ? opening(at) : which === 'pier' ? shopSix(at, this.s) : which === 'finale' ? finale(at, this.s) : which === 'name' ? chapterFilm(at, this.s, OWN_NAME) : flashback(at, this.s, which as Lost)));
   }
   /** Puts the camera where this phase of the game happens. */
   private async arrive(): Promise<void> {
@@ -782,6 +782,7 @@ class Game {
     if (opened && !isPhoto(opened)) { sound.play('grow'); const sign = signboard($('app'), opened.name, 30); await this.city.grow(opened.id, this.s, (k) => sign.day(k)); sign.done(); }
     const chapter = chapterAt(this.s.level), turned = chapter !== chapterAt(this.s.level - 1);
     if (turned) { await this.interlude((at) => chapterFilm(at, this.s, chapter)); this.cards.push({ kind: 'chapter', chapter }); }
+    if (this.s.level === LAST_LEVEL) await this.interlude((at) => finale(at, this.s));
     this.cards.push({ kind: 'level', level: this.s.level });
     if (this.s.level === LAST_LEVEL) this.cards.push({ kind: 'ending' });
     this.growing = false;

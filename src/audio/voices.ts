@@ -27,5 +27,6 @@ export const VOICES: Record<CharacterId, Voice> = {
   skip: { pitch: 155, pace: 0.13, swing: 0.36, wave: 'triangle', vol: 2.2 },
   coco: { pitch: 300, pace: 0.09, swing: 0.3, wave: 'triangle', vol: 0.3 },
   bea: { pitch: 212, pace: 0.125, swing: 0.36, wave: 'sawtooth', vol: 1.0 },
+  june: { pitch: 285, pace: 0.092, swing: 0.34, wave: 'triangle', vol: 0.32 },
   sterling: { pitch: 84, pace: 0.18, swing: 0.09, wave: 'sawtooth', vol: 1.4 },
 };

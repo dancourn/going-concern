@@ -95,6 +95,13 @@ function strawHat({ head, add, cloth }: Kit, s: Seat): void {
   put(spin(s, (v) => { const q = v * Math.PI; return [1 - 0.045 * v, 0.0012 + 0.0035 * Math.sin(q) ** 0.35, 0.021 - 0.018 * Math.cos(q)]; }, Math.PI, 96, 14), cloth(0x1d2740)); lining(o, add, cloth(0xc9a868), s);
 }
 
+/** The folded paper hat of somebody who sells hot dogs: tall walls, a red stripe, and a fold along the top. */
+function paperHat({ head, add, cloth }: Kit, s: Seat): void {
+  const o = hat(s, head), tall = 0.074, stripe = sheet(64, (g) => { g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e23a24'; g.fillRect(0, 34, 64, 9); g.fillRect(0, 47, 64, 4); });
+  add(spin(s, (v, a) => { const up = Math.min(1, v / 0.72), over = Math.max(0, (v - 0.72) / 0.28), end = Math.abs(Math.cos(a)) ** 6; return [(1 + 0.1 * up) * (1 - over), 0, up * (tall + 0.016 * end) - over * (0.03 + 0.016 * end)]; }, Math.PI, 96, 40), cloth(0xffffff, stripe), 0, 0, 0, o);
+  lining(o, add, cloth(0xf3ead6), s);
+}
+
 // ---- things that are not hats ----
 
 /** A big hibiscus: five ruffled petals and a yellow brush in the middle. */
@@ -140,7 +147,9 @@ const aloha = (g: Pen, W: number): void => {
   g.restore();
 };
 
-const NELL: Seat = { y: 0.258, z: 0.043, rx: 0.14, rz: 0.166, back: 0.07, side: 0.05 }, PANAMA: Seat = { y: 0.302, z: 0.074, rx: 0.152, rz: 0.19, back: 0.1, side: -0.06 };
+const NELL: Seat = { y: 0.258, z: 0.043, rx: 0.14, rz: 0.166, back: 0.07, side: 0.05 }, PAPER: Seat = { y: 0.322, z: 0.05, rx: 0.074, rz: 0.142, back: 0.1, side: 0.1 }, PANAMA: Seat = { y: 0.302, z: 0.074, rx: 0.152, rz: 0.19, back: 0.1, side: -0.06 };
+/** Freckles over the nose and the cheeks. */
+const freckled: Cousin['marks'] = (g, X, Y, G, { ey, gap }) => { const rnd = seeded(5); g.fillStyle = '#9a4a26'; for (let i = 0; i < 46; i++) { const x = (rnd() - 0.5) * gap * 2.1, y = ey - gap * (0.36 + rnd() * 0.34); g.globalAlpha = 0.18 + rnd() * 0.26; g.beginPath(); g.arc(X(x), Y(y), G * (0.012 + rnd() * 0.014), 0, 7); g.fill(); } g.globalAlpha = 1; };
 /** Years in the sun: laughter beside the eyes, around the smile and on the forehead. */
 const age = (deep: number): Cousin['marks'] => (g, X, Y, G, { eye, r, ey, lips, gap }) => {
   g.lineCap = 'round'; g.strokeStyle = '#8a4426'; const line = (a: number, wide: number, ...p: [number, number][]) => { g.globalAlpha = a * deep; for (const k of [2, 1]) { g.lineWidth = G * wide * k; g.beginPath(); g.moveTo(X(p[0]![0]), Y(p[0]![1])); g.quadraticCurveTo(X(p[1]![0]), Y(p[1]![1]), X(p[2]![0]), Y(p[2]![1])); g.stroke(); } };
@@ -151,7 +160,7 @@ const age = (deep: number): Cousin['marks'] => (g, X, Y, G, { eye, r, ey, lips, 
   g.globalAlpha = 1;
 };
 
-export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'you-linen', Cousin> = {
+export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'june' | 'you-linen', Cousin> = {
   nell: {
     head: 'edna', mane: 'lorraine', body: 'delphine', fit: 0.83, skull: [0.98, 1.05, 1], nose: 1.12, smirk: 0.6, droop: 0, cock: 0,
     look: { skin: '#dc9a6c', hair: '#5c606a', iris: '#3f8a84', curve: 0.55, brow: 1.05, tilt: -0.14, lips: '#b85a56' },
@@ -182,6 +191,14 @@ export const COUSINS: Record<'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'yo
     cloth: { shades: ['#a83a4e', '#f0788a', '#ffb4b4'], range: [0.2, 0.4], print: (g, W) => { block(g, W, '#fff6e4', SHIRT); block(g, W, '#fff6e4', TIE); button(g, W, '#fff0a8', '#c98a18'); } },
     marks: age(0.6),
     wear: (kit) => { const f = flower(kit, kit.head, 0.05, ['#c8860a', '#ffc531', '#fff0b0']); f.position.set(-0.139, 0.274, 0.163); f.rotation.set(-0.12, -0.72, -0.3); },
+  },
+  june: {
+    head: 'priya', mane: 'dale', body: 'toni', fit: 0.98, skull: [1.03, 0.97, 1.01], nose: 0.94, smirk: 0.2, droop: 0, cock: 0.12,
+    look: { skin: '#e0a072', hair: '#8a3a1c', iris: '#3f8a5a', curve: 0.9, open: 0.34, brow: 0.9, tilt: 0.16, lips: '#c8604a' },
+    hair: { shades: ['#4a180c', '#a8481f', '#e08a4a'], range: [0.2, 0.7] },
+    cloth: { shades: ['#8c1b0b', '#e23a24', '#ff7a5a'], range: [0.3, 0.85] },
+    marks: freckled,
+    wear: (kit) => paperHat(kit, PAPER),
   },
   sterling: {
     head: 'chip', mane: 'sal', body: 'bloom', fit: 1.03, skull: [1.04, 1, 1.01], nose: 1.14, smirk: 0.25, droop: 0.26, cock: 0.3,

@@ -3,7 +3,7 @@ import { after, buzz, lean, rep } from './events';
 import { loudest } from './chapters';
 import { size, spell } from './happenings';
 import { isHired } from '../sim/actions';
-import { earn, spend } from '../sim/books';
+import { allShops, earn, post, spend } from '../sim/books';
 import { remember } from '../sim/wire';
 import type { State, Trait } from '../sim/types';
 
@@ -87,6 +87,95 @@ export const LATER_ON: GameEvent[] = [
   },
 ];
 
+/** Whether you did what is on this line of Morty's list. */
+export const TODO: { did: string; line: string }[] = [
+  { did: 'list-harold', line: 'Pay Harold back his $40' },
+  { did: 'list-rudy', line: 'Teach Rudy how to cook' },
+  { did: 'list-kids', line: 'Take the street kids to a game' },
+];
+/** What you wrote on the last line, and how the story remembers it. */
+export const WISHES: Record<string, string> = { 'wish-shop': 'Open a shop nobody has ever opened', 'wish-help': 'Help somebody else get started', 'wish-rest': 'Take a day off' };
+const finished = (s: State): boolean => TODO.every((x) => did(x.did)(s));
+
+/** Morty's list: what he never got around to, one shop at a time. The last line is yours. */
+export const LIST: GameEvent[] = [
+  {
+    id: 'list-locker', needs: 'managers', who: 'marge', followUp: true, title: 'The key under the counter', when: () => true,
+    text: '"The cleaners found a key taped under the counter of the Kiosk. It opens a locker here at the station. It was *Morty\'s*." Inside there\'s an old watch, and a piece of paper. At the top it says **Things I still have to do**. There are three lines and an empty one. Nothing is crossed out.',
+    choices: [
+      { label: 'Finish his list for him', hint: 'Reputation up 6', run: (s) => { lean(s, 'champion'); rep(s, 6); remember(s, 'list'); return 'Marge puts the list on the wall of your office. "He carried that around for years," she says. "He\'d be so happy, dear." You can find it in the **Office**.'; } },
+      { label: 'Sell the watch, and keep the list', hint: 'Cash now', run: (s) => { lean(s, 'shark'); earn(s, 'An old watch', size(700)(s), 'It didn\'t work anymore, but somebody collects them.'); remember(s, 'list'); return 'The watch was worth more than you thought. Marge hangs the list in your **Office** anyway. "In case you change your mind," she says.'; } },
+    ],
+  },
+  {
+    id: 'list-harold', needs: 'bank', who: 'penelope', followUp: true, title: 'Harold wants his $40', when: after('list', 2),
+    text: '"A very old man named Harold came to my bank. He has a note from your uncle: *I owe you $40.* It\'s almost fifty years old." Penelope has done the math. "He only wants the forty. But if he had put it in a bank at 8% a year, it would be about **$1,400** by now. That\'s what interest does when you leave it alone."',
+    choices: [
+      { label: 'Pay him the full $1,400', hint: 'Reputation up 9. One line off the list', cost: 1400, run: (s) => { lean(s, 'champion', 2); spend(s, 'Harold, with interest', 1400, 'Forty dollars, fifty years late. Debts grow the same way savings do.'); rep(s, 9); remember(s, 'list-harold'); return 'Harold counts it twice. Then he buys lunch for everybody in the line, and tells all of them why.'; } },
+      { label: 'Pay him exactly $40', hint: 'One line off the list', cost: 40, run: (s) => { lean(s, 'builder'); spend(s, 'Harold, without interest', 40, 'A debt is a debt, even a small one.'); rep(s, 2); remember(s, 'list-harold'); return '"About time," says Harold. He puts the two twenties in his shirt pocket, and pats it.'; } },
+      { label: 'It\'s not your debt', hint: 'Free. Reputation down 4', run: (s) => { lean(s, 'shark'); rep(s, -4); return '"Legally, that\'s true," says Penelope. Harold keeps the note. He shows it to people sometimes.'; } },
+    ],
+  },
+  {
+    id: 'list-rudy', needs: 'pitch', who: 'rudy', followUp: true, title: 'Morty promised Rudy something', when: (s) => after('list', 5)(s),
+    text: '"I saw the list on your wall. Line two is about *me*." For once, your cousin Rudy isn\'t selling anything. "He promised to teach me how to cook. Every summer he said *next summer*. Then he got busy, and I got into... all the other stuff. So. Is it too late?"',
+    choices: [
+      { label: 'Teach him yourself', hint: 'Crews serve 10% less for 2 months, then 5% more for a year', run: (s) => { lean(s, 'champion', 2); spell(s, 'You\'re teaching Rudy to cook', false, 2, { speed: 0.86 }); spell(s, 'Rudy can cook now', true, 14, { speed: 1.05 }); remember(s, 'list-rudy'); return 'He burns everything for six weeks. Then one morning he makes a perfect hot dog, and he doesn\'t try to sell it. He gives it to you.'; } },
+      { label: 'Pay for a cooking class', hint: 'Crews serve 4% more for a year', price: size(500), run: (s) => { lean(s, 'builder'); spend(s, 'A cooking class for Rudy', size(500)(s), 'You paid somebody else to do it, because your own time costs more.'); spell(s, 'Rudy can cook now', true, 12, { speed: 1.04 }); remember(s, 'list-rudy'); return 'He gets a certificate, and a hat. He wears the hat everywhere, even to the bank.'; } },
+      { label: 'Tell him you\'re too busy', hint: 'Free. Nothing changes', run: (s) => { lean(s, 'shark'); return '"Sure," says Rudy. "Next summer." He tries to smile. An hour later he\'s selling watches at the bus stop.'; } },
+    ],
+  },
+  {
+    id: 'list-kids', needs: 'stadium', who: 'toni', followUp: true, title: 'The kids who never saw a game', when: (s) => allShops(s).some((x) => x.site === 'stadium') && after('list', 6)(s),
+    text: '"When I was nine, Morty promised to take every kid on our street to a *game*. We waited at the bus stop for two hours. That was the week he lost the Stadium." Toni isn\'t even shouting. "You have a stand in there now. There are forty new kids on that street. I\'m just saying."',
+    choices: [
+      { label: 'Buses, tickets and lunch for all forty', hint: '9% more people for a year. One line off the list', price: size(900), run: (s) => { lean(s, 'champion', 2); spend(s, 'Forty kids at the Stadium', size(900)(s), 'You bought forty tickets. You got forty families who will never eat anywhere else.'); spell(s, 'The day at the Stadium', true, 12, { passers: 1.09 }); remember(s, 'list-kids'); return 'The team loses 9 to 1, and nobody cares. On the way home, forty kids sing on the bus. Toni sings the loudest.'; } },
+      { label: 'Let them in for free, if they help you clean up', hint: 'Reputation up 5. One line off the list', run: (s) => { lean(s, 'builder'); rep(s, 5); remember(s, 'list-kids'); return 'They see the whole game, and then they clean the stands in twenty minutes. Two of them ask you for a real job.'; } },
+      { label: 'Say you\'ll do it next year', hint: 'Free. Reputation down 5', run: (s) => { lean(s, 'shark'); rep(s, -5); return '"That\'s what *he* said," says Toni.'; } },
+    ],
+  },
+  {
+    id: 'list-last', needs: 'exchange', who: 'marge', followUp: true, title: 'The empty line', when: (s) => did('list')(s),
+    text: (s) => `${finished(s) ? '"Harold, Rudy and the kids. You did *all three*, dear. He couldn\'t have asked for more."' : '"You own all five of his shops now, dear. I think you can stop finishing *his* list."'} Marge takes the list off the wall, and puts it in front of you with a pen. "There's still one empty line. I always thought he forgot. Now I think he left it for *you*. So what do you still have to do?"`,
+    choices: [
+      { label: '"Open a shop nobody has ever opened"', hint: 'Crews serve 4% more for 2 years. They like a plan', run: (s) => { lean(s, 'builder', 2); if (finished(s)) rep(s, 6); spell(s, 'You have a plan', true, 24, { speed: 1.04 }); remember(s, 'wish-shop'); return 'You write it down. Then you turn the paper over and start to draw something small, at the end of a pier. You don\'t know why yet.'; } },
+      { label: '"Help somebody else get started"', hint: 'Reputation up 10', run: (s) => { lean(s, 'champion', 2); rep(s, finished(s) ? 16 : 10); remember(s, 'wish-help'); return 'Marge reads it, and she has to clean her glasses. "Somebody did that for you," she says. "It was a very strange way to do it. But he did."'; } },
+      { label: '"Take a day off"', hint: 'More people for now. Everybody loves it', run: (s) => { lean(s, 'gambler', 2); if (finished(s)) rep(s, 6); buzz(s, 0.35); remember(s, 'wish-rest'); return 'You close early and go to the beach with Marge. You both check the numbers four times. It still counts.'; } },
+    ],
+  },
+];
+
+/** June, and her one cart. She is where you were. */
+export const JUNE: GameEvent[] = [
+  {
+    id: 'june-hello', needs: 'port', who: 'june', followUp: true, title: 'A girl with one cart', when: () => true,
+    text: '"Hi! I\'m June. You don\'t know me. I opened a hot dog cart in Lowside, two blocks from your first one. Yesterday I sold *four*!" She\'s very proud of that. "But I pay double what you pay for buns, because I only buy a few. At this rate I\'ll be broke by winter. How did *you* do it?"',
+    choices: [
+      { label: 'Sell her buns at the price you pay', hint: 'Reputation settles 3 higher, for good', run: (s) => { lean(s, 'champion', 2); remember(s, 'june'); remember(s, 'kid-buns'); return 'She reads the bill twice and looks for the trick. There isn\'t one. The next day she sells eleven, and she calls to tell you.'; } },
+      { label: 'Raise your prices a little, so she can too', hint: 'People pay $0.10 more, for good', run: (s) => { lean(s, 'builder'); remember(s, 'june'); remember(s, 'kid-room'); return 'You charge ten cents more. An hour later, so does she. Now you both earn a little more, and nobody minds ten cents.'; } },
+      { label: 'Tell her she\'ll figure it out', hint: 'Free. Nothing changes', run: (s) => { lean(s, 'gambler'); remember(s, 'june'); return '"Okay," says June. "I will." Marge watches her leave. "*You* had me to help you," she says.'; } },
+    ],
+  },
+  {
+    id: 'june-rent', needs: 'takeover', who: 'june', followUp: true, title: 'June got a letter', when: after('june', 3),
+    text: '"My landlord wants *40% more* rent. It says so on page nine. I didn\'t even know there was a page nine!" June holds up the letter. At the top it says **Worthington Holdings**. "I signed it in five minutes, because he was so nice about it. What do I do now?"',
+    choices: [
+      { label: 'Read the whole contract with her', hint: 'Reputation up 7', run: (s) => { lean(s, 'champion', 2); rep(s, 7); remember(s, 'june-read'); return 'It takes all night. On page six you find a mistake, and Sterling has to take the letter back. June never signs anything again without reading it.'; } },
+      { label: 'Pay the difference for a year', hint: '5% more people for a year. She sends everybody to you', price: size(350), run: (s) => { lean(s, 'builder'); spend(s, 'Rent for June', size(350)(s), 'It fixes the problem for a year. The contract is still the same.'); spell(s, 'June tells everybody about you', true, 12, { passers: 1.05 }); return 'She writes you a thank-you card, with a drawing of a hot dog wearing a crown.'; } },
+      { label: '"I learned it the hard way too"', hint: 'Free. Reputation down 4', run: (s) => { lean(s, 'shark'); rep(s, -4); return 'She pays it. She stops eating lunch for a while, so she can. You hear about it from Marge.'; } },
+    ],
+  },
+  {
+    id: 'june-shop', needs: 'legend', who: 'june', followUp: true, title: 'June wants a real shop', when: after('june', 6),
+    text: (s) => `"There's a shop for rent on my street! It has a *door*! I've saved up almost half." June can't stand still. "${did('june-read')(s) ? 'And I read the contract. All of it. *Twice*.' : 'The bank said no, because I only have one cart.'} I'd need somebody to believe in me. So I thought I'd ask somebody who started with one cart."`,
+    choices: [
+      { label: 'Lend her the rest', hint: 'You get it back in 12 months, with 10% on top', price: size(1500), run: (s) => { lean(s, 'builder', 2); const cost = size(1500)(s), back = Math.round(cost * 1.1); s.receivables.push({ id: 'june', from: 'June', amount: back, due: s.month + 12 }); post(s, { label: 'You lent June money', cash: -cost, profit: back - cost, group: 'finance', why: 'It isn\'t spent. June owes it to you, and the extra 10% is what you earn for waiting.' }); remember(s, 'june-shop'); return 'You shake hands. This time *you\'re* the bank. She opens on a Monday, and Marge cries, and says it\'s the onions.'; } },
+      { label: 'Give it to her, and ask for nothing', hint: 'Reputation up 15', price: size(1500), run: (s) => { lean(s, 'champion', 3); spend(s, 'June\'s first shop', size(1500)(s), 'You will never see this money again. You will see the shop every day.'); rep(s, 15); remember(s, 'june-shop'); return '"Why would you *do* that?" asks June. You think about it. "Somebody left me a cart once," you say.'; } },
+      { label: 'Tell her to save up first', hint: 'Free. It\'s slower, but she\'ll owe nobody', run: (s) => { lean(s, 'gambler'); rep(s, 2); remember(s, 'june-waits'); return 'She thinks about it for a long time. "No debt," she says. "Okay. I like that." She goes back to her cart, and sells forty that day.'; } },
+    ],
+  },
+];
+
 /** What the city says about you when you have been somewhere else. */
 const MISSED: Record<Trait, string> = { champion: '"Everybody missed you."', shark: '"Some people were hoping you\'d stay away. Not me!"', builder: '"You own so many buildings here, and you\'re never *in* any of them."', gambler: '"People were betting on whether you\'d come back. I won ten dollars."' };
 const news = (s: State): string => (did('sold-block')(s) ? 'Edna\'s old building is a gym for dogs now.' : did('saved-block')(s) ? 'Edna still has her window, thanks to you.' : 'The laundry turned into a bank, and then the bank turned into a gym.');
@@ -100,15 +189,6 @@ export const HOMECOMING: GameEvent[] = [
       { label: 'Work at the cart yourself today', hint: 'Reputation up 10', run: (s) => { lean(s, 'champion', 2); rep(s, 10); return 'You put on the old apron. Somebody recognizes you after nine minutes. By dinner the line goes around the block, and everybody has a story to tell you.'; } },
       { label: 'Buy lunch for the whole street', hint: '10% more people for 9 months', price: size(900), run: (s) => { lean(s, 'builder'); spend(s, 'Lunch for the whole street', size(900)(s), 'You were gone for a long time. This is how you say sorry to a lot of people at once.'); spell(s, 'The day you came back', true, 9, { passers: 1.1 }); return 'They close the road and put tables on it. Somebody finds an accordion. New people meet you, and old friends forgive you.'; } },
       { label: 'Say you were busy', hint: 'More people for now. Reputation down 4', run: (s) => { lean(s, 'shark'); rep(s, -4); buzz(s, 0.25); return '"Sure," says Toni. It\'s the quietest thing Toni has ever said.'; } },
-    ],
-  },
-  {
-    id: 'home-kid', needs: 'pier', who: 'marge', followUp: true, title: 'A girl with a cart', when: (s) => (s.memories['away'] ?? 0) >= 2 && after('sailed', 1)(s),
-    text: '"A girl has opened a hot dog cart two blocks from here. She started with nothing, just like you. Yesterday she sold *four*." Marge looks at you over her glasses. "She copies your prices. But you buy your buns by the truck, so they\'re cheap for you. She pays double. She\'ll be broke by winter."',
-    choices: [
-      { label: 'Sell her buns at the price you pay', hint: 'Reputation settles 3 higher, for good', run: (s) => { lean(s, 'champion', 2); remember(s, 'kid-buns'); return 'She reads the bill twice, looking for the trick. There isn\'t one. The next day she sells eleven, and she runs over to tell you.'; } },
-      { label: 'Raise your prices a little, so she can too', hint: 'People pay $0.10 more, for good', run: (s) => { lean(s, 'builder'); remember(s, 'kid-room'); return 'You charge ten cents more. An hour later, so does she. Now you both earn a little more, and nobody minds ten cents.'; } },
-      { label: 'Do nothing. She has to learn', hint: 'Nothing changes', run: (s) => { lean(s, 'gambler'); return '"You had *me* to help you," says Marge. At lunch she goes for a walk, and she takes her calculator with her.'; } },
     ],
   },
 ];

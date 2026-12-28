@@ -20,6 +20,7 @@ import { TAX_RATE } from '../sim/scenes/tax';
 import { FLOWS } from '../content/flows';
 import { OUTFITS } from '../content/outfits';
 import { CHAPTERS, OWN_NAME, chapterAt } from '../content/chapters';
+import { TODO, WISHES } from '../content/saga';
 import { SHUT_RENT, managerPlan, rentOf, trade } from '../sim/market';
 import { brief, explain, fullMonth, money, monthName, rich, signed, tone, yearOf } from './format';
 import { ICON, glyph } from './icons';
@@ -197,7 +198,7 @@ export function officeSheet(s: State, d: Draft, notebook: Tip[]): string {
   const have = FIRSTS.filter((f) => s.firsts[f.id] !== undefined);
   const wear = OUTFITS.findIndex((o) => o.id === s.outfit), better = OUTFITS[wear + 1];
   return object('desk', `<div class="wallpaper lid">${pic(s.outfit)}<h2>The office</h2>${tools()}</div>`, `${help('office', d)}
-${part('The story so far', `${chapterAt(s.level) >= OWN_NAME ? `<p class="before">Your uncle\'s five shops: all yours</p>` : ''}${board(s)}<p class="note">${rich(CHAPTERS[chapterAt(s.level)]!.opening)} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p>${films(s)}`, `Chapter ${chapterAt(s.level) + 1}`)}
+${part('The story so far', `${chapterAt(s.level) >= OWN_NAME ? `<p class="before">Your uncle\'s five shops: all yours</p>` : ''}${board(s)}<p class="note">${rich(CHAPTERS[chapterAt(s.level)]!.opening)} <b>${CHAPTERS[chapterAt(s.level)]!.aim}</b></p>${films(s)}${todo(s)}`, `Chapter ${chapterAt(s.level) + 1}`)}
 ${s.level > 1 ? part('Today', `<div class="opts">${row({ act: 'chest', pic: `<i class="chesty">${chestArt}</i>`, title: 'The daily chest', note: 'One a day, and a little more for every day in a row.' })}</div>`) : ''}
 ${isOpen(s, 'poker') ? part('This evening', `<div class="opts">${row({ act: 'play:poker', pic: pic('cards'), title: 'The Thursday table', note: s.memories['poker'] === s.month ? 'You played this month. Your hands are still shaking.' : s.city !== 'lowside' ? 'The table is in Lowside. The cards don\'t travel well.' : s.cash < 600 ? 'They want to see $600 at the door.' : 'Cards with the people who run the city. Win, and they owe you a favor.', off: !canPlayPoker(s) })}</div>`) : ''}
 ${part('You', `<div class="opt still">${pic(s.outfit, 'face')}<p><b>${OUTFITS[wear]!.name}</b><small>${OUTFITS[wear]!.line}${better ? ` ${better.name} comes at a net worth of ${money(better.from)}.` : ''}</small></p></div>`)}
@@ -219,18 +220,18 @@ export function eventCard(s: State, d: Draft): string {
   const e = eventBy(s.event);
   if (!e) throw new Error(`No event "${s.event}"`);
   if (d.answering && isFork(e)) return forkCard(s, e, d.side);
-  return bubble(`${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2>${d.answering ? answers(s, e) : `<p class="speech">${rich(say(e.text, s))}</p><button class="go" data-do="answer">${isFork(e) ? 'Decide' : 'Answer'}</button>`}`, `visitor who-${e.who} on-${e.look ?? 'person'}`, 'flick');
+  return bubble(`${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2>${d.answering ? answers(s, e) : `<p class="speech">${rich(say(e.text, s))}</p><button class="go" data-do="reply">${isFork(e) ? 'Decide' : 'Answer'}</button>`}`, `visitor who-${e.who} on-${e.look ?? 'person'}`, 'flick');
 }
 /** Everything you could say back. */
 function answers(s: State, e: GameEvent): string {
-  return `<div class="opts">${e.choices.map((c, i) => { const cost = costOf(s, c), off = cost > 0 && s.cash < cost; if (!canSay(s, c)) return `<div class="never">${pic('lock')}<p>${c.label}<small>Only for ${KNOWN[c.only![0]]}</small></p></div>`; const answer = row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off, ...(c.price ? { price: money(cost) } : {}) }); return c.only ? `<div class="only" style="--who:${TRAITS[c.only[0]].color}"><small>${TRAITS[c.only[0]].name}</small>${answer}</div>` : answer; }).join('')}</div><button class="skip" data-do="answer">Hear it again</button>`;
+  return `<div class="opts">${e.choices.map((c, i) => { const cost = costOf(s, c), off = cost > 0 && s.cash < cost; if (!canSay(s, c)) return `<div class="never">${pic('lock')}<p>${c.label}<small>Only for ${KNOWN[c.only![0]]}</small></p></div>`; const answer = row({ act: `choose:${i}`, title: c.label, note: off ? `${c.hint}. You have ${money(s.cash)}.` : c.hint, off, ...(c.price ? { price: money(cost) } : {}) }); return c.only ? `<div class="only" style="--who:${TRAITS[c.only[0]].color}"><small>${TRAITS[c.only[0]].name}</small>${answer}</div>` : answer; }).join('')}</div><button class="skip" data-do="reply">Hear it again</button>`;
 }
 
 /** Two roads. Touch one to look down it, then hold the button until you mean it. */
 function forkCard(s: State, e: GameEvent, side: number | null): string {
   const list = (xs: string[], good: boolean): string => `<ul class="${good ? 'good' : 'bad'}">${xs.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
   const road = (c: Answer, i: number): string => { const off = s.cash < costOf(s, c); return `<button class="road r${i}" data-do="road:${i}" ${off ? 'disabled' : ''}><span class="face">${pic(c.side!.pic)}</span><strong>${c.label}</strong><small>You get</small>${list(c.side!.gains, true)}<small>You give up</small>${list(c.side!.loses, false)}${off ? `<small>You have ${money(s.cash)}</small>` : ''}</button>`; };
-  return `<div class="fork col who-${e.who}" data-key="fork" data-leave="fade" ${side === null ? '' : `data-side="${side}"`}><header>${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2><p>You only decide this once.</p></header><div class="roads">${e.choices.map(road).join('')}<b class="or">or</b></div><footer><p class="rest"><button class="skip" data-do="answer">Hear it again</button></p>${e.choices.map((c, i) => `<button class="go swear s${i}" data-swear="${i}"><i></i><span>Hold to decide<small>${c.label}</small></span></button>`).join('')}</footer></div>`;
+  return `<div class="fork col who-${e.who}" data-key="fork" data-leave="fade" ${side === null ? '' : `data-side="${side}"`}><header>${plate(CAST[e.who].name, roleOf(s, e.who))}<h2>${e.title}</h2><p>You only decide this once.</p></header><div class="roads">${e.choices.map(road).join('')}<b class="or">or</b></div><footer><p class="rest"><button class="skip" data-do="reply">Hear it again</button></p>${e.choices.map((c, i) => `<button class="go swear s${i}" data-swear="${i}"><i></i><span>Hold to decide<small>${c.label}</small></span></button>`).join('')}</footer></div>`;
 }
 /** What you decided, and what it does from now on. */
 export function verdictCard(side: number, text: string, label: string, gains: string[], loses: string[], chips: string[]): string {
@@ -293,8 +294,14 @@ const BOXES = [
   packed('<ellipse cx="100" cy="170" rx="92" ry="15" fill="#cfd6e6" stroke="#6a7490" stroke-width="6"/>', '<circle cx="100" cy="52" r="13" fill="#ffc531" stroke="#a86400" stroke-width="6"/><path d="M26 166q0-100 74-100t74 100z" fill="#e6ecf8" stroke="#6a7490" stroke-width="6" stroke-linejoin="round"/><path d="M46 148q4-54 40-64" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>'),
 ];
 const because = (did: string): string => `<p class="did"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M6.5 12.5l4 4 7.5-8.5"/></svg>${did}</p>`;
+/** The list from Morty's locker. What you did for him is crossed out, and the last line is in your own words. */
+export function todo(s: State): string {
+  if (s.memories['list'] === undefined) return '';
+  const wish = Object.keys(WISHES).find((k) => s.memories[k] !== undefined);
+  return `<div class="todo"><b>Things I still have to do</b><ol>${TODO.map((x) => `<li class="${s.memories[x.did] !== undefined ? 'crossed' : ''}"><span>${x.line}</span></li>`).join('')}<li class="own">${wish ? WISHES[wish] : ''}</li></ol></div>`;
+}
 /** Everything Marge has shown you so far. The projector only has the films of the city you are in. */
-const films = (s: State): string => `<div class="films">${[['opening', '1974', 'How it began'], ...FILMED.filter(([site]) => SITES[site].city === s.city && isBack(s, site)), ...(chapterAt(s.level) >= OWN_NAME && s.city === 'lowside' ? [['name', 'Now', 'Your sign']] : [])].map(([id, year, name]) => `<button data-do="film:${id}"><b>${year}</b><span>${name}</span></button>`).join('')}</div>`;
+const films = (s: State): string => `<div class="films">${[['opening', '1974', 'How it began'], ...FILMED.filter(([site]) => SITES[site].city === s.city && isBack(s, site)), ...(chapterAt(s.level) >= OWN_NAME && s.city === 'lowside' ? [['name', 'Now', 'Your sign']] : []), ...(s.level >= LAST_LEVEL ? [['finale', 'Now', 'The whole story']] : [])].map(([id, year, name]) => `<button data-do="film:${id}"><b>${year}</b><span>${name}</span></button>`).join('')}</div>`;
 const FILMED: [site: SiteId, year: string, name: string][] = [['station', '1976', 'Kiosk'], ['plaza', '1979', 'Truck'], ['stadium', '1983', 'Stadium'], ['diner', '1987', 'Diner'], ['pier', 'Now', 'Shop Six']];
 export function levelCard(s: State, level: number): string {
   const x = prizeAt(level);

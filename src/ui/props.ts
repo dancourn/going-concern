@@ -1,5 +1,8 @@
 import type { State } from '../sim/types';
+import { allShops, netWorth } from '../sim/books';
+import { BONDS } from '../content/bonds';
 import { loudest } from '../content/chapters';
+import { money } from './format';
 import { TRAITS } from './views';
 import { pic } from './pictures';
 
@@ -11,6 +14,8 @@ export const LETTER = 0.34;
 export const SIGN = [...'YOURS'];
 export const marquee = (from: number): string => `<div class="marquee" style="--from:${from}s"><div class="bulbs">${bulbs(12)}</div><b>${SIGN.map((x, i) => `<i style="--n:${i}">${x}</i>`).join('')}</b><div class="bulbs">${bulbs(12)}</div></div>`;
 
+/** Everything you did so far, on one long receipt. */
+export const tally = (s: State): string => `<div class="lastone"><h3>The story so far</h3><dl>${[['In business for', `${s.month + 1} months`], ['Customers served', allShops(s).reduce((a, x) => a + x.served, 0).toLocaleString('en-US')], ['Shops', `${allShops(s).length}`], ['Decisions you can\'t take back', `${Object.keys(BONDS).filter((k) => s.memories[k] !== undefined).length}`], ['Worth today', money(netWorth(s))]].map(([what, n]) => `<div><dt>${what}</dt><dd class="num">${n}</dd></div>`).join('')}</dl></div>`;
 /** The magazine with you on the front. */
 export const cover = (s: State): string => `<div class="mag"><header>Counter</header><small>The food business magazine</small>${pic(s.outfit)}<h3>From one<br>cart to<br>five shops</h3><ul><li>${TRAITS[loudest(s)].name}?<br>We asked the city</li></ul><em>By Kiki Glow</em></div>`;
 

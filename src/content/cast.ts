@@ -3,7 +3,7 @@ import type { State } from '../sim/types';
 export type CharacterId =
   | 'marge' | 'penelope' | 'lorraine' | 'zane' | 'chip' | 'sal' | 'toni' | 'bloom' | 'kiki' | 'dev'
   | 'rudy' | 'edna' | 'gil' | 'morty' | 'brenda' | 'gus' | 'priya' | 'dale' | 'quill' | 'delphine'
-  | 'nell' | 'skip' | 'coco' | 'sterling' | 'bea';
+  | 'nell' | 'skip' | 'coco' | 'sterling' | 'bea' | 'june';
 
 export const CAST: Record<CharacterId, { name: string; role: string }> = {
   marge: { name: 'Marge Dunmore', role: 'Your accountant' },
@@ -31,6 +31,7 @@ export const CAST: Record<CharacterId, { name: string; role: string }> = {
   coco: { name: 'Coco Glow', role: 'Manager' },
   sterling: { name: 'Sterling Worthington', role: 'Landlord of most of the view' },
   bea: { name: 'Bea Solano', role: 'Owns eleven ice cream parlors' },
+  june: { name: 'June Farrow', role: 'Has one cart' },
 };
 
 const did = (key: string) => (s: State): boolean => s.memories[key] !== undefined;
@@ -49,5 +50,6 @@ const LATER: Partial<Record<CharacterId, [when: (s: State) => boolean, role: str
   chip: [[(s) => s.stake >= 51, 'Looking for a job'], [did('hired-chip'), 'Works for you now']],
   sterling: [[(s) => s.stake >= 10, 'Landlord. Not sleeping well'], [(s) => s.stake >= 51, 'Your tenant']],
   bea: [[did('with-bea'), 'Your partner in Costa Plenty'], [did('raced-bea'), 'Your rival in Costa Plenty']],
+  june: [[did('june-shop'), 'Has a shop of her own']],
 };
 export const roleOf = (s: State, who: CharacterId): string => LATER[who]?.findLast(([when]) => when(s))?.[1] ?? CAST[who].role;

@@ -1,5 +1,5 @@
 import type { GameEvent } from './events';
-import { CROSSROADS, LATER_ON } from './saga';
+import { CROSSROADS, JUNE, LATER_ON, LIST } from './saga';
 import { after, buzz, lean, rep } from './events';
 import { size, spell } from './happenings';
 import { buyHolding, earn, spend, surpriseBill } from '../sim/books';
@@ -168,4 +168,4 @@ export const DOORS: GameEvent[] = [
       { label: 'Put the coin in your pocket and leave', hint: 'Reputation up 6. He sends a small bill', run: (s) => { lean(s, 'champion'); rep(s, 6); surpriseBill(s, 'One silver coin', 40, 'He sent you a bill for it.'); return 'You\'re out the door before he understands what happened. The next day a bill comes in the mail: one coin, $40.'; } },
     ] },
 ];
-export const STORY: GameEvent[] = [...CROSSROADS, ...LATER_ON, ...FORKS, ...ECHOES, ...DOORS];
+export const STORY: GameEvent[] = [...CROSSROADS, ...LATER_ON, ...JUNE, ...LIST, ...FORKS, ...ECHOES, ...DOORS];

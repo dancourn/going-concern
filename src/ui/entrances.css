@@ -141,6 +141,8 @@
 .bubble.who-sterling { --from: scale(.94); animation: unveil .5s cubic-bezier(.6, 0, .2, 1) .04s backwards; } @keyframes unveil { from { clip-path: inset(-30px 50% -20px); } to { clip-path: inset(-30px -10px -20px); } } .bubble.who-sterling::after { background: #ffd96ecc; }
 
 /* Bea comes round the counter with something in each hand. */
+/* June runs in, and nearly runs past. */
+.bubble.who-june { --from: translateY(-16px); animation: runin .5s .03s backwards; } @keyframes runin { from { transform: translateX(-112%) rotate(-3deg); animation-timing-function: cubic-bezier(.3, .4, .5, 1); } 58% { transform: translateX(7%) rotate(3deg); } 80% { transform: translateX(-2%) rotate(-1deg); } }
 .bubble.who-bea { --from: translateX(-22px) rotate(2deg); transform-origin: 50% 100%; animation: scoop .56s .03s backwards; } @keyframes scoop { from { transform: translate(-104%, 26%) rotate(-16deg); animation-timing-function: cubic-bezier(.2, .7, .3, 1); } 52% { transform: translate(3%, -3%) rotate(3deg); animation-timing-function: ease-in-out; } 78% { transform: translate(-1%, 0) rotate(-1deg); } }
 
 /* What came of it. Good news springs up, a small price turns over like a card, and a big one comes down hard. */

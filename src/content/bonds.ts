@@ -30,8 +30,8 @@ export const BONDS: Record<string, Bond> = {
   'dale-keys': { line: 'You trusted Dale with his own keys', mods: { rep: 2 } },
   'priya-chief': { line: 'Priya is in charge of all your numbers', mods: { cost: 0.97, wages: 1.03 } },
   'hired-chip': { line: 'Chip Worthington works for you', mods: { speed: 1.03 } },
-  'kid-buns': { line: 'You help a girl with a cart buy cheaper buns', mods: { rep: 3 } },
-  'kid-room': { line: 'You raised your prices so a small cart could survive', mods: { worth: 0.1 } },
+  'kid-buns': { line: 'June buys her buns at your price', mods: { rep: 3 } },
+  'kid-room': { line: 'You raised your prices a little, so June could too', mods: { worth: 0.1 } },
   tower: { line: 'There is a tower with your name on it', mods: { land: 1.35, living: 1.25 } },
   library: { line: 'There is a library with nobody\'s name on it', mods: { rep: 7 } },
 };

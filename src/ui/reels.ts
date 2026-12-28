@@ -10,7 +10,8 @@ import type { CharacterId } from '../content/cast';
 import type { SiteId, State } from '../sim/types';
 import { Set, type Reel, type Shot, type Studio } from './film';
 import { FIVE as FIVE_BOARD } from '../content/quest';
-import { LETTER, SIGN, cover, marquee, sketch } from './props';
+import { LETTER, SIGN, cover, marquee, sketch, tally } from './props';
+import { todo } from './views';
 import { board } from './views';
 
 /** What is on the signs. The first five are the ones your uncle opened, in his order. */
@@ -172,6 +173,41 @@ export function chapterFilm(studio: Studio, s: State, chapter: number): Reel {
       portrait('You started with one cart. I\'m so *proud* of you, dear.', 4.6));
     default: throw new Error(`No film for chapter ${chapter + 1}`);
   }
+}
+
+/** What you did for somebody, and how Marge remembers it. The first ones that are true get told. */
+const REMEMBERED: [what: string, say: string][] = [
+  ['tore-leases', 'You tore up *four hundred* leases. People still talk about it.'],
+  ['kept-leases', 'Four hundred shops pay you rent now. They pay *a lot*.'],
+  ['saved-block', '*Edna* still has her window, because of you.'],
+  ['sold-block', 'Edna moved away. She still sends *postcards*.'],
+  ['kept-crew', '*Dev* owns a part of the place now. He still opens at six.'],
+  ['machines', 'The machine still makes four hundred an hour. It never says *good morning*.'],
+  ['told-truth', 'You told the truth about the *recipe*. It cost you, and you did it anyway.'],
+  ['kept-name', 'It still says *Morty\'s* on the cart. You never painted over it.'],
+  ['rebranded', 'It\'s *your* name on the cart. You had the paint out on day one.'],
+];
+/** Everything that is built so far, told once from the beginning. */
+export function finale({ city, sound }: Studio, s: State): Reel {
+  const on = new Set(city, sound), did = (key: string): boolean => s.memories[key] !== undefined, told = REMEMBERED.filter(([key]) => did(key)).slice(0, 2);
+  const mine = s.shops.map((x) => x.site).filter((x): x is keyof typeof NAMES => x in NAMES), first = s.shops[0]!.site;
+  return {
+    look: 'light',
+    ready: async () => { await city.rehearse(s.city === 'lowside' ? past(MARCH, ['corner'], false) : null); await city.cast('june', 'alley'); },
+    shots: [
+      s.city === 'lowside'
+        ? { say: 'Do you remember this? One cart, and *$12,000* of debt.', secs: 5, year: 'Year 1', begin: () => { on.then(past(MARCH, ['corner'], false), []); on.people(false); sound.turnPage(0, 1); sound.listen('calm', 'inside'); on.roll(5.6, close('corner', 29.6, 8), close('corner', 33.6, 10.5, 1.05)); }, cues: [[1.2, () => on.label('corner', 'Closed', 'shut')]] }
+        : { say: 'Do you remember? You started with one cart, and *$12,000* of debt.', secs: 5, begin: () => { on.now(s); on.people(false); sound.listen('calm', 'inside'); on.roll(5.6, close(first, 29.6, 14), close(first, 33.6, 17, 1.05)); } },
+      { say: 'And *this* is what you made out of it.', secs: 5, begin: () => { on.now(s); on.people(true); sound.listen('calm', 'inside'); for (const x of mine) city.power(x, false); on.roll(5.8, all(s, 19.6, 34, 1.4), all(s, 20.4, 58)); }, cues: [...mine.map((site, i): [number, () => void] => [0.6 + i * 0.5, () => on.open(site, NAMES[site])]), [0.7 + mine.length * 0.5, () => on.hit('fanfare')]] },
+      ...told.map(([, say], i): Shot => ({ say, secs: 4.6, begin: () => { on.now(s); on.people(true); const at = s.shops[Math.min(i + 1, s.shops.length - 1)]!.site; on.roll(5.2, close(at, 18.2 + i, 17, 1.15), close(at, 18.6 + i, 14, 0.95)); } })),
+      ...(did('june') ? [{ say: did('june-shop') ? 'And *June* has a shop of her own. It has a door. She showed me twice.' : 'And *June* still has her cart. Yesterday she sold *forty*.', secs: 5, begin: () => { on.meet(); sound.play('voice'); }, cues: [[2.8, () => sound.play('sparkle')]] } satisfies Shot] : []),
+      { say: 'You kept the *lights on*, dear. All of them.', secs: 4.6, begin: () => { on.now(s); on.people(true); on.roll(5.4, all(s, 21, 58, 1.35), all(s, 22, 42)); }, cues: [[0.3, () => { for (const x of s.shops) city.celebrate(x.site, 'sparks'); }], [1.6, () => on.hit('fanfare')]] },
+    ],
+    last: {
+      say: 'I added it all up. *Twice*.', secs: 8, kind: 'summed', button: 'Open up tomorrow', extra: `${tally(s)}${todo(s)}`,
+      begin: () => { on.now(s); on.people(true); on.roll(10, close(first, 28.4, 13, 1.1), close(first, 32.4, 16, 0.9)); }, cues: [[0.9, () => sound.play('print')], [2.4, () => sound.play('ching')]],
+    },
+  };
 }
 
 /** It is over: the lights go out, somebody says why, and the last receipt prints. */

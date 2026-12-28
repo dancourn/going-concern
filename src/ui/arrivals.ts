@@ -30,6 +30,7 @@ const KNOCK: Record<CharacterId, Beat[]> = {
   nell: [{ at: 0, cue: 'splash' }],
   skip: [{ at: 0, cue: 'splash' }, { at: 340, cue: 'boing' }],
   coco: [{ at: 0, cue: 'ding' }],
+  june: [{ at: 0, cue: 'step' }, { at: 130, cue: 'step' }, { at: 260, cue: 'boing' }],
   bea: [{ at: 0, cue: 'whoosh' }, { at: 260, cue: 'ding' }],
   sterling: [{ at: 0, cue: 'spooky' }, { at: 320, cue: 'sparkle' }],
 };
