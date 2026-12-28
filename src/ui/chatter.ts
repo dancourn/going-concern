@@ -42,7 +42,7 @@ export class Street {
     this.sound.play(SOUNDS[m.id][1]); m.show.tap(last); this.city.hush(true);
     if (!last) { this.city.say(almost[m.taps]!, m.show.top, 0, true); m.taps++; return; }
     let got = ''; this.eyes.reward(() => { const r = finishMoment(this.eyes.state(), m.id); got = 'cash' in r ? `+${usd(r.cash)}` : `Reputation +${r.points}`; });
-    const at = this.city.onScreen(m.show.at); this.pops.at(at.x, at.y, 'coins');
+    const at = this.city.onScreen(m.show.at); this.pops.at(at.x, at.y, got.startsWith('+') ? 'coins' : 'confetti');
     if (this.eyes.mood() === 'idle') this.city.say(thanks, m.show.top, 4.6, false, got);
   }
 
