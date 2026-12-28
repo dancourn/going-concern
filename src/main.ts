@@ -80,7 +80,7 @@ import { bet, isBet } from './sim/press';
 import { buzz, saveSettings, settings, type Feel } from './settings';
 import { hands } from './ui/hands';
 import { store } from './store';
-import { brief, signed } from './ui/format';
+import { brief, briefSigned, signed } from './ui/format';
 import { openSave } from './sim/save';
 import { calendarMonth } from './sim/market';
 import { payday, type Payday } from './sim/payday';
@@ -1001,7 +1001,7 @@ class Game {
       if (this.counted.has(el)) continue;
       this.counted.add(el);
       if (settings.calm) continue;
-      const to = Number(el.dataset['count']), show = 'plus' in el.dataset ? signed : brief, start = performance.now() + 200;
+      const to = Number(el.dataset['count']), show = 'plus' in el.dataset ? briefSigned : brief, start = performance.now() + 200;
       const step = (now: number): void => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (now - start) / 700)); el.textContent = show(to * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }

@@ -84,7 +84,7 @@ const LAND: Record<Neglect, (s: State, shop: Shop) => number> = {
   name: (s, shop) => { s.spells.push({ label: 'The inspector\'s note in the window', good: false, left: 2, site: shop.site, mods: { passers: 0.6 } }); shop.reputation = clamp(shop.reputation + 6, 0, 100); return 0; },
   queue: (s, shop) => { shop.staff -= 1; s.staffSkill = Math.max(0.9, s.staffSkill - 0.02); return 0; },
   debt: (s) => { addToRates(s, 0.03); return Math.round(debt(s) * 0.03); },
-  alone: (s, shop) => { const gone = Math.min(Math.max(0, s.cash), Math.round((shop.last!.sales * 0.12) / 10) * 10); post(s, { label: 'The till came up short', cash: -gone, profit: -gone, group: 'costs', why: 'Nobody was in charge, so nobody noticed. Somebody has to be responsible for the money, or nobody is.' }); return gone; },
+  alone: (s, shop) => { const gone = Math.min(Math.max(0, s.cash), Math.round((shop.last!.sales * 0.12) / 10) * 10); post(s, { label: 'The till came up short', cash: -gone, profit: -gone, group: 'costs', why: 'Money went missing because nobody was in charge there. Hire a manager, or run that shop yourself.' }); return gone; },
 };
 /** The bank only squeezes people it has stopped trusting, and only somebody who works for you can walk out. */
 const HITS: Record<Neglect, (s: State, shop: Shop | null) => boolean> = { name: () => true, queue: (_, x) => x!.staff > 0, debt: (s) => s.credit < 45, alone: (_, x) => x!.last !== null };
@@ -120,8 +120,8 @@ function mishap(s: State): Blow | null {
 /** Whatever you can't pay on the spot becomes a loan, on the terms of somebody who knows you have no choice. */
 function repair(s: State, title: string, cost: number): void {
   const now = Math.min(cost, Math.max(0, s.cash)), later = cost - now;
-  if (later > 0) addLoan(s, { id: `repair-${s.month}`, label: 'The repair bill', balance: later, rate: 0.24, payment: paymentFor(later, 0.24, 18) }, 'You had to pay today and had nothing today. That is the most expensive kind of money there is.');
-  post(s, { label: title, cash: -cost, profit: -cost, group: 'costs', why: 'Something always breaks. You never know what or when, only that it will. That is what the money you *don\'t* spend is for.' });
+  if (later > 0) addLoan(s, { id: `repair-${s.month}`, label: 'The repair bill', balance: later, rate: 0.24, payment: paymentFor(later, 0.24, 18) }, 'You had no cash for the repair, so it became a loan at 24%. Keep some cash back for surprises.');
+  post(s, { label: title, cash: -cost, profit: -cost, group: 'costs', why: 'Things break without warning. Keep some cash back, so a repair never turns into a loan.' });
 }
 
 /** What Marge should bring up now. She says a thing once, says it again if it's still wrong three months later, and always speaks up the month before it blows up. */

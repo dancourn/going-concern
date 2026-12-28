@@ -22,7 +22,7 @@ import { OUTFITS } from '../content/outfits';
 import { CHAPTERS, OWN_NAME, chapterAt } from '../content/chapters';
 import { TODO, WISHES } from '../content/saga';
 import { SHUT_RENT, managerPlan, rentOf, trade } from '../sim/market';
-import { brief, explain, fullMonth, money, monthName, rich, signed, tone, yearOf } from './format';
+import { brief, briefSigned, explain, fullMonth, money, monthName, rich, signed, tone, yearOf } from './format';
 import { ICON, glyph } from './icons';
 import { COIN } from './curtain';
 import { framed } from './phone';
@@ -51,7 +51,7 @@ export const help = (menu: Menu, d: Draft): string => (d.helping ? `<div class="
 /** Every menu is an object: a lid that stays put, and an inside that scrolls. What kind it is decides how it arrives (entrances.css), and `leave` how it goes (morph.ts). */
 export const object = (kind: string, lid: string, inner: string, foot = '', leave = 'drop'): string => `<div class="scrim" data-leave="fade" data-do="close"></div><div class="object ${kind} col" data-key="${kind}" data-leave="${leave}">${lid}<div class="sheet">${inner}</div>${foot}</div>`;
 export const part = (title: string, inner: string, aside = '', id = ''): string => `<section data-part="${id}"><h3>${title}${aside ? `<span>${aside}</span>` : ''}</h3>${inner}</section>`;
-const count = (n: number, plus = false): string => `<span class="num ${tone(n)}" data-count="${n}" ${plus ? 'data-plus' : ''}>${plus ? signed(n) : brief(n)}</span>`;
+const count = (n: number, plus = false): string => `<span class="num ${tone(n)}" data-count="${n}" ${plus ? 'data-plus' : ''}>${plus ? briefSigned(n) : brief(n)}</span>`;
 export const stat = (label: string, value: string, cls = ''): string => `<div><small>${label}</small><span class="num ${cls}">${value}</span></div>`;
 export interface Choice { act: string; title: string; note: string; price?: string; on?: boolean; off?: boolean; pic?: string }
 /** Choices that cost a move. Tapping one only picks it up, so they can be compared; locking it in is what uses the move. */
@@ -77,7 +77,7 @@ export function hud(s: State, cash: number, left: string): string {
 ${bank ? `<div class="worth" data-key="worth"><span><small>Net worth</small><span class="num ${tone(netWorth(s))}">${brief(netWorth(s))}</span></span></div>` : ''}<button class="gear" data-key="gear" data-do="settings" aria-label="Settings">${ICON.gear}</button></div>`;
 }
 
-const amount = (n: number, how: 'money' | 'count'): string => (how === 'money' ? money(n) : n.toLocaleString('en-US'));
+const amount = (n: number, how: 'money' | 'count'): string => (how === 'money' ? brief(n) : n.toLocaleString('en-US'));
 /** The board in the office: the five shops your uncle lost, lit up one by one, or your own list, in chalk. */
 export const board = (s: State, fresh = '', b: Board = boardOf(s)): string => `<span class="quest ${b === OWN ? 'own' : ''}" role="img" aria-label="${b.name}: ${b.marks.map((x) => `${x.short}, ${x.done(s) ? 'done' : 'not yet'}`).join('. ')}">${b.marks.map((x) => `<span class="${x.done(s) ? 'lit' : ''} ${x.id === fresh ? 'fresh' : ''}"><i>${CHALK[x.id] ?? ''}</i><small>${x.short}</small></span>`).join('')}</span>`;
 const chalk = (d: string): string => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}"/><path class="tick" pathLength="1" d="M23 31l4 5 10-13"/></svg>`;

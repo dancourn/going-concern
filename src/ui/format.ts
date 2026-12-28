@@ -1,7 +1,9 @@
 export const money = (n: number): string => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 });
-/** For the header, where a fortune still has to fit: $1.23M from a million up. The Money sheet has every dollar. */
+/** Where a fortune still has to fit: $1.23M from a million up. The Money sheet and the lines of the receipt have every dollar. */
 export const brief = (n: number): string => (Math.abs(n) < 1e6 ? money(n) : `${n < 0 ? '−' : ''}$${COMPACT.format(Math.abs(n))}`);
+/** The same, for what came in or went out. */
+export const briefSigned = (n: number): string => (n > 0 ? `+${brief(n)}` : brief(n));
 export const signed = (n: number): string => (n > 0 ? `+${money(n)}` : money(n));
 export const tone = (n: number): string => (n < 0 ? 'down' : 'up');
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

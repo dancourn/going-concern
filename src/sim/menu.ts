@@ -29,7 +29,7 @@ export function serve(s: State, site: SiteId, dish: DishId): void {
   useMove(s);
   shop.dish = dish; shop.equipment += x.setup; shop.buzz = Math.min(2.2, shop.buzz + 0.15);
   remember(s, 'new-dish', x.name.toUpperCase());
-  post(s, { label: `Set up for ${x.name.toLowerCase()}`, cash: -x.setup, group: 'investing', why: 'New equipment. You still own it, so it is not a loss. Changing your mind every month would be.' });
+  post(s, { label: `Set up for ${x.name.toLowerCase()}`, cash: -x.setup, group: 'investing', why: 'You swapped cash for new equipment. You still own it, so it is not a loss.' });
 }
 /** Dishes nobody has tried here yet. */
 export const untried = (s: State, site: SiteId): DishId[] => dishesOpen(s).filter((d) => !knows(s, site, d));

@@ -25,7 +25,7 @@ export function build(s: State, what: BuildId): void {
   deed(s, 'built', 'builder');
   const at = s.land.length;
   s.land.push({ build: what, size: 1, cost });
-  buyHolding(s, `land-${at}`, BUILDS[what].name, cost, 'Cash became land with something on it. You own it, so you are exactly as rich as before, and a good deal less able to pay the rent.');
+  buyHolding(s, `land-${at}`, BUILDS[what].name, cost, 'You swapped cash for land. You are just as rich as before, but you can\'t pay the rent with land.');
   remember(s, 'built', BUILDS[what].name.toUpperCase());
 }
 export function enlarge(s: State, at: number): void {

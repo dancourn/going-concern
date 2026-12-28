@@ -36,6 +36,6 @@ export function openChest(s: State, now: number): Prize {
   const streak = nextStreak(s, now), grade = draw(s);
   const amount = Math.max(50, Math.round((ordinary(s) * GRADES[grade].times * (0.8 + random(s) * 0.4) * (1 + PER_DAY * (streak - 1))) / 10) * 10);
   s.chest = { opened: now, streak };
-  earn(s, 'The daily chest', amount, 'Found money. It is lovely, and it is not a plan. Nobody ever budgeted for a chest and slept well.');
+  earn(s, 'The daily chest', amount, 'Money you found. Nice to get, but never count on it for the rent.');
   return { grade, amount, streak };
 }
